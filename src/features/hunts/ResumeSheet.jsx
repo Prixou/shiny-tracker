@@ -4,7 +4,7 @@ import { useNav } from '../../state/nav.jsx';
 import { getPokemon } from '../../data/pokedex.js';
 import { unitOf } from '../../data/methods.js';
 import { huntTotal } from '../../domain/hunt.js';
-import { countOf } from '../../lib/format.js';
+import { countOf, fmtNumber } from '../../lib/format.js';
 import { Sheet } from '../../ui/index.js';
 
 /** Rouvrir une chasse terminée : ce n'était pas le bon shiny, ou on en veut un deuxième. */
@@ -14,13 +14,15 @@ export default function ResumeSheet({ hunt, onClose, onDone }) {
   const caught = useAppState(s => (hunt ? s.catches.some(c => c.huntId === hunt.id) : false));
   if (!hunt) return null;
   const name = getPokemon(hunt.targetId)?.name || 'ce Pokémon';
-  const done = countOf(huntTotal(hunt), unitOf(hunt));
+  const total = huntTotal(hunt);
+  const done = countOf(total, unitOf(hunt));
+  const restart = hunt.phases.length ? `${fmtNumber(hunt.count)} (${fmtNumber(total)} au total)` : done;
   const run = action => { action(); onDone(); goTo('hunts'); };
   return (
     <Sheet open onClose={onClose} title={`${name}\u00a0: reprendre\u00a0?`} subtitle={`Chasse terminée à ${done}`} icon={<RotateCcw className="w-5 h-5" />}>
       <div className="space-y-3">
         <Choice icon={<RotateCcw className="w-5 h-5" />} title="Continuer cette chasse" onClick={() => run(() => resumeHunt(hunt.id, { dropCatch: caught }))}>
-          {caught ? `Ce n'était pas le bon\u00a0: ce shiny quitte ta collection et le compteur repart de ${done}.` : `Le compteur repart de ${done}.`}
+          {caught ? `Ce n'était pas le bon\u00a0: ce shiny quitte ta collection et le compteur repart de ${restart}.` : `Le compteur repart de ${restart}.`}
         </Choice>
         <Choice icon={<Repeat className="w-5 h-5" />} title="En chercher un autre" onClick={() => run(() => repeatHunt(hunt.id))}>
           Nouvelle chasse avec les mêmes réglages, compteur à 0.{caught ? ' Le premier shiny reste dans ta collection.' : ''}

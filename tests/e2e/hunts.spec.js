@@ -288,6 +288,22 @@ test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nou
   await expect.poll(collection).toBe(1);
 });
 
+test('Reprendre une chasse à phases : le compteur annoncé est celui de la dernière phase', async ({ page, seed }) => {
+  const phases = [{ count: 41, at: 1 }, { count: 12, at: 2 }];
+  await seed({ hunts: [running({ id: 'h1', status: 'done', finishedAt: 3, count: 23, phases }), running({ id: 'h2', targetId: '25', status: 'done', finishedAt: 3 })] });
+  await page.goto('/?tab=hunts');
+  const resume = async name => {
+    await page.getByRole('button', { name: /Chasses terminées/ }).click();
+    await page.getByRole('button', { name: `Reprendre la chasse de ${name}` }).click();
+    return page.getByRole('button', { name: /Continuer cette chasse/ });
+  };
+  const choice = await resume('Évoli');
+  await expect(choice).toContainText('Le compteur repart de 23 (76 au total).');
+  await choice.click();
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 23' })).toContainText('Total : 76');
+  await expect(await resume('Pikachu')).toContainText('Le compteur repart de 40 œufs.');
+});
+
 test('Phase : le shiny apparu rejoint la collection, et tout s\'annule d\'un coup', async ({ page, seed }) => {
   await seed({ hunts: [running({ id: 'h1', count: 80 })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');
