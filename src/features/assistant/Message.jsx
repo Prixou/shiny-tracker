@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Sparkles, AlertTriangle, Globe, ExternalLink, RotateCcw, ArrowDown } from 'lucide-react';
 import { describeUsage } from '../../services/ai/usage.js';
 import RichText from './RichText.jsx';
+import CaptureCard from './CaptureCard.jsx';
 import { ChangeCard, HuntCard } from './cards.jsx';
 import { frSpaces, safeUrl } from './markdown.js';
 
@@ -18,12 +19,13 @@ const TOOL_LABELS = {
   tutoriel: 'Lecture du tutoriel…',
   proposer_chasse: 'Préparation de la chasse…',
   proposer_action: 'Préparation de la modification…',
+  proposer_capture: 'Préparation de la capture…',
   priorites_banque: 'Calcul des priorités avant la Banque…',
   web_search: 'Recherche sur le web…',
   web_fetch: 'Lecture d\'une page web…'
 };
 
-const CARDS = { hunt: HuntCard, change: ChangeCard };
+const CARDS = { hunt: HuntCard, change: ChangeCard, capture: CaptureCard };
 
 // Réponse qui ne s'est pas terminée normalement.
 const ENDINGS = {

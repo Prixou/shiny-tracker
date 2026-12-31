@@ -15,6 +15,7 @@ function setup(action, initial) {
   };
 }
 const wishes = { type: 'change', kind: 'ajouter_objectifs', keys: ['25', '1'], label: null };
+const capture = { type: 'capture', key: '133', extra: {}, warnings: [], label: null };
 
 describe('cartes de l\'assistant : appliquées, annulées, rétablies', () => {
   it('objectifs : ↶ puis ↷', () => {
@@ -47,6 +48,27 @@ describe('cartes de l\'assistant : appliquées, annulées, rétablies', () => {
     expect(t.card.status).toBe('undone');
     t.actions.redo();
     expect(t.card.status).toBe('done');
+  });
+
+  it('capture annulée : une autre capture ne la fait pas passer pour enregistrée', () => {
+    const t = setup(capture);
+    t.apply(() => t.actions.addCatch('133', {}, 'Capture enregistrée'));
+    expect(t.card.madeId).toBe(t.store.getState().catches[0].id);
+    t.actions.undo();
+    expect(t.card.status).toBe('undone');
+    t.actions.addCatch('133', {}, 'Capture enregistrée');
+    expect(t.card.status).toBe('undone');
+    t.actions.undo();
+    expect(t.card.status).toBe('undone');
+  });
+
+  it('capture rétablie : la carte ne propose pas de l\'enregistrer deux fois', () => {
+    const t = setup(capture);
+    t.apply(() => t.actions.addCatch('133', {}, 'Capture enregistrée'));
+    t.actions.undo();
+    t.actions.redo();
+    expect(t.card.status).toBe('done');
+    expect(t.store.getState().catches).toHaveLength(1);
   });
 
   it('listes : créer, compléter, vider', () => {

@@ -9,6 +9,7 @@ import { recettes } from './recipes.js';
 import { tutoriel } from './guides.js';
 import { proposerChasse } from './huntCard.js';
 import { proposerAction } from './actions.js';
+import { proposerCapture } from './capture.js';
 
 export { findPokemon } from './lookup.js';
 
@@ -17,7 +18,7 @@ export { findPokemon } from './lookup.js';
 export const TOOLS = [
   chercherPokemon, meilleuresOptions, pokemonManquants, mesChasses, capturesRecentes,
   infosJeu, ceSoir, prioritesBanque, tutoriel, recettes,
-  proposerChasse, proposerAction
+  proposerChasse, proposerAction, proposerCapture
 ];
 
 /** Définitions au format neutre (nom, description, JSON Schema), traduites par claude.js et gemini.js. */

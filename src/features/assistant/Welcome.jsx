@@ -32,7 +32,7 @@ export function Suggestions({ onAsk, online }) {
   ];
   return (
     <div className="space-y-4 py-2">
-      <p className="text-sm text-slate-400">Demande-moi quoi chasser, où trouver un shiny, ou fais le point sur ta collection. Je peux aussi préparer une chasse que tu lances d'un geste.</p>
+      <p className="text-sm text-slate-400">Demande-moi quoi chasser, où trouver un shiny, ou fais le point sur ta collection. Je peux aussi préparer une chasse que tu lances d'un geste, ou une capture à enregistrer&nbsp;: «&nbsp;J'ai eu Évoli en 312 œufs dans Violet&nbsp;».</p>
       <div className="space-y-2">
         {suggestions.map(text => (
           <button key={text} onClick={() => onAsk(text)} disabled={!online}

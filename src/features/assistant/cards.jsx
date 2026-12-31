@@ -1,4 +1,4 @@
-// Cartes affichées sous une réponse : chasse à lancer, modification à appliquer.
+// Cartes affichées sous une réponse : chasse à lancer, modification à appliquer (et capture : CaptureCard.jsx).
 import { AlertTriangle, Timer, Info, Star, ListPlus, PauseCircle } from 'lucide-react';
 import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';

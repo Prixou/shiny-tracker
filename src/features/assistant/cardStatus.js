@@ -5,7 +5,7 @@
 /**
  * Applique une carte.
  * @param {AppStore} store
- * @param {() => unknown} run Fait la modification ; renvoie l'identifiant de ce qu'elle crée (liste).
+ * @param {() => unknown} run Fait la modification ; renvoie l'identifiant de ce qu'elle crée (liste, capture).
  * @returns {{ status: 'done', undoId?: string, madeId?: string }} `undoId` : entrée d'annulation, s'il y en a une.
  */
 export function applyCard(store, run) {
@@ -18,7 +18,8 @@ export function applyCard(store, run) {
 /** Ce que fait la carte est-il en place dans les données ? */
 function inPlace(action, s) {
   const listed = () => s.lists.find(l => l.id === action.listId)?.keys;
-  switch (action.kind) {
+  switch (action.type === 'capture' ? 'capture' : action.kind) {
+    case 'capture': return s.catches.some(c => c.id === action.madeId);
     case 'creer_liste': return s.lists.some(l => l.id === action.madeId);
     case 'ajouter_objectifs': return action.keys.every(k => s.wishlist[k]);
     case 'retirer_objectifs': return !action.keys.some(k => s.wishlist[k]);

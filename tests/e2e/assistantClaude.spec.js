@@ -173,6 +173,35 @@ test('Réponse longue : on peut remonter lire le début pendant qu\'elle arrive'
   await expect.poll(async () => (await place()).bottom).toBeLessThan(2);
 });
 
+test('Capture dictée : rien n\'est écrit avant « Enregistrer », et « Annuler » l\'efface', async ({ page }) => {
+  await open(page);
+  await ask(page, 'J\'ai eu Évoli en 312 œufs dans Violet, dans une Hyper Ball !');
+  await claude(page, 1, [['use', 'proposer_capture', { pokemon: 'Évoli', jeu: 'Violet', methode: 'masuda', rencontres: 312, ball: 'Hyper Ball', surnom: 'Rex' }]]);
+  await claude(page, 2, [['say', 'Bravo ! Appuie sur « Enregistrer ».'], ['finish']]);
+  await expect(sheet(page).getByText('Évoli « Rex »')).toBeVisible();
+  await expect(sheet(page).getByText(/^312\sœufs · /)).toBeVisible();
+  await expect(sheet(page).getByText('Hyper Ball', { exact: true })).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches') || '[]'));
+  await page.waitForTimeout(400);
+  expect(await saved()).toEqual([]);
+  const save = page.getByRole('button', { name: 'Enregistrer', exact: true });
+  await save.click();
+  await expect(sheet(page).getByText('Capture enregistrée')).toBeVisible();
+  await expect.poll(async () => (await saved()).length).toBe(1);
+  expect((await saved())[0]).toMatchObject({ key: '133', game: 'sv', method: 'masuda', count: 312, ball: 'hyperball', nickname: 'Rex' });
+  // Sur la carte, puis avec le message « Capture enregistrée · Annuler » de l'app.
+  for (const cancel of [sheet(page), page.getByRole('status')]) {
+    await cancel.getByRole('button', { name: 'Annuler' }).click();
+    await expect(sheet(page).getByText('Annulé', { exact: true })).toBeVisible();
+    // Un second « Annuler », resté à l'écran, annulerait l'action d'avant.
+    await expect(page.getByRole('button', { name: 'Annuler' })).toHaveCount(0);
+    await expect(sheet(page).getByText('Capture enregistrée')).toHaveCount(0);
+    await expect.poll(async () => (await saved()).length).toBe(0);
+    await save.click();
+    await expect.poll(async () => (await saved()).length).toBe(1);
+  }
+});
+
 test('Nouvelle conversation : demande confirmation avant d\'effacer', async ({ page }) => {
   await open(page);
   await ask(page, 'Bonjour');
@@ -203,6 +232,8 @@ test('Cartes, sources, longue erreur et réglages : rien ne dépasse, tout se to
   const long = 'x'.repeat(150);
   const cards = [
     { type: 'hunt', key: '25', cfg: { game: 'xy', method: 'radar', opts: {}, charm: true }, confirmed: false, label: `Une phrase courte ${long}` },
+    { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', count: 312, date: '2026-10-08', timestamp: 1, nickname: 'W'.repeat(40) }, warnings: ['Vérifie le jeu : Violet.'], label: null },
+    { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', date: '', timestamp: 0 }, warnings: [], label: null, status: 'done' },
     { type: 'change', kind: 'creer_liste', keys: ['1', '4', '7', '25', '133', '150', '151', '152', '155', '158', '249'], name: 'M'.repeat(40), emoji: '🗼', label: null, status: 'undone' }
   ];
   await page.evaluate(items => localStorage.setItem('shp:ai-chat', JSON.stringify({ provider: 'claude', model: 'claude-opus-5-5', webSearch: true, tools: '', system: '', sent: {}, native: [], items })), [
@@ -215,6 +246,7 @@ test('Cartes, sources, longue erreur et réglages : rien ne dépasse, tout se to
   await open(page);
   await expect(sheet(page).getByText(/^Erreur\u00a0: x/)).toBeVisible();
   await expect(sheet(page).getByRole('link')).toHaveCount(2);
+  await expect(sheet(page).getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(1);
   expect(await overflowing(page)).toEqual([]);
   expect(await tooSmall(sheet(page))).toEqual([]);
   await page.getByRole('button', { name: 'Réglages de l\'assistant' }).click();

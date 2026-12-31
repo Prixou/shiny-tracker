@@ -5,7 +5,7 @@ import { GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
 import { oddsAt } from '../../src/data/methods.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
-import { formatDuration } from '../../src/lib/format.js';
+import { formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 const NOW = Date.now();
 const store = (patch = {}) => ({
@@ -264,6 +264,36 @@ describe('outils de l\'assistant', () => {
       expect(xy.out.tutoriels.every(t => t.jeux.includes('XY'))).toBe(true);
       expect((await call('tutoriel', { methode: 'Safari des Amis' })).out.titre).toBe(GUIDES.find(g => g.id === 'friend-safari').title);
       await expect(call('tutoriel', { methode: 'danse de la pluie' })).rejects.toThrow(/Aucun tuto.*Méthode Masuda/);
+    });
+  });
+
+  describe('proposer_capture', () => {
+    it('prépare la capture dictée, sans l\'enregistrer', async () => {
+      const { out, actions } = await call('proposer_capture', { pokemon: 'Évoli', jeu: 'Violet', methode: 'masuda', rencontres: 312, ball: 'Hyper Ball', date: '2026-10-01', surnom: 'Rex' });
+      expect(actions[0]).toMatchObject({ type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', count: 312, ball: 'hyperball', date: '2026-10-01', nickname: 'Rex' }, warnings: [] });
+      expect(actions[0].extra.timestamp).toBe(timestampFromIso('2026-10-01'));
+      expect(out).toMatchObject({ en_attente: true, pokemon: 'Évoli', jeu: 'ÉV', methode: 'Méthode Masuda' });
+    });
+
+    it('complète ce qui manque et le dit au modèle', async () => {
+      const { out, actions } = await call('proposer_capture', { pokemon: 'Évoli' });
+      expect(actions[0].extra).toMatchObject({ game: 'sv', method: 'sv_wild' });
+      expect(actions[0].extra.date).toBe(todayIso());
+      expect(out.non_precise).toEqual(['jeu', 'methode', 'rencontres', 'ball', 'date']);
+      const unknown = await call('proposer_capture', { pokemon: 'Évoli', date: 'inconnue' });
+      expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
+    });
+
+    it('refuse une date impossible, alerte sur un Shiny Lock ou une chasse en cours', async () => {
+      await expect(call('proposer_capture', { pokemon: 'Évoli', date: '2026-02-31' })).rejects.toThrow(/date/i);
+      await expect(call('proposer_capture', { pokemon: 'Évoli', date: '2999-01-01' })).rejects.toThrow(/futur/);
+      const lock = await call('proposer_capture', { pokemon: 'Zacian', jeu: 'swsh' });
+      expect(lock.actions[0].warnings[0]).toMatch(/Shiny Lock/);
+      const absent = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'oras' });
+      expect(absent.actions[0].warnings[0]).toMatch(/pas dans ROSA/);
+      const hunt = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'bw' });
+      expect(hunt.actions[0].warnings[0]).toMatch(/Shiny trouvé/);
+      expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);
     });
   });
 
