@@ -1,14 +1,20 @@
 // Visuels Pokémon : sprites, types, Poké Balls, régions.
 import { TYPE_BY_ID, ballSprite, BALL_BY_ID } from '../data/constants.js';
 import { spriteUrl } from '../data/pokedex.js';
-import { useRemoteImage } from './useRemoteImage.js';
+import { prefersDarkText } from '../lib/contrast.js';
+import { imageSources, isIllustration, useRemoteImage } from './useRemoteImage.js';
 
-// Image avec repli discret si le sprite n'existe pas / hors ligne.
+/**
+ * Image d'un Pokémon. Absente ou hors ligne : un autre visuel du même Pokémon, et une Ball grise en tout dernier.
+ * `pixel` : agrandir sans lissage (petits sprites) ; une image de secours suit sa propre nature.
+ */
 export function Sprite({ pokemon, src, className = 'w-16 h-16', alt, pixel = true, ...rest }) {
-  const { failed, img } = useRemoteImage(src || spriteUrl(pokemon));
+  const wanted = src || spriteUrl(pokemon);
+  const { failed, img } = useRemoteImage(imageSources(wanted));
+  const pixelated = !isIllustration(img.src) && (pixel || img.src !== wanted);
   if (failed) {
     return (
-      <div role="img" className={`${className} flex items-center justify-center text-slate-600`} aria-label={(alt ?? pokemon?.name) || undefined} aria-hidden={alt === '' || undefined}>
+      <div role="img" className={`${className} flex items-center justify-center text-slate-400`} aria-label={(alt ?? pokemon?.name) || undefined} aria-hidden={alt === '' || undefined}>
         <svg viewBox="0 0 24 24" className="w-1/2 h-1/2" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>
       </div>
     );
@@ -17,7 +23,7 @@ export function Sprite({ pokemon, src, className = 'w-16 h-16', alt, pixel = tru
     <img
       {...img}
       alt={alt ?? pokemon?.name ?? ''}
-      className={`${className} object-contain ${pixel ? 'pixelated' : ''}`}
+      className={`${className} object-contain ${pixelated ? 'pixelated' : ''}`}
       loading="lazy"
       decoding="async"
       {...rest}
@@ -42,14 +48,12 @@ export function RegionIcon({ region, className = 'w-5 h-5', mono = false }) {
   );
 }
 
-// Hors ligne (sprite pas encore en cache), l'icône est masquée plutôt que de laisser déborder son texte alternatif.
+// Hors ligne (image pas encore gardée), un vide de même taille plutôt que le texte alternatif, qui déborderait.
 export function BallIcon({ id, className = 'w-6 h-6' }) {
   const { failed, img } = useRemoteImage(ballSprite(id));
   const name = BALL_BY_ID[id]?.name;
-  return (
-    <img {...img} alt={name || 'Poké Ball'} title={name} loading="lazy"
-      className={`${className} object-contain pixelated ${failed ? 'invisible' : ''}`} />
-  );
+  if (failed) return <span className={`${className} inline-block`} aria-hidden="true" />;
+  return <img {...img} alt={name || 'Poké Ball'} title={name} loading="lazy" className={`${className} object-contain pixelated`} />;
 }
 
 const TYPE_ICON_URL = id => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${id}.svg`;
@@ -60,15 +64,17 @@ export function TypeIcon({ type, className = 'w-3.5 h-3.5' }) {
   return <img {...img} alt="" className={`${className} object-contain`} loading="lazy" />;
 }
 
+/** Nom du type sur sa couleur : texte et icône foncés sur les couleurs claires (Électrik, Glace…), blancs sur les autres. */
 export function TypeBadge({ type, small = false }) {
   const t = TYPE_BY_ID[type];
   if (!t) return null;
+  const dark = prefersDarkText(t.color);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full font-bold text-white ${small ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}
-      style={{ backgroundColor: t.color, textShadow: '0 1px 1px rgba(0,0,0,.35)' }}
+      className={`inline-flex items-center gap-1 rounded-full font-bold ${dark ? 'text-slate-950' : 'text-white'} ${small ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'}`}
+      style={{ backgroundColor: t.color }}
     >
-      <TypeIcon type={type} className={small ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+      <TypeIcon type={type} className={`${small ? 'w-3 h-3' : 'w-3.5 h-3.5'} ${dark ? 'brightness-0' : ''}`} />
       {t.name}
     </span>
   );
