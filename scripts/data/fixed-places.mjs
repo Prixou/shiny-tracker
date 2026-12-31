@@ -44,8 +44,8 @@ const ORAS = [
 // Giratina : PokéAPI n'a que Platine (niveau 47). Dans Diamant et Perle, la même grotte le donne au niveau 70.
 const DPP = [0, 1].map(version => [487, 'Grotte Retour (après 3e pilier)', 'static', 70, version]);
 
-const BW = [[555, 'Désert Délassant', 'static', 35]];
-const LETSGO = [[131, 'Safrania · Sylphe SARL', 'gift', 34]];
+const BW = [[555, 'Désert Délassant', 'static', 35]]; // les Darumacho immobiles
+const LETSGO = [[131, 'Safrania · Sylphe SARL', 'gift', 34]]; // le Lokhlass d'un employé
 
 // Concours de Capture d'Insectes de la Gen 2, absent de PokéAPI.
 const GSC = [123, 127].map(k => [k, 'Parc Naturel', 'bug-contest', 13]);
