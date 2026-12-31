@@ -22,6 +22,8 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {number} [remoteStamp] Dernière version du cloud connue ici.
  * @property {number} [pushedStamp] `stamp` du store jusqu'auquel les modifications sont envoyées.
  * @property {number | null} [lastSync]
+ * @property {number} [failingSince] Premier échange raté depuis la dernière synchro réussie : une panne se voit même
+ *   si l'app n'est jamais ouverte longtemps.
  * @property {SyncBase | null} [base] Dernière version commune ; null faute de place, absente si c'est la version
  *   précédente de l'app qui a laissé cette mémoire.
  * @property {SentVersion[]} [sent] Envois sans réponse, que le cloud a peut-être reçus.

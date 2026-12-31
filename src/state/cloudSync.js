@@ -13,7 +13,7 @@ import { createCloudMemory } from '../services/cloudMemory.js';
 /** Envoi peu après la dernière modification, sans attendre plus d'une minute quand on compte en continu. */
 const AFTER_CHANGE = 2500;
 const AT_LATEST = 60_000;
-/** Nouvel essai après une erreur ; au bout de `STUCK_AFTER` sans échange réussi, la panne se voit sur tous les écrans. */
+/** Nouvel essai après une erreur ; `STUCK_AFTER` après le premier échec, la panne se voit sur tous les écrans. */
 const RETRY = 60_000;
 const STUCK_AFTER = 10 * 60_000;
 
@@ -48,8 +48,6 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   let again = false;
   let timer;
   let waitingSince = 0;
-  /** Début de la panne en cours. */
-  let failingSince = 0;
   /** Annulation de « Garder seulement le cloud » : la décision est à reprendre. */
   let decisionId = null;
   /** Question dont le contenu du cloud a déjà été copié ici : un nouvel essai n'en garde pas une deuxième copie. */
@@ -84,7 +82,6 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     disk.flush();
     const lastSync = now();
     memory.save({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [] }, { persist: !store.getState().saveFailed });
-    failingSince = 0;
     view.setState({ ...calm, lastSync });
     // Changé pendant l'échange : au suivant.
     if (isDirty()) schedule();
@@ -92,9 +89,9 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
 
   function fail(e) {
     const t = now();
-    const isStuck = !!failingSince && t - (view.getState().lastSync || failingSince) > STUCK_AFTER;
-    failingSince ||= t;
-    view.setState(({ conflict }) => ({ status: conflict ? 'conflict' : 'error', error: cloudError(e), isStuck }));
+    const { failingSince = t } = memory.load();
+    if (failingSince === t) memory.save({ ...memory.load(), failingSince });
+    view.setState(({ conflict }) => ({ status: conflict ? 'conflict' : 'error', error: cloudError(e), isStuck: t - failingSince > STUCK_AFTER }));
     schedule(RETRY);
   }
 
@@ -191,9 +188,9 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     disconnect({ isWanted = false, forget = false } = {}) {
       account = null;
       clearTimeout(timer);
-      waitingSince = failingSince = 0;
+      waitingSince = 0;
       if (forget) memory.save({});
-      else if (isWanted) memory.save({ ...memory.load(), hasLeft: true });
+      else if (isWanted) memory.save({ ...memory.load(), hasLeft: true, failingSince: undefined });
       view.setState({ ...calm, lastSync: memory.load().lastSync || null });
     },
     /** Cet appareil devrait être connecté, et ne l'est plus (session expirée ou fermée d'ailleurs). */

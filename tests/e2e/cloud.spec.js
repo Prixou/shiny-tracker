@@ -178,14 +178,17 @@ test('Deux appareils en direct : captures reçues, et la même chasse comptée d
 
 test('Panne qui dure : visible sur tous les écrans, puis rétablie', async ({ page, seed, cloud }) => {
   cloud.put({ catches });
-  await seed({ catches, ...linked(), 'cloud-meta': { userId: '11111111-1111-4111-8111-111111111111', remoteStamp: 5, pushedStamp: 0, lastSync: Date.now() - 20 * 60_000 } });
+  await seed({ catches, ...linked(), 'cloud-meta': { userId: '11111111-1111-4111-8111-111111111111', remoteStamp: 5, pushedStamp: 0, lastSync: Date.now() - 86_400_000 } });
   cloud.down = true;
   await page.goto('/');
   const row = page.getByRole('button', { name: 'Synchro en panne' });
   await expect(page.getByRole('button', { name: 'Retirer Pikachu' })).toBeVisible();
-  // Une coupure passagère ne dérange pas ; l'essai suivant échoue aussi (Supabase insiste 7 s à chaque fois).
-  await page.waitForTimeout(500);
+  // Premier échec (Supabase insiste 7 s à chaque fois) : une coupure passagère ne dérange pas.
+  const meta = () => page.evaluate(() => JSON.parse(localStorage.getItem('shp:cloud-meta')));
+  await expect.poll(async () => (await meta()).failingSince, { timeout: 25_000 }).toBeTruthy();
   await expect(row).toBeHidden();
+  // La même panne, 20 minutes plus tard.
+  await page.evaluate(m => localStorage.setItem('shp:cloud-meta', JSON.stringify({ ...m, failingSince: m.failingSince - 20 * 60_000 })), await meta());
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(row).toBeVisible({ timeout: 25_000 });
   await row.click();

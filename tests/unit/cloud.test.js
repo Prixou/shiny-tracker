@@ -666,6 +666,18 @@ describe('quand échanger', () => {
     db.down = false;
     await vi.advanceTimersByTimeAsync(61_000);
     expect(phone.sync.view.getState()).toMatchObject({ status: 'idle', isStuck: false });
+    // Rouverte le lendemain sans réseau : le délai repart du premier échec, pas de la dernière synchro.
+    await vi.advanceTimersByTimeAsync(24 * 60 * MIN);
+    db.down = true;
+    phone.a.increment(id, 1);
+    await vi.advanceTimersByTimeAsync(3000 + 2 * MIN);
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'error', isStuck: false });
+    // Fermée après deux minutes, puis encore en panne le surlendemain : cette fois, c'est dit tout de suite.
+    phone.sync.disconnect();
+    await vi.advanceTimersByTimeAsync(24 * 60 * MIN);
+    const later = device(db, () => Date.now(), { storage: phone.storage });
+    await later.exchange();
+    expect(later.sync.view.getState()).toMatchObject({ status: 'error', isStuck: true });
     expect(cloud(db).hunts[0].count).toBe(1);
   });
 
