@@ -95,7 +95,7 @@ const TABLE = [
   {
     id: 'radar', name: 'Poké Radar', icon: '📡', unit: 'rencontres', chain: 40, chainName: 'chaîne',
     p: x => {
-      const c = Math.min(x.c, 40);
+      const c = Math.min(Math.floor(x.c), 40);
       return addRolls(x.gen === 8 ? 1 / BDSP_RADAR[c] : (x.gen === 4 ? 1 : 2) / (8200 - 200 * c), x.base, x.charm);
     },
     note: 'Le taux monte à chaque rencontre de la chaîne, surtout entre 35 et 40, puis ne bouge plus.'

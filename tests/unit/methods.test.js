@@ -92,6 +92,7 @@ describe('méthodes à chaîne et reproduction', () => {
     expect([at('dpp', 40), at('xy', 40)]).toEqual([200, 100]);
     expect([0, 10, 20, 30, 35, 36, 37, 38, 39, 40, 41].map(c => at('bdsp', c))).toEqual([4096, 2521, 1820, 1310, 1192, 993, 799, 400, 200, 99, 99]);
     expect(at('bdsp', 40, true)).toBe(99);
+    expect(at('bdsp', 12.5)).toBe(2341); // compteur à virgule d'une sauvegarde : le taux de la chaîne de 12
     for (const game of ['dpp', 'xy', 'bdsp']) for (let c = 1; c <= 40; c++) expect(at(game, c), `${game}, chaîne ${c}`).toBeLessThan(at(game, c - 1));
   });
   it('Navi-Dex : selon le niveau de recherche', () => {
