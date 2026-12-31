@@ -1,7 +1,7 @@
 import { test, expect, sampleCatches } from './fixtures.js';
 
 /** Compteur « obtenus/total · % » au-dessus de la grille du Pokédex. */
-const counter = page => page.locator('text=/^\\d+\\/\\d+ · \\d+%$/').first();
+const counter = page => page.locator('text=/^\\d+\\/\\d+ · \\d+\\s%$/').first();
 
 test('Pokédex : choisir une méthode, voir tous ses Pokémon, tes shiny reconnaissables', async ({ page, seed }) => {
   await seed({ catches: sampleCatches([{ key: '129', game: 'xy', method: 'chain_fishing' }]) }); // Magicarpe shiny

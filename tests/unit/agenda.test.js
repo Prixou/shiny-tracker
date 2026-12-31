@@ -140,8 +140,9 @@ describe('agenda : cadeau reçu', () => {
     expect(c.date).toBe(createCatch('716').date);
     expect(giftCatch(keldeo)).toMatchObject({ game: 'other', method: 'event', provisional: true, ball: 'pokeball' });
     for (const e of EVENTS) for (const g of e.gifts || []) expect(giftCatch(g).provisional, g.key).toBe(true);
-    // Pokémon chassable dans ce jeu (Rayquaza de Rubis Oméga / Saphir Alpha) : exemplaire définitif.
-    expect(giftCatch({ key: '384', game: 'oras' }).provisional).toBe(false);
+    // Pokémon chassable dans ce jeu (Heatran de Rubis Oméga / Saphir Alpha) : exemplaire définitif. Rayquaza, lui, y est bloqué.
+    expect(giftCatch({ key: '485', game: 'oras' }).provisional).toBe(false);
+    expect(giftCatch({ key: '384', game: 'oras' }).provisional).toBe(true);
   });
 
   it('« Reçu » : seulement pour un exemplaire qui vient de cette distribution', () => {
@@ -163,9 +164,9 @@ describe('agenda : cadeau reçu', () => {
     // Meltan de Pokémon GO : ce n'est pas le cadeau de HOME.
     expect(isReceived({ key: '808', game: 'other' }, copy('808', { game: 'pogo', method: 'go_boosted' }))).toBe(false);
     // Pokémon chassable dans ce jeu : il faut la méthode « évènement ».
-    const rayquaza = { key: '384', game: 'oras' };
-    expect(isReceived(rayquaza, copy('384', { game: 'oras', method: 'reset' }))).toBe(false);
-    expect(isReceived(rayquaza, copy('384', { game: 'oras', method: 'event' }))).toBe(true);
+    const heatran = { key: '485', game: 'oras' };
+    expect(isReceived(heatran, copy('485', { game: 'oras', method: 'reset' }))).toBe(false);
+    expect(isReceived(heatran, copy('485', { game: 'oras', method: 'event' }))).toBe(true);
   });
 });
 

@@ -15,7 +15,7 @@ async function scrollToEnd(page) {
 }
 
 /** Nombre total de Pokémon des résultats, lu dans le compteur « obtenus/total · % ». */
-const totalShown = async page => Number((await page.locator('text=/^\\d+\\/\\d+ · \\d+%$/').first().innerText()).split('/')[1].split(' ')[0]);
+const totalShown = async page => Number((await page.locator('text=/^\\d+\\/\\d+ · \\d+\\s%$/').first().innerText()).split('/')[1].split(' ')[0]);
 
 test('Pokédex : tous les Pokémon s\'affichent en défilant, même après une recherche', async ({ page }) => {
   await page.goto('/');

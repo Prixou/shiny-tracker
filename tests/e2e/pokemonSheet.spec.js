@@ -1,0 +1,102 @@
+import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+
+const quick = (key, extra = {}) => ({ id: `q${key}`, key, ball: 'pokeball', count: 0, method: 'sv_wild', game: 'sv', date: '2026-10-01', timestamp: 1790848800000, odds: 4096, ...extra });
+const openSheet = async (page, name) => {
+  await page.goto('/');
+  await page.getByLabel('Rechercher un Pokémon').fill(name);
+  await page.getByRole('button', { name: new RegExp(`^${name}, `) }).first().click();
+  return page.getByRole('dialog', { name, exact: true });
+};
+/** Liste déroulante de la fiche (« Jeu », « Méthode »). */
+const choice = (sheet, label) => sheet.locator('label', { hasText: new RegExp(`^${label}`) }).locator('select');
+const saved = (page, id) => page.evaluate(x => JSON.parse(localStorage.getItem('shp:catches')).find(c => c.id === x), id);
+
+test('Fiche : la croix ferme la fiche, en haut comme après avoir défilé', async ({ page, seed }) => {
+  await seed({ catches: [quick('25')] });
+  const sheet = await openSheet(page, 'Pikachu');
+  const cross = sheet.getByRole('button', { name: 'Fermer' });
+  await expect(cross).toBeInViewport();
+  const box = await cross.boundingBox();
+  // Arrondi : pendant l'ouverture du panneau, le navigateur mesure 43,99999 px.
+  expect(Math.round(Math.min(box.width, box.height))).toBeGreaterThanOrEqual(44);
+  // Elle ne recouvre aucun autre bouton du haut de la fiche.
+  for (const name of ['Sprite animé', 'Normal', 'Shiny']) {
+    const other = await sheet.getByRole('button', { name, exact: true }).boundingBox();
+    expect(other.x + other.width, name).toBeLessThanOrEqual(box.x);
+  }
+  await sheet.getByRole('link', { name: 'Voir sur Poképédia' }).scrollIntoViewIfNeeded();
+  await expect(cross).toBeInViewport();
+  await cross.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Fiche : une forme touchée s\'ouvre par le haut, avec sa région et sa génération', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '26' }, { key: '26' }]) });
+  const sheet = await openSheet(page, 'Raichu');
+  await expect(sheet).toContainText('Kanto · Gen 1');
+  const alola = sheet.getByRole('button', { name: 'Raichu d\'Alola' });
+  await alola.scrollIntoViewIfNeeded();
+  await alola.click();
+  const next = page.getByRole('dialog', { name: 'Raichu d\'Alola' });
+  await expect(next.getByRole('heading', { name: 'Raichu d\'Alola' })).toBeInViewport();
+  await expect(next.getByText('Alola · Gen 7')).toBeInViewport();
+});
+
+test('Fiche : corriger le jeu et la méthode recalcule le taux et la chance ; un taux saisi à la main est gardé', async ({ page, seed }) => {
+  await seed({ catches: [quick('1', { count: 1638 })] });
+  const sheet = await openSheet(page, 'Bulbizarre');
+  const rate = sheet.getByLabel('Taux (1/x)');
+  await expect(rate).toHaveValue('4096');
+  await expect(sheet).toContainText('Chatteux du Dimanche');
+  await choice(sheet, 'Jeu').selectOption('dpp');
+  await choice(sheet, 'Méthode').selectOption('masuda');
+  await expect(rate).toHaveValue('1639');
+  await expect(sheet).toContainText('Respectueux des Stats');
+
+  await rate.fill('700');
+  await choice(sheet, 'Méthode').selectOption('wild');
+  await expect(rate).toHaveValue('700');
+  await sheet.getByRole('button', { name: 'Utiliser le taux de cette méthode : 1/8192' }).click();
+  await expect(rate).toHaveValue('8192');
+  await choice(sheet, 'Méthode').selectOption('masuda');
+  await expect(rate).toHaveValue('1639'); // le calcul a repris la main
+
+  // Champ vidé : un nouveau nombre se tape seul, sans s'ajouter à l'ancien ; laissé vide, le taux calculé revient.
+  await rate.fill('');
+  await rate.pressSequentially('2000');
+  await expect(rate).toHaveValue('2000');
+  await rate.fill('');
+  await rate.blur();
+  await expect(rate).toHaveValue('1639');
+  await expect.poll(async () => (await saved(page, 'q1')).odds).toBe(1639);
+});
+
+test('Fiche : « Date inconnue » se défait d\'un second appui', async ({ page, seed }) => {
+  await page.clock.setFixedTime(TODAY);
+  await seed({ catches: [quick('7')] });
+  const sheet = await openSheet(page, 'Carapuce');
+  await sheet.getByRole('button', { name: 'Date inconnue', exact: true }).click();
+  await expect(sheet.getByLabel('Date de capture')).toHaveCount(0);
+  await expect.poll(async () => (await saved(page, 'q7')).date).toBe('');
+  await sheet.getByRole('button', { name: 'Remettre le 1 oct. 2026' }).click();
+  await expect(sheet.getByLabel('Date de capture')).toHaveValue('2026-10-01');
+  await expect.poll(async () => (await saved(page, 'q7')).timestamp).toBe(1790848800000); // et son heure
+});
+
+test('Fiche : une distribution se note dans le jeu où elle est reçue, d\'office si elle est provisoire', async ({ page, seed }) => {
+  await seed({ catches: [quick('717', { game: 'xy', method: 'other' }), quick('4', { huntId: 'h1', count: 300, odds: 99, luck: 0.4, method: 'radar', game: 'xy', opts: { chain: 40 } })] });
+  let sheet = await openSheet(page, 'Yveltal');
+  await choice(sheet, 'Jeu').selectOption('za');
+  await choice(sheet, 'Méthode').selectOption({ label: '🎁 Distribution / Évènement' });
+  await expect(choice(sheet, 'Jeu')).toHaveValue('za');
+  await page.goBack();
+
+  sheet = await openSheet(page, 'Salamèche');
+  const method = choice(sheet, 'Méthode');
+  await sheet.getByRole('switch', { name: /^Provisoire/ }).click();
+  await expect(method).toHaveValue('event');
+  // Décoché aussitôt : la méthode, le taux et la chance de la chasse reviennent.
+  await sheet.getByRole('switch', { name: /^Provisoire/ }).click();
+  await expect(method).toHaveValue('radar');
+  await expect.poll(async () => { const { odds, luck, opts } = await saved(page, 'q4'); return { odds, luck, opts }; }).toEqual({ odds: 99, luck: 0.4, opts: { chain: 40 } });
+});

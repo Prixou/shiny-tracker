@@ -1,16 +1,17 @@
 // Captures (exemplaires shiny) : création et migration des anciennes sauvegardes.
 /** @import { Catch } from './types.js' */
+/** @import { CatchDetails } from './catchOrigin.js' */
 /** @import { Settings } from './settings.js' */
 import { BALL_BY_ID } from '../data/constants.js';
 import { gameIdFrom } from '../data/games.js';
 import { migrateMethod, oddsAt } from '../data/methods.js';
 import { isoFromTimestamp, timestampFromIso, todayIso } from '../lib/format.js';
 import { uid } from '../lib/id.js';
+import { computedOdds } from './catchOrigin.js';
 import { defaultMethodFor } from './hunt.js';
-import { hasCharm } from './settings.js';
 
-// Détails facultatifs, conservés seulement s'ils sont renseignés.
-export const CATCH_FIELDS = ['nature', 'ability', 'level', 'alpha', 'mark', 'teraType', 'language', 'inHome', 'provisional', 'verified', 'boxed'];
+// Détails facultatifs, conservés seulement s'ils sont renseignés. `customOdds` : taux saisi à la main (1/x).
+export const CATCH_FIELDS = ['nature', 'ability', 'level', 'alpha', 'mark', 'teraType', 'language', 'inHome', 'provisional', 'verified', 'boxed', 'customOdds'];
 
 // Date inconnue : date vide et horodatage 0 (classée en dernier, ignorée par la courbe des 12 mois et la date de fin estimée).
 export const UNKNOWN_DATE = Object.freeze({ date: '', timestamp: 0 });
@@ -27,6 +28,15 @@ export const hasKnownDate = c => !!c.date;
  * @returns {Partial<Catch>}
  */
 export const quickAddFields = settings => (settings?.quickAddDate === 'unknown' ? { ...UNKNOWN_DATE } : {});
+
+/**
+ * Une capture porte-t-elle autre chose qu'un ajout d'un geste ? Chasse d'origine, rencontres, temps, Ball ou n'importe
+ * quel détail de la fiche : tout cela serait perdu en la retirant.
+ * @param {CatchDetails} c
+ * @returns {boolean}
+ */
+export const hasDetails = c => !!(c.huntId || c.phaseOf || c.phases || c.count || c.elapsedMs || c.nickname || c.notes || c.gender)
+  || c.ball !== 'pokeball' || Object.values(c.opts || {}).some(Boolean) || CATCH_FIELDS.some(f => c[f]);
 
 // Seuil à partir duquel un jour d'ajouts à la main ressemble à un historique saisi d'un coup.
 export const BULK_MIN = 10;
@@ -66,7 +76,7 @@ export function createCatch(key, extra = {}, settings = {}, now = Date.now()) {
   const method = extra.method || defaultMethodFor(game);
   return {
     id: uid(), key: String(key), date: todayIso(), timestamp: now, method, opts: {}, ball: 'pokeball', game,
-    count: 0, elapsedMs: 0, odds: Math.round(oddsAt({ game, method, charm: hasCharm(settings, game), opts: extra.opts || {} })), luck: null,
+    count: 0, elapsedMs: 0, odds: computedOdds({ game, method, opts: extra.opts }, settings), luck: null,
     phases: 0, nickname: '', gender: '', notes: '', huntId: null, updatedAt: now, ...extra
   };
 }

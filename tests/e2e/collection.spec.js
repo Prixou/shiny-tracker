@@ -20,7 +20,18 @@ test('Stats : date de fin estimée', async ({ page, seed }) => {
   const card = page.locator('section', { hasText: 'Date de fin estimée' });
   await expect(card).toContainText('nouvelles espèces par mois');
   await card.getByRole('button', { name: /Par région/ }).click();
-  await expect(card).toContainText('Kanto');
+  await expect(card.getByRole('listitem').filter({ hasText: 'Kanto' })).toContainText(/ 20\d\d$/);
+  // Une seule capture à Johto : aucune date inventée.
+  await expect(card.getByRole('listitem').filter({ hasText: 'Johto' })).toContainText('Pas encore assez de captures');
+  await expect(card).toContainText('Chaque région avance à son propre rythme');
+});
+
+test('Stats : pas de date de fin d\'après des shiny saisis en quelques jours', async ({ page, seed }) => {
+  const DAY = 86400000;
+  await seed({ catches: ['1', '4', '7', '25'].map((key, i) => ({ id: `c${i}`, key, ball: 'pokeball', count: 0, method: 'sv_wild', game: 'sv', date: new Date(TODAY.getTime() - i * DAY).toISOString().slice(0, 10), timestamp: TODAY.getTime() - i * DAY })) });
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('/?tab=stats');
+  await expect(page.locator('section', { hasText: 'Date de fin estimée' })).toContainText('Pas encore assez de captures. Il faut au moins 3 nouvelles espèces datées, sur 14 jours ou plus');
 });
 
 test('Agenda : évènements et accès au plan Banque', async ({ page }) => {

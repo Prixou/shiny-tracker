@@ -18,10 +18,11 @@ describe('tirage : Pokémon possibles', () => {
     }
   });
 
-  it('sans jeu choisi, aucun Pokémon impossible à chasser (Mew, Celebi, Arceus…)', () => {
+  it('sans jeu choisi, aucun Pokémon impossible à chasser (Mew, Jirachi, Zeraora…)', () => {
     const pool = names(randomPool(opts(), ctx()));
     expect(pool).toContain('Évoli');
-    for (const name of ['Mew', 'Celebi', 'Deoxys', 'Arceus', 'Zeraora', 'Melmetal', 'Volcanion']) expect(pool).not.toContain(name);
+    expect(pool).toEqual(expect.arrayContaining(['Celebi', 'Deoxys', 'Arceus'])); // Cristal (3DS), Rouge Feu / Vert Feuille (Switch), Diamant Étincelant
+    for (const name of ['Mew', 'Jirachi', 'Genesect', 'Magearna', 'Zeraora', 'Melmetal', 'Volcanion']) expect(pool).not.toContain(name);
   });
 
   it('Shiny Lock compris si l\'utilisateur le demande', () => {

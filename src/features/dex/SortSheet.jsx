@@ -12,7 +12,7 @@ export default function SortSheet({ open, onClose, sort, onSort, density }) {
         <div className="space-y-2">
           <div className="label-caps">Trier par</div>
           {SORTS.map(s => (
-            <button key={s.id} onClick={() => { onSort(s.id); onClose(); }}
+            <button key={s.id} onClick={() => { onSort(s.id); onClose(); }} aria-pressed={sort === s.id}
               className={`w-full flex items-center justify-between min-h-12 px-4 rounded-2xl border text-sm font-bold ${sort === s.id ? 'bg-amber-500/10 border-amber-500/60 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
               {s.label} {sort === s.id && <Check className="w-4 h-4" />}
             </button>

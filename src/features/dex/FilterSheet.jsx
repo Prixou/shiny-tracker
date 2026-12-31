@@ -6,11 +6,23 @@ import { POKEMON_TYPES, REGIONS, POKE_BALLS } from '../../data/constants.js';
 import { PLATFORMS, gamesOnPlatform } from '../../data/games.js';
 import { METHODS } from '../../data/methods.js';
 import { CATEGORIES, DEFAULT_FILTERS } from '../../domain/dexFilter.js';
+import { prefersDarkText } from '../../lib/contrast.js';
 import { Sheet, RegionIcon, TypeIcon, GameOptions } from '../../ui/index.js';
 import ListsSheet from '../lists/ListsSheet.jsx';
 import HuntMethodSelect from './HuntMethodSelect.jsx';
 
 const toggleIn = (list, id) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]);
+
+/** Région ou type : contour de sa couleur, fond de sa couleur une fois choisi (texte foncé si elle est claire). */
+function ColorChoice({ color, on, icon, onClick, children }) {
+  const dark = on && prefersDarkText(color);
+  return (
+    <button onClick={onClick} aria-pressed={on} style={{ backgroundColor: on ? color : undefined, borderColor: on ? color : `${color}66` }}
+      className={`flex items-center gap-1.5 min-h-11 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 ${on ? 'ring-2 ring-white/40' : 'bg-slate-950'} ${dark ? 'text-slate-950' : on ? 'text-white' : 'text-slate-300'}`}>
+      {icon(dark)} {children}
+    </button>
+  );
+}
 
 /** Panneau des filtres du Pokédex. */
 export default function FilterSheet({ open, onClose, filters, setFilters, resultCount }) {
@@ -34,31 +46,25 @@ export default function FilterSheet({ open, onClose, filters, setFilters, result
         <section className="space-y-2">
           <div className="label-caps">Régions</div>
           <div className="grid grid-cols-3 gap-2">
-            {REGIONS.filter(r => MAIN_DEX.some(p => p.region === r.id)).map(r => {
-              const on = filters.regions.includes(r.id);
-              return (
-                <button key={r.id} onClick={() => setFilters({ regions: toggleIn(filters.regions, r.id) })} aria-pressed={on}
-                  className={`flex items-center gap-1.5 min-h-10 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 ${on ? 'text-white ring-2 ring-white/40' : 'bg-slate-950 text-slate-300'}`}
-                  style={{ backgroundColor: on ? r.color : undefined, borderColor: on ? r.color : `${r.color}66` }}>
-                  <RegionIcon region={r} mono className="w-5 h-5" /> {r.name}
-                </button>
-              );
-            })}
+            {REGIONS.filter(r => MAIN_DEX.some(p => p.region === r.id)).map(r => (
+              <ColorChoice key={r.id} color={r.color} on={filters.regions.includes(r.id)} onClick={() => setFilters({ regions: toggleIn(filters.regions, r.id) })}
+                icon={() => <RegionIcon region={r} mono className="w-5 h-5" />}>
+                {r.name}
+              </ColorChoice>
+            ))}
           </div>
         </section>
 
         <section className="space-y-2">
-          <div className="label-caps">Types <span className="normal-case font-semibold text-slate-500">(2 max. = double type)</span></div>
+          <div className="label-caps">Types <span className="normal-case font-semibold">(2 max. = double type)</span></div>
           <div className="grid grid-cols-3 gap-2">
             {POKEMON_TYPES.map(t => {
               const on = filters.types.includes(t.id);
               return (
-                <button key={t.id}
-                  onClick={() => setFilters({ types: on ? filters.types.filter(x => x !== t.id) : [...filters.types.slice(-1), t.id] })}
-                  className={`flex items-center gap-1.5 min-h-10 px-2.5 rounded-xl border text-xs font-bold transition active:scale-95 ${on ? 'text-white ring-2 ring-white/40' : 'bg-slate-950 text-slate-300'}`}
-                  style={{ backgroundColor: on ? t.color : undefined, borderColor: on ? t.color : `${t.color}66` }}>
-                  <TypeIcon type={t.id} className="w-4 h-4" /> {t.name}
-                </button>
+                <ColorChoice key={t.id} color={t.color} on={on} onClick={() => setFilters({ types: on ? filters.types.filter(x => x !== t.id) : [...filters.types.slice(-1), t.id] })}
+                  icon={dark => <TypeIcon type={t.id} className={`w-4 h-4 ${dark ? 'brightness-0' : ''}`} />}>
+                  {t.name}
+                </ColorChoice>
               );
             })}
           </div>
@@ -67,16 +73,16 @@ export default function FilterSheet({ open, onClose, filters, setFilters, result
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <div className="label-caps">Mes listes</div>
-            <button onClick={() => setShowLists(true)} className="text-xs font-bold text-amber-400 px-2 py-1 rounded-lg active:bg-slate-800 flex items-center gap-1"><ListPlus className="w-3.5 h-3.5" /> Gérer</button>
+            <button onClick={() => setShowLists(true)} className="min-h-11 -my-2 -mr-2 px-3 text-xs font-bold text-amber-400 rounded-xl active:bg-slate-800 flex items-center gap-1"><ListPlus className="w-3.5 h-3.5" /> Gérer</button>
           </div>
           <div className="flex flex-wrap gap-2">
             {lists.map(l => (
-              <button key={l.id} onClick={() => setFilters({ lists: toggleIn(filters.lists, l.id) })}
-                className={`chip ${filters.lists.includes(l.id) ? 'chip-on' : 'chip-off'}`}>
-                {l.emoji} {l.name} <span className="text-xs opacity-60">{Object.keys(l.keys).length}</span>
+              <button key={l.id} onClick={() => setFilters({ lists: toggleIn(filters.lists, l.id) })} aria-pressed={filters.lists.includes(l.id)}
+                className={`chip min-h-11 max-w-full ${filters.lists.includes(l.id) ? 'chip-on' : 'chip-off'}`}>
+                <span className="truncate">{l.emoji} {l.name}</span> <span className="text-xs opacity-75">{Object.keys(l.keys).length}</span>
               </button>
             ))}
-            {lists.length === 0 && <p className="text-xs text-slate-500">Crée des listes (« À faire en Z-A », « Préférés »…) depuis ici ou depuis la fiche d'un Pokémon.</p>}
+            {lists.length === 0 && <p className="text-xs text-slate-400">Crée des listes («&nbsp;À faire en Z-A&nbsp;», «&nbsp;Préférés&nbsp;»…) depuis ici ou depuis la fiche d'un Pokémon.</p>}
           </div>
         </section>
 
@@ -84,8 +90,8 @@ export default function FilterSheet({ open, onClose, filters, setFilters, result
           <div className="label-caps">Catégories</div>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map(c => (
-              <button key={c.id} onClick={() => setFilters({ categories: toggleIn(filters.categories, c.id) })}
-                className={`chip ${filters.categories.includes(c.id) ? 'chip-on' : 'chip-off'}`}>
+              <button key={c.id} onClick={() => setFilters({ categories: toggleIn(filters.categories, c.id) })} aria-pressed={filters.categories.includes(c.id)}
+                className={`chip min-h-11 ${filters.categories.includes(c.id) ? 'chip-on' : 'chip-off'}`}>
                 {c.label}
               </button>
             ))}
@@ -101,7 +107,7 @@ export default function FilterSheet({ open, onClose, filters, setFilters, result
               <optgroup label="Par console">
                 {PLATFORMS.filter(pl => gamesOnPlatform(pl.id).some(g => g.dexes)).map(pl => <option key={pl.id} value={`platform:${pl.id}`}>🎮 Disponible sur {pl.name}</option>)}
               </optgroup>
-              <GameOptions />
+              <GameOptions filter={g => !!g.dexes} />
             </select>
           </label>
           <HuntMethodSelect value={filters.hunt} onChange={hunt => setFilters({ hunt })} enabled={open} />
@@ -120,7 +126,7 @@ export default function FilterSheet({ open, onClose, filters, setFilters, result
             </select>
           </label>
         </section>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           <ShieldAlert className="w-3.5 h-3.5 inline text-rose-400" /> = Shiny Lock (dans le jeu choisi) · ◆ = forme régionale · ✦ = variante.
           La disponibilité vient des Pokédex régionaux de chaque jeu.
         </p>

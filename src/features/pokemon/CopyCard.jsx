@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
-import { useActions } from '../../state/StoreProvider.jsx';
+import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
+import { detailsPatch, suggestedOdds } from '../../domain/catchOrigin.js';
 import { catchRatio, getLuckTier } from '../../domain/luck.js';
 import { countOf, fmtOdds, formatDate, formatDuration } from '../../lib/format.js';
 import { BallIcon } from '../../ui/index.js';
@@ -14,6 +15,7 @@ import CaptureForm from './CaptureForm.jsx';
  */
 export default function CopyCard({ copy, defaultOpen, replaced = false }) {
   const { updateCatch, removeCatch } = useActions();
+  const settings = useAppState(s => s.settings);
   const [open, setOpen] = useState(defaultOpen);
   const ratio = catchRatio(copy);
   const luck = getLuckTier(ratio);
@@ -27,13 +29,13 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
             {copy.nickname || formatDate(copy.date)}{copy.gender === 'm' ? ' ♂' : copy.gender === 'f' ? ' ♀' : ''}{copy.alpha ? ' · Baron' : ''}
             {copy.provisional && <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black align-middle">Provisoire</span>}
           </span>
-          <span className="block text-xs text-slate-500 truncate">
+          <span className="block text-xs text-slate-400 truncate">
             {copy.nickname ? `${formatDate(copy.date)} · ` : ''}{game ? `${game.icon} ${game.short} · ` : ''}{METHOD_BY_ID[copy.method]?.name}
             {copy.count ? ` · ${countOf(copy.count, unitOf(copy))}` : ''}
           </span>
         </span>
         <span className="text-lg" title={luck.name}>{luck.emoji}</span>
-        <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="px-3 pb-3 space-y-3">
@@ -50,11 +52,10 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
           )}
           {copy.provisional && replaced && (
             <p className="text-xs text-emerald-200 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3">
-              Tu as maintenant ton propre exemplaire : tu peux supprimer celui-ci.
+              Tu as maintenant ton propre exemplaire&nbsp;: tu peux supprimer celui-ci.
             </p>
           )}
-          {/* Détails modifiés à la main : le shiny n'est plus « à vérifier ». */}
-          <CaptureForm value={copy} onChange={patch => updateCatch(copy.id, { ...patch, verified: true })} />
+          <CaptureForm value={copy} suggestedOdds={suggestedOdds(copy, settings)} onChange={patch => updateCatch(copy.id, detailsPatch(copy, patch, settings))} />
           <button onClick={() => removeCatch(copy.id)} className="btn-ghost w-full text-rose-300"><Trash2 className="w-4 h-4" /> Supprimer cet exemplaire</button>
         </div>
       )}

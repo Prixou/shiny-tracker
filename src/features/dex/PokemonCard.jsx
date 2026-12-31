@@ -12,7 +12,7 @@ const PokemonCard = memo(function PokemonCard({ p, rec, copies, locked, wished, 
       }`}
     >
       <button onClick={() => onOpen(p.key)} className="w-full flex flex-col items-center pt-1.5 pb-2 px-1 active:bg-slate-800/60" aria-label={`${p.name}, ${caught ? 'capturé' : 'non capturé'}`}>
-        <div className="w-full flex items-center gap-0.5 pl-1 pr-7 text-[10px] font-mono font-bold text-slate-500 h-4">
+        <div className="w-full flex items-center gap-0.5 pl-1 pr-7 text-[10px] font-mono font-bold text-slate-400 h-4">
           <span>{p.isForm ? '◆' : p.isVariant ? '✦' : ''}{String(p.id).padStart(3, '0')}</span>
           {locked && <ShieldAlert className="w-3 h-3 text-rose-400 shrink-0" aria-label="Shiny Lock" />}
           {wished && !caught && <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />}
@@ -29,7 +29,7 @@ const PokemonCard = memo(function PokemonCard({ p, rec, copies, locked, wished, 
       </button>
       <button
         onClick={() => onToggle(p)}
-        className="absolute top-0 right-0 w-10 h-10 flex items-start justify-end p-1"
+        className="absolute top-0 right-0 w-11 h-11 flex items-start justify-end p-1"
         aria-label={caught ? `Retirer ${p.name}` : `Marquer ${p.name} capturé`}
       >
         <span className={`w-5 h-5 rounded-full flex items-center justify-center border transition ${caught ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950/80 border-slate-600 text-transparent'}`}>

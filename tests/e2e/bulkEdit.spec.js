@@ -70,3 +70,24 @@ test('Journal : confirmer des shiny justes, jeu inconnu et retour Android', asyn
   await page.reload(); // les confirmations sont sauvegardées
   await expect(page.getByRole('button', { name: 'À vérifier · 4' })).toBeVisible();
 });
+
+test('Journal : le message « Annuler » ne recouvre pas la barre de sélection', async ({ page, seed }) => {
+  await seed(seedData());
+  await page.goto('/?tab=journal');
+  await page.getByRole('button', { name: 'Sélectionner plusieurs shiny' }).click();
+  await page.getByRole('button', { name: /Bulbizarre/ }).click();
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Détails justes (1)' }).click();
+  const toast = page.getByRole('status').filter({ hasText: '1 shiny vérifié' });
+  await expect(toast).toBeVisible();
+  // Une fois son entrée terminée (il arrive en glissant vers le haut).
+  await expect(async () => {
+    const [message, bar] = [await toast.boundingBox(), await page.getByRole('toolbar', { name: 'Sélection' }).boundingBox()];
+    expect(message.y + message.height).toBeLessThanOrEqual(bar.y);
+  }).toPass({ timeout: 2000 });
+  // La navigation revient en quittant la sélection.
+  await page.getByRole('button', { name: 'Quitter la sélection' }).click();
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pokédex', exact: true }).click();
+  await expect(page.getByLabel('Rechercher un Pokémon')).toBeVisible();
+});

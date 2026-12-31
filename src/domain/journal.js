@@ -3,12 +3,12 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
-import { BALL_BY_ID, REGION_BY_ID, regionForId } from '../data/constants.js';
+import { BALL_BY_ID, REGIONS, REGION_BY_ID } from '../data/constants.js';
 import { getPokemon } from '../data/pokedex.js';
 import { formatDuration, monthLabel } from '../lib/format.js';
-import { normalize } from '../lib/text.js';
 import { catchRatio } from './luck.js';
 import { needsReview } from './bulkEdit.js';
+import { pokemonSearch } from './search.js';
 
 /**
  * Une ligne du journal.
@@ -78,22 +78,22 @@ const SORT_CMP = {
 };
 
 /**
- * Lignes filtrées (recherche dans le nom, le surnom et les notes) puis triées.
+ * Lignes filtrées (recherche dans le nom, le numéro, le surnom et les notes) puis triées.
  * @param {JournalEntry[]} entries
  * @param {{ query?: string, filter?: string, sort?: string }} options
  * @returns {JournalEntry[]}
  */
 export function journalList(entries, { query = '', filter = 'all', sort = 'recent' }) {
-  const q = normalize(query);
+  const matches = pokemonSearch(query);
   const keep = FILTER_TESTS[filter] || FILTER_TESTS.all;
   return entries
-    .filter(e => keep(e.rec) && (!q || e.p.search.includes(q) || normalize(e.rec.nickname).includes(q) || normalize(e.rec.notes).includes(q)))
+    .filter(e => keep(e.rec) && matches(e.p, e.rec.nickname, e.rec.notes))
     .sort(SORT_CMP[sort] || SORT_CMP.recent);
 }
 
 /**
  * Regroupement : par mois pour les tris par date (« Date inconnue » à part), par région pour le tri
- * par numéro, sinon un seul groupe.
+ * par numéro (une forme régionale compte dans la région où elle est apparue), sinon un seul groupe.
  * @param {JournalEntry[]} list
  * @param {string} sort
  * @returns {JournalGroup[]}
@@ -107,7 +107,7 @@ export function journalGroups(list, sort) {
     keyOf = e => (e.rec.date ? e.rec.date.slice(0, 7) : 'unknown');
     labelOf = k => (k === 'unknown' ? 'Date inconnue' : monthLabel(k));
   } else if (sort === 'dex') {
-    keyOf = e => regionForId(e.p.id);
+    keyOf = e => e.p.region;
     labelOf = k => REGION_BY_ID[k]?.name || k;
   } else {
     return [{ key: 'all', label: null, items: list }];
@@ -119,8 +119,11 @@ export function journalGroups(list, sort) {
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(e);
   }
-  return [...map].map(([key, items]) => ({ key, label: labelOf(key), items }));
+  const groups = [...map].map(([key, items]) => ({ key, label: labelOf(key), items }));
+  return sort === 'dex' ? groups.sort((a, b) => regionRank(a.key) - regionRank(b.key)) : groups;
 }
+
+const regionRank = id => REGIONS.findIndex(r => r.id === id);
 
 const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux (1/x)', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Marque', 'Notes'];
 // Une note ou un surnom qui commence par « = », « + », « - » ou « @ » serait lu comme une formule par le tableur.

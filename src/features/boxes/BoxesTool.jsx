@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Package, ArrowRight } from 'lucide-react';
 import { useActions, useAppState, useShinies, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { MAIN_DEX } from '../../data/pokedex.js';
-import { boxOrder, boxesOf, boxedKeys, boxSummary, keysToStore } from '../../domain/boxes.js';
-import { fmtNumber } from '../../lib/format.js';
+import { HOME_BOXES, boxOrder, boxesOf, boxedKeys, boxSummary, keysToStore } from '../../domain/boxes.js';
+import { fmtNumber, unitFor } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Field, NumberInput, Segmented } from '../../ui/index.js';
 import BoxGrid from './BoxGrid.jsx';
@@ -52,17 +52,16 @@ export default function BoxesTool() {
   const first = box.slots[0];
   const last = box.slots.at(-1);
   return (
-    // Marge du bas : le bouton de l'assistant ne cache pas les réglages.
-    <div className="space-y-4 pb-16">
+    <div className="space-y-4">
       <section className="card p-4 space-y-2">
         <h3 className="label-caps flex items-center gap-2"><Package className="w-4 h-4" /> Living dex dans HOME</h3>
         <p className="text-sm text-slate-300">
-          <span className="font-black text-emerald-300">{fmtNumber(total.stored)}</span> rangés ·{' '}
+          <span className="font-black text-emerald-300">{fmtNumber(total.stored)}</span> {unitFor(total.stored, 'rangés')} ·{' '}
           <span className="font-black text-amber-300">{fmtNumber(total.toStore)}</span> à ranger · {boxes.length} boîtes de 30, dans l'ordre du Pokédex.
         </p>
         {nextToStore >= 0 && (
           <button onClick={() => setIndex(nextToStore)} className="btn-secondary w-full min-h-11 text-sm">
-            Boîte {boxes[nextToStore].number} : {summaries[nextToStore].toStore} à ranger <ArrowRight className="w-4 h-4" />
+            Boîte {boxes[nextToStore].number}&nbsp;: {summaries[nextToStore].toStore} à ranger <ArrowRight className="w-4 h-4" />
           </button>
         )}
       </section>
@@ -88,9 +87,9 @@ export default function BoxesTool() {
         </div>
         <Segmented size="sm" value={mode} onChange={setMode} options={[{ id: 'store', label: 'Ranger' }, { id: 'open', label: 'Fiches' }]} />
         <BoxGrid slots={box.slots} shinies={shinies} boxed={boxed} onTap={onTap} onSwipe={onSwipe} />
-        <p className="text-[11px] text-slate-500 px-1">✓ rangé · <span className="text-amber-300">●</span> à ranger · grisé : manquant (🔒 Shiny Lock). Glisse pour changer de boîte.</p>
+        <p className="text-[11px] text-slate-400 px-1">✓ rangé · <span className="text-amber-300">●</span> à ranger · grisé&nbsp;: manquant (🔒 Shiny Lock). Glisse pour changer de boîte.</p>
         {toStore.length > 0 && (
-          <button className="btn-primary w-full" onClick={() => { setBoxed(toStore, true, `Boîte ${box.number} : ${toStore.length} shiny rangés`); feedback.success(); }}>
+          <button className="btn-primary w-full" onClick={() => { setBoxed(toStore, true, `Boîte ${box.number}\u00a0: ${toStore.length} shiny ${unitFor(toStore.length, 'rangés')}`); feedback.success(); }}>
             Tout ranger dans la boîte {box.number} ({toStore.length})
           </button>
         )}
@@ -99,7 +98,7 @@ export default function BoxesTool() {
       <section className="card p-4 space-y-4">
         <h3 className="label-caps">Réglages des boîtes</h3>
         <Field label="Première boîte du living dex dans HOME" hint="Si tes premières boîtes servent à autre chose.">
-          <NumberInput min={1} max={200} value={boxFirst} onChange={v => setSettings({ boxFirst: v })} />
+          <NumberInput min={1} max={HOME_BOXES} value={boxFirst} onChange={v => setSettings({ boxFirst: v })} />
         </Field>
         <Field group label="Formes régionales (Alola, Galar, Hisui, Paldea)">
           <Segmented value={boxForms === 'end' ? 'end' : 'after'} onChange={v => setSettings({ boxForms: v })}
