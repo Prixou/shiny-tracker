@@ -1,6 +1,6 @@
 // Options de chasse des jeux Switch, avec les bonus propres à chaque jeu.
 /** @import { OptionContext } from './context.js' */
-import { versionNames } from '../places.js';
+import { versionNames, versionsOf } from '../places.js';
 import { modes } from './context.js';
 import { radarPlaces } from './radar.js';
 
@@ -82,8 +82,12 @@ function brilliantShining({ at, add }) {
 /** @param {OptionContext} ctx */
 function swordShield({ p, at, add }) {
   const lair = at('swsh', modes('dynamax-adventure'));
-  if (LAIR_LEGENDS.has(p.baseId) && !p.isForm) add('swsh', { method: 'dynamax' }, { label: 'Expédition Dynamax', locations: [LAIR], versions: lair.length ? undefined : null });
-  else if (lair.length) {
+  if (LAIR_LEGENDS.has(p.baseId) && !p.isForm) {
+    add('swsh', { method: 'dynamax' }, {
+      label: 'Expédition Dynamax', places: lair, locations: [LAIR],
+      note: versionsOf('swsh', lair) ? 'En ligne, un joueur de l\'autre version permet aussi de le rencontrer.' : null
+    });
+  } else if (lair.length) {
     add('swsh', { method: 'dynamax' }, {
       label: 'Expédition Dynamax (rencontre en chemin)', locations: [LAIR], aside: true,
       note: 'Les Pokémon croisés avant le légendaire sont tirés au hasard : impossible d\'en viser un.'

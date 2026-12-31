@@ -164,6 +164,15 @@ describe('règles propres à chaque jeu', () => {
     expect(option('480', 'bdsp')).toMatchObject({ label: 'Soft Reset (rencontre unique)', note: null }); // Créhelf : rien à avoir
   });
 
+  it('Expéditions Dynamax : la version des légendaires exclusifs, et le moyen de s\'en passer', () => {
+    const lair = key => huntOptions(getPokemon(key), data).find(o => o.cfg.method === 'dynamax');
+    const online = 'En ligne, un joueur de l\'autre version permet aussi de le rencontrer.';
+    for (const key of ['250', '381', '383', '483', '641', '643', '716', '791']) expect(lair(key), key).toMatchObject({ versions: ['Épée'], note: online });
+    for (const key of ['249', '380', '382', '484', '642', '644', '717', '792']) expect(lair(key), key).toMatchObject({ versions: ['Bouclier'], note: online });
+    for (const key of ['150', '384', '800']) expect(lair(key), key).toMatchObject({ note: null, locations: ['Grand Antre (Terres Enneigées)'] });
+    expect(lair('150').versions).toBeUndefined(); // Mewtwo : les deux versions
+  });
+
   it('rencontres au hasard des Expéditions Dynamax : listées pour la méthode, jamais conseillées', () => {
     const random = huntOptions(getPokemon('62'), data, {}, { all: true }).find(o => o.cfg.method === 'dynamax'); // Tartard
     expect(random?.aside).toBe(true);

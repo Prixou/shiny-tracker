@@ -16,7 +16,7 @@ import { placeKey, placeNames, placesOf, versionsOf } from '../places.js';
  * @typedef {object} OptionInfo
  * @property {string} label
  * @property {Place[]} [places] Lieux concernés (noms et versions en sont déduits).
- * @property {string[]} [locations] Noms de lieux, si `places` est absent.
+ * @property {string[]} [locations] Noms de lieux, à la place de ceux de `places`.
  * @property {string[] | null} [versions]
  * @property {string | null} [estimate]
  * @property {string | null} [note]
