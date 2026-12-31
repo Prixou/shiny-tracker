@@ -208,21 +208,37 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
       if (choice === 'local') copied = conflict;
       return run(choice);
     },
-    /** Efface le cloud, puis cet appareil ; les autres appareils suivront. Rien n'est effacé si le cloud ne répond pas. */
+    /**
+     * Efface le cloud, puis cet appareil ; les autres appareils suivront. Rien n'est effacé ici si le cloud ne répond
+     * pas. L'effacement lui était peut-être tout de même parvenu : il n'est pas retenu comme un envoi d'ici, et l'échange
+     * suivant videra donc aussi cet appareil.
+     */
     async eraseEverywhere() {
       while (current) await current;
       const link = account;
-      if (!link || !isOnline()) throw new Error('Il faut une connexion pour effacer le cloud');
+      if (!link || !isOnline()) throw new Error('Rien n\'a été effacé\u00a0: il faut une connexion pour effacer le cloud');
+      let isSent = false;
       const erase = async () => {
-        const res = await syncCycle({ ...link, force: 'local', now, remember: keepSent, read: () => ({ local: NO_DATA, dirty: true, memory: memory.load() }) });
+        const res = await syncCycle({
+          ...link, force: 'local', now, remember: () => { isSent = true; }, read: () => ({ local: NO_DATA, dirty: true, memory: memory.load() })
+        });
         // Le cloud en savait plus que cet appareil : une copie en est gardée aussi.
         if (res.remote && isBigLoss(res.remote, dataOf(store.getState()))) keepPoint('replaced', res.remote);
         store.getState().actions.resetAll();
         if (account === link) remember(res, store.getState().stamp);
       };
       let error = null;
-      await only(erase().catch(e => { error = e; }));
-      if (error) throw new Error(cloudError(error), { cause: error });
+      await only(erase().catch(e => {
+        if (!isSent) throw e;
+        return erase();
+      }).catch(e => {
+        error = e;
+        again ||= isSent;
+      }));
+      if (!error) return;
+      throw new Error(isSent
+        ? 'Le cloud n\'a pas répondu. S\'il a tout effacé, cet appareil suivra à la prochaine synchro.'
+        : `Rien n'a été effacé\u00a0: ${cloudError(error)}`, { cause: error });
     }
   };
 }

@@ -426,6 +426,28 @@ describe('un appareil vidé n\'efface jamais le cloud sans qu\'on l\'ait décid�
     await pc.exchange();
     for (const d of [phone, pc]) expect(keys(d)).toEqual(['25', '4']);
   });
+
+  it('effacer partout, réponse perdue : tout est effacé quand même, ou l\'échange suivant s\'en charge', async () => {
+    const all = a => { fill(a); a.createHunt({ targetId: '133', count: 12 }); a.toggleWish('150'); a.createList({ name: 'Équipe' }); };
+    const answered = await linked(all);
+    answered.db.loseReply = true;
+    await answered.phone.sync.eraseEverywhere();
+    expect(answered.phone.get()).toMatchObject(NO_DATA);
+    expect(cloud(answered.db)).toMatchObject(NO_DATA);
+
+    // Plus rien ne répond ensuite : l'app ne sait pas si le cloud est vide, et le dit.
+    const { db, phone } = await linked(all);
+    db.loseReply = true;
+    db.afterWrite = () => { db.down = true; };
+    await expect(phone.sync.eraseEverywhere()).rejects.toThrow('S\'il a tout effacé, cet appareil suivra');
+    expect(keys(phone)).toEqual(['25', '4']);
+    db.down = false;
+    expect(await phone.exchange()).toBe('apply');
+    expect(phone.get()).toMatchObject(NO_DATA);
+    expect(cloud(db)).toMatchObject(NO_DATA);
+    phone.a.undo();
+    expect(keys(phone)).toEqual(['25', '4']);
+  });
 });
 
 describe('premier lien : décision', () => {

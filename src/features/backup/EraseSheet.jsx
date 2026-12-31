@@ -37,7 +37,7 @@ export default function EraseSheet({ open, onClose }) {
       await cloud.eraseEverywhere();
       onClose();
     } catch (e) {
-      toast(`Rien n'a été effacé\u00a0: ${e.message}`, { type: 'error', duration: 6000 });
+      toast(e.message, { type: 'error', duration: 6000 });
     } finally {
       setBusy('');
     }
