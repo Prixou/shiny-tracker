@@ -75,13 +75,14 @@ function pick(query, choices, { unknown, vague }) {
 }
 
 /* ---------- Jeux ---------- */
+// Autres noms ; pour un jeu à plusieurs versions, dans l'ordre de `versions`.
 const GAME_ALIASES = {
   za: ['Legends Z-A', 'Mega Dimension'],
   sv: ['Scarlet', 'Violet'],
   pla: ['Arceus', 'Legends Arceus'],
   bdsp: ['Brilliant Diamond', 'Shining Pearl'],
   swsh: ['Sword', 'Shield'],
-  letsgo: ['Let\'s Go Évoli', 'Let\'s Go Eevee'],
+  letsgo: ['Let\'s Go Pikachu', 'Let\'s Go Eevee'],
   usum: ['Ultra Sun', 'Ultra Moon'],
   sm: ['Sun', 'Moon'],
   oras: ['Omega Ruby', 'Alpha Sapphire'],
@@ -95,13 +96,24 @@ const GAME_ALIASES = {
   rbj: ['Red', 'Blue', 'Yellow']
 };
 /** @type {Array<Choice<Game>>} */
-const GAME_CHOICES = GAMES.map(g => ({ item: g, id: g.id, label: g.short, names: [g.id, g.short, g.name, bare(g.name), ...bare(g.name).split(' / '), ...(GAME_ALIASES[g.id] || [])] }));
+const GAME_CHOICES = GAMES.map(g => ({ item: g, id: g.id, label: g.short, names: [g.id, g.short, g.name, bare(g.name), ...(g.versions || []), ...bare(g.name).split(' / '), ...(GAME_ALIASES[g.id] || [])] }));
 
 /**
  * @param {string} query
  * @returns {Game}
  */
 export const resolveGame = query => pick(query, GAME_CHOICES, { unknown: 'Jeu inconnu', vague: 'Jeu à préciser' });
+
+/**
+ * Version nommée (« Violet », « Pokémon Sword »), undefined si c'est le jeu entier.
+ * @param {string} query
+ * @param {Game} game
+ * @returns {string | undefined}
+ */
+export function resolveVersion(query, game) {
+  const text = compact(bare(query));
+  return game.versions?.find((v, i) => [v, GAME_ALIASES[game.id]?.[i]].some(name => compact(name) === text));
+}
 
 /* ---------- Régions et types ---------- */
 const REGION_CHOICES = REGIONS.map(r => ({ item: r, id: r.id, label: r.name, names: [r.id, r.name, `génération ${r.gen}`, `${r.gen}e génération`, `gen ${r.gen}`, `${r.gen}G`] }));

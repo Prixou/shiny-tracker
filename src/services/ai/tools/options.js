@@ -53,6 +53,9 @@ export const ratesOf = o => ({
 /** Le même taux que sur les écrans : « 1/512 », « 1/820 par horde ». @param {HuntOption} o */
 export const rateText = o => `${fmtOdds(actionOdds(o))}${perAction(o) > 1 ? ' par horde' : ''}`;
 
+/** « Poké Radar (chaîne 40), X seulement ». @param {HuntOption} o */
+export const optionLabel = o => [o.label, o.versions && `${o.versions.join(' / ')} seulement`].filter(Boolean).join(', ');
+
 /** Une seule option par méthode, la première. @param {HuntOption[]} list */
 const oncePerMethod = list => list.filter((o, i) => list.findIndex(x => x.cfg.method === o.cfg.method) === i);
 

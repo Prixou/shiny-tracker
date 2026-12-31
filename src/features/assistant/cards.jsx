@@ -30,6 +30,7 @@ export function HuntCard({ action }) {
         <div className="min-w-0 flex-1">
           <div className="text-sm font-black text-white truncate">{p.name}</div>
           <div className="text-xs text-slate-400 truncate">{game?.icon} {game?.short} · {method?.name}</div>
+          {action.versions && <div className="text-xs font-bold text-amber-300">{action.versions.join(' / ')} seulement</div>}
           {action.label && <div className="text-xs text-slate-300 mt-0.5">{frSpaces(action.label)}</div>}
         </div>
         <div className="shrink-0 text-right">

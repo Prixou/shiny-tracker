@@ -148,6 +148,40 @@ describe('outils de l\'assistant', () => {
     expect(out.methodes.find(m => m.id === 'sv_wild').masquee).toBeUndefined();
   });
 
+  describe('Pokémon propre à une version', () => {
+    it('proposer_chasse : la version sur la carte et dans la réponse, et un avertissement si ce n\'est pas celle demandée', async () => {
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Fort-Ivoire', jeu: 'Violet' });
+      expect(actions[0].versions).toEqual(['Écarlate']);
+      expect(out.versions).toEqual(['Écarlate']);
+      expect(out.a_savoir).toMatch(/Fort-Ivoire .*Écarlate seulement, pas dans Violet/);
+      for (const jeu of ['Pokémon Écarlate', 'Scarlet', 'sv']) {
+        const right = await call('proposer_chasse', { pokemon: 'Fort-Ivoire', jeu });
+        expect(right.out.versions, jeu).toEqual(['Écarlate']);
+        expect(right.out.a_savoir, jeu).toBeUndefined();
+      }
+      const both = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'Violet' });
+      expect(both.out.versions).toBeUndefined();
+      expect(both.actions[0].versions).toBeUndefined();
+    });
+
+    it('proposer_chasse : une méthode possible dans la version demandée passe d\'abord', async () => {
+      const violet = await call('proposer_chasse', { pokemon: 'Embrylex', jeu: 'Violet' });
+      expect(violet.out).toMatchObject({ methode_id: 'masuda', a_savoir: expect.stringMatching(/Écarlate seulement, pas dans Violet/) });
+      expect((await call('proposer_chasse', { pokemon: 'Embrylex', jeu: 'Écarlate' })).out).toMatchObject({ methode_id: 'sv_wild', versions: ['Écarlate'] });
+    });
+
+    it('ce_soir et priorites_banque : la version de chaque Pokémon', async () => {
+      const missing = (key, myGames) => store({
+        settings: { charm: true, myGames, charmGames: {}, hiddenMethods: [] },
+        shinies: Object.fromEntries(MAIN_DEX.filter(p => p.key !== key).map(p => [p.key, { key: p.key }]))
+      });
+      const tonight = await call('ce_soir', { minutes: 60, consoles: ['switch'] }, missing('246', ['sv']));
+      expect(tonight.out.sessions[0].pokemon).toEqual([{ cle: '246', nom: 'Embrylex', versions: ['Écarlate'] }]);
+      const bank = await call('priorites_banque', {}, missing('228', ['xy', 'sv']));
+      expect(bank.out.bien_plus_faciles.pokemon).toMatchObject([{ pokemon: 'Malosse', jeu_id: 'xy', versions: ['X'] }]);
+    });
+  });
+
   describe('proposer_chasse n\'invente ni méthode ni taux', () => {
     it.each([
       ['Ptéra', 'xy', 'friend_safari', /Ptéra.*Safari des Amis.*XY/],

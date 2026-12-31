@@ -11,12 +11,12 @@ import { canHuntWith } from '../../../domain/newHunt.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
-import { methodsText, resolveGame, resolveMethod } from './resolve.js';
+import { aboutForm, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
+import { methodsText, resolveGame, resolveMethod, resolveVersion } from './resolve.js';
 
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
 const NO_OPTIONS = { advised: [], known: [], elsewhere: [] };
-const optionText = o => `${o.game} · ${o.cfg.method} (${o.label}, ${rateText(o)})`;
+const optionText = o => `${o.game} · ${o.cfg.method} (${optionLabel(o)}, ${rateText(o)})`;
 
 /**
  * Pourquoi l'app ne conseille aucune méthode dans ce jeu.
@@ -35,7 +35,7 @@ function whyNone(p, g, known, hidden) {
 /** @type {Tool} */
 export const proposerChasse = {
   name: 'proposer_chasse',
-  description: 'Affiche sous ta réponse une carte avec un bouton pour lancer cette chasse dans l\'app (l\'utilisateur confirme lui-même). Utilise-la quand tu recommandes une chasse précise. Sans méthode, la meilleure de ce jeu est prise, avec ses réglages (sandwich, apparition massive…). Lis la réponse : elle donne la méthode et le taux affichés sur la carte, « pokemon_a_chasser » si la carte vise sa pré-évolution (plus simple, à faire évoluer ensuite), et « confirmee : false » si l\'app ne peut pas vérifier que ce Pokémon s\'obtient ainsi (dis-le alors à l\'utilisateur).',
+  description: 'Affiche sous ta réponse une carte avec un bouton pour lancer cette chasse dans l\'app (l\'utilisateur confirme lui-même). Utilise-la quand tu recommandes une chasse précise. Sans méthode, la meilleure de ce jeu est prise, avec ses réglages (sandwich, apparition massive…). Lis la réponse : elle donne la méthode et le taux affichés sur la carte, « pokemon_a_chasser » si la carte vise sa pré-évolution (plus simple, à faire évoluer ensuite), « versions » s\'il n\'est que dans l\'une des versions du jeu, et « confirmee : false » si l\'app ne peut pas vérifier que ce Pokémon s\'obtient ainsi (dis-le alors à l\'utilisateur).',
   schema: {
     type: 'object',
     properties: {
@@ -67,7 +67,11 @@ export const proposerChasse = {
     if (method && prefs.hidden.has(method.id) && !args.demande_explicite) {
       throw new Error(`L'utilisateur a masqué « ${method.name} » dans ses réglages : ne la propose que s'il la demande lui-même (demande_explicite).${others}`);
     }
-    const option = method ? known.find(o => o.cfg.method === method.id) : advised[0];
+    const ways = method ? known.filter(o => o.cfg.method === method.id) : advised;
+    // Version nommée (« Violet ») : une façon de le chasser qui n'existe que dans l'autre passe après.
+    const version = resolveVersion(args.jeu, g);
+    const elsewhereOnly = o => !!version && !!o.versions && !o.versions.includes(version);
+    const option = ways.find(o => !elsewhereOnly(o)) || ways[0];
     if (!option && !method) throw new Error(whyNone(p, g, known, prefs.hidden) + others);
     // Même règle que « Nouvelle chasse » ; null : l'app ne connaît pas tous les Pokémon de cette méthode (cadeaux, évènements…).
     const possibleHere = option ? true : canHuntWith(p, { game: g.id, method: method.id }, data);
@@ -82,13 +86,15 @@ export const proposerChasse = {
     const confirmed = !!possibleHere;
     const from = preEvolution(option);
     const target = from || p;
-    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, label: args.resume || null, confirmed });
+    const versions = option?.versions || undefined;
+    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, versions, label: args.resume || null, confirmed });
     return {
       ok: true,
       carte: `Carte « Chasser ${target.name} en ${g.short} » affichée.`,
       pokemon_a_chasser: from?.name,
       jeu: GAME_BY_ID[cfg.game].short,
       jeu_id: cfg.game,
+      versions,
       methode: shown.name,
       methode_id: cfg.method,
       reglages: option?.label,
@@ -97,6 +103,7 @@ export const proposerChasse = {
       charme_chroma_compte: !!cfg.charm,
       confirmee: confirmed,
       a_savoir: [
+        ways.length && elsewhereOnly(ways[0]) && `${p.name} : ${optionLabel(ways[0])}, pas dans ${version}. Dis-le à l'utilisateur.`,
         !confirmed && `La possibilité d'avoir ${p.name} ainsi n'est pas confirmée par l'app : dis-le à l'utilisateur.`,
         from && `C'est ${from.name} qu'il faut chasser, puis faire évoluer en ${species.name} : dis-le à l'utilisateur.`,
         aboutForm(p, species)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveOne } from '../../src/services/ai/tools/lookup.js';
-import { resolveBall, resolveGame, resolveMethod, resolvePlatform, resolveRegion, resolveType } from '../../src/services/ai/tools/resolve.js';
+import { resolveBall, resolveGame, resolveMethod, resolvePlatform, resolveRegion, resolveType, resolveVersion } from '../../src/services/ai/tools/resolve.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { gameMethods } from '../../src/data/methods.js';
 import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../src/data/constants.js';
@@ -45,6 +45,19 @@ describe('assistant : noms compris par les outils', () => {
     ['Let\'s Go Évoli', 'letsgo'], ['lets go', 'letsgo'], ['Ultra Sun', 'usum'], ['Noir et Blanc 2', 'b2w2'], ['Noir 2', 'b2w2'], ['Épée', 'swsh'], ['Sword / Shield', 'swsh'],
     ['Alpha Sapphire', 'oras'], ['Vert Feuille', 'frlg'], ['FireRed', 'frlg'], ['Écarlate/Violet (Switch)', 'sv'], ['Jaune', 'rbj'], ['Pokémon GO', 'pogo']
   ])('jeu « %s »', (name, id) => expect(resolveGame(name).id).toBe(id));
+
+  it.each([
+    ['sv', ['Scarlet', 'Violet']], ['bdsp', ['Brilliant Diamond', 'Shining Pearl']], ['swsh', ['Sword', 'Shield']], ['letsgo', ['Let\'s Go Pikachu', 'Let\'s Go Eevee']],
+    ['usum', ['Ultra Sun', 'Ultra Moon']], ['sm', ['Sun', 'Moon']], ['oras', ['Omega Ruby', 'Alpha Sapphire']], ['xy', ['Pokémon X', 'Pokémon Y']],
+    ['b2w2', ['Black 2', 'White 2']], ['bw', ['Black', 'White']], ['hgss', ['Or HeartGold', 'SoulSilver']], ['dpp', ['Diamond', 'Pearl', 'Platinum']],
+    ['rse', ['Ruby', 'Sapphire', 'Emerald']], ['frlg', ['FireRed', 'LeafGreen']], ['gsc', ['Gold', 'Silver', 'Crystal']], ['rbj', ['Red', 'Blue', 'Yellow']]
+  ])('versions de %s, en français et en anglais', (id, english) => {
+    const { versions } = GAME_BY_ID[id];
+    for (const names of [english, versions, versions.map(v => `Pokémon ${v} (console)`)]) {
+      expect(names.map(n => [resolveGame(n).id, resolveVersion(n, GAME_BY_ID[id])])).toEqual(versions.map(v => [id, v]));
+    }
+    for (const name of [id, GAME_BY_ID[id].name, GAME_BY_ID[id].short]) expect(resolveVersion(name, GAME_BY_ID[id]), name).toBeUndefined();
+  });
 
   it('jeu inconnu ou à préciser : les valeurs possibles sont données', () => {
     expect(() => resolveGame('pokemon-z')).toThrow(/Jeu inconnu : « pokemon-z ».*sv \(ÉV\)/);

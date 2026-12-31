@@ -67,7 +67,7 @@ describe('pré-évolution plus simple à chasser', () => {
 
   it('meilleures_options, ce_soir et priorites_banque la donnent aussi', async () => {
     const best = await call('meilleures_options', { pokemon: 'Alakazam' });
-    expect(best.out.options[0]).toMatchObject({ jeu_id: 'xy', pokemon_a_chasser: 'Kadabra', autres_methodes: ['Méthode Masuda (1/512)'] });
+    expect(best.out.options[0]).toMatchObject({ jeu_id: 'xy', pokemon_a_chasser: 'Kadabra', autres_methodes: ['Méthode Masuda, Pokémon X seulement (1/512)'] });
     const tonight = await call('ce_soir', { minutes: 60, consoles: ['3ds'] });
     expect(tonight.out.sessions[0].pokemon).toEqual([{ cle: '65', nom: 'Alakazam', a_chasser: 'Kadabra' }]);
     const bank = await call('priorites_banque', {});

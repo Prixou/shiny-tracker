@@ -16,7 +16,7 @@ import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 /** Autres méthodes d'un jeu citées à côté de la meilleure. */
@@ -37,7 +37,7 @@ function describeOption(o) {
     lieux: o.locations.slice(0, 8),
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
-    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${x.label} (${rateText(x)})`) : undefined,
+    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${optionLabel(x)} (${rateText(x)})`) : undefined,
     charme_chroma_compte: !!o.cfg.charm,
     transfert_home: homeTransfer(o.game)
   };
@@ -143,6 +143,7 @@ export const prioritesBanque = {
       a_chasser: preEvolution(e.best)?.name,
       meilleur_ds_3ds: `${GAME_BY_ID[e.best.game]?.short} · ${e.best.label} · ${rateText(e.best)}`,
       jeu_id: e.best.game,
+      versions: e.best.versions || undefined,
       methode_id: e.best.cfg.method,
       methode_masquee: e.masked || undefined,
       jeu_non_possede: e.notOwned || undefined,
@@ -155,7 +156,7 @@ export const prioritesBanque = {
       jours_restants: bankDaysLeft(),
       seulement_ds_3ds: { total: only.length, pokemon: only.slice(0, limite).map(fmt) },
       bien_plus_faciles: { total: easier.length, pokemon: easier.slice(0, limite).map(fmt) },
-      a_savoir: '« a_chasser » : pré-évolution à chasser, puis à faire évoluer. Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch autrement (évènement, échange…).'
+      a_savoir: '« a_chasser » : pré-évolution à chasser, puis à faire évoluer. « versions » : les seules versions du jeu où il se trouve. Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch autrement (évènement, échange…).'
     };
   }
 };
