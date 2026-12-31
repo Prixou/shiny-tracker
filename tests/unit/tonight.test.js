@@ -162,6 +162,13 @@ describe('que chasser ce soir', () => {
     expect(sessionOdds(masuda, 80, 1, 1 / 8).avgHours / sessionOdds(masuda, 80, 1).avgHours).toBeCloseTo(8, 6);
   });
 
+  it('objet qui n\'est plus distribué : Darkrai et Shaymin ne sont pas suggérés, Arceus si', () => {
+    const keys = tonightCandidates(data, { shinies: {}, prefs: prefsFor(['bdsp']), now: NOW }).map(c => c.p.key);
+    expect(keys).toContain('493');
+    expect(keys).not.toContain('491');
+    expect(keys).not.toContain('492');
+  });
+
   it('évènements shiny : seulement dans tes jeux, et sauf méthode masquée', () => {
     const base = { shinies: {}, hours: 1, platforms: ['switch'], now: Date.parse('2026-08-10T12:00:00Z') };
     expect(tonightPlan(data, { ...base, prefs: prefsFor(['sv']) }).some(o => o.event)).toBe(true);

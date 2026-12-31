@@ -155,6 +155,15 @@ describe('règles propres à chaque jeu', () => {
     expect(option('238', 'gsc')).toMatchObject({ odds: 50, label: 'Œuf Bizarre de la Pension', versions: ['Cristal'], perHour: 5 });
   });
 
+  it('rencontre qui demande un objet à part : l\'option le dit', () => {
+    expect(option('491', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Carte Membre)', note: 'Seulement si tu as déjà la Carte Membre, distribuée en avril 2022.' });
+    expect(option('492', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Lettre Chen)', note: 'Seulement si tu as déjà la Lettre Chen, distribuée en février et mars 2022.' });
+    expect(option('493', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Flûte Azur)', note: expect.stringMatching(/sauvegarde de Légendes Arceus avec l'histoire terminée/) });
+    for (const key of ['249', '250', '386']) expect(option(key, 'frlg').note, key).toMatch(/après le Panthéon sur Switch/);
+    expect(option('251', 'gsc').note).toMatch(/GS Ball/);
+    expect(option('480', 'bdsp')).toMatchObject({ label: 'Soft Reset (rencontre unique)', note: null }); // Créhelf : rien à avoir
+  });
+
   it('rencontres au hasard des Expéditions Dynamax : listées pour la méthode, jamais conseillées', () => {
     const random = huntOptions(getPokemon('62'), data, {}, { all: true }).find(o => o.cfg.method === 'dynamax'); // Tartard
     expect(random?.aside).toBe(true);

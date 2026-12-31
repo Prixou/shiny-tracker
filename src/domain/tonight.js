@@ -3,7 +3,7 @@
 /** @import { BestOption, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
-import { WORMHOLES, wormholeColor } from '../data/fixed.js';
+import { WORMHOLES, needsLostItem, wormholeColor } from '../data/fixed.js';
 import { GAME_BY_ID } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { averageEncounters, cumulativeChance, oddsAt } from '../data/odds.js';
@@ -130,7 +130,7 @@ export function* tonightSteps(data, { shinies, prefs = {}, events = EVENTS, now 
     if (p.isShinyLocked || shinies[p.key]) continue;
     const { main, others } = bestOptions(p, data, prefs);
     /** @type {TonightCandidateOption[]} */
-    const options = main.flatMap(o => [o, ...o.more]).map(o => {
+    const options = main.filter(o => !needsLostItem(o.game, p.key)).flatMap(o => [o, ...o.more]).map(o => {
       const useful = usefulOf(o, p);
       return useful == null ? o : { ...o, useful };
     });

@@ -98,6 +98,11 @@ describe('exemplaires provisoires', () => {
     expect(replaceableProvisionals([provisional('1007')], data, prefs)).toEqual([]); // Koraidon, Shiny Lock
   });
 
+  it('ne signale pas une rencontre qui demande un objet qui n\'est plus distribué (Darkrai et Shaymin en DEPS)', () => {
+    const copies = ['491', '492', 'v-shaymin-sky', '493'].map(provisional);
+    expect(replaceableProvisionals(copies, data, prefs).map(x => x.p.key)).toEqual(['493']); // Arceus : une partie de Légendes Arceus suffit
+  });
+
   it('une seule entrée par Pokémon, et seulement dans les jeux possédés', () => {
     expect(replaceableProvisionals([provisional('150'), provisional('150')], data, prefs)).toHaveLength(1);
     const onlyGsc = bestOptionsPrefs({ ...DEFAULT_SETTINGS, myGames: ['gsc'] });

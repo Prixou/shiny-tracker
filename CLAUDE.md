@@ -75,7 +75,7 @@ Règles :
 ## Repères
 
 **Taux et disponibilités**
-- Méthodes : `src/data/methods.js` (liste, options, `p` par « tirages ») ; calcul : `src/data/odds.js` (`oddsAt`, chance cumulée, `charmAvailable`) ; jeux, Charme, Shiny Lock et Pokédex régionaux : `src/data/games.js` ; rencontres uniques jamais ou toujours shiny : `src/data/fixed.js`. Un taux n'est jamais écrit à la main dans un texte.
+- Méthodes : `src/data/methods.js` (liste, options, `p` par « tirages ») ; calcul : `src/data/odds.js` (`oddsAt`, chance cumulée, `charmAvailable`) ; jeux, Charme, Shiny Lock et Pokédex régionaux : `src/data/games.js` ; rencontres uniques jamais ou toujours shiny, ou réservées à un objet : `src/data/fixed.js`. Un taux n'est jamais écrit à la main dans un texte.
 - Lieux et disponibilités : `npm run data` (`scripts/data/`, PokéAPI et tables de PKHeX ; `DATA_CACHE=<dossier>` garde les fichiers téléchargés) écrit `src/data/encounters.json` et `pokedex.json`.
 - Meilleures options : `src/domain/bestOptions.js` (`huntOptions` liste toutes les méthodes, `bestOptions` garde la meilleure par jeu, la plus rapide à taux égal d'après `data/pace.js`, en écartant les méthodes masquées des Réglages) et `src/domain/options/` (Switch, 3DS et avant, Poké Radar, rencontres communes) ; lieux `src/domain/places.js`, pré-évolutions `src/domain/family.js`. Préférences : `huntPrefs(settings)` renvoie le même objet pour les mêmes réglages, ce qui permet de partager les calculs entre écrans.
 - Pokémon disponibles par méthode : `src/domain/huntIndex.js` (filtre « Chassable avec » du Pokédex, tutos). Aucune chasse possible : l'explication vient de `src/domain/tips.js` (`whyNoHunt`).

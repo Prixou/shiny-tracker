@@ -4,6 +4,7 @@
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { POKEMON_TYPES, REGIONS } from '../data/constants.js';
+import { needsLostItem } from '../data/fixed.js';
 import { GAMES, isLockedIn } from '../data/games.js';
 import { MAIN_DEX, isAvailableIn } from '../data/pokedex.js';
 import { directOption } from './bestOptions.js';
@@ -46,7 +47,7 @@ export function randomOptions(saved = {}) {
 }
 
 /**
- * Pokémon qui ont au moins une méthode de chasse, dans ce jeu ou dans n'importe lequel.
+ * Pokémon qui ont au moins une méthode de chasse, dans ce jeu ou dans n'importe lequel (hors rencontres dont l'objet ne s'obtient plus).
  * @param {HuntIndex | null | undefined} index Pokémon de chaque méthode.
  * @param {string | null} game null : tous les jeux.
  * @param {string[]} [hiddenMethods] Méthodes masquées dans les Réglages.
@@ -57,7 +58,7 @@ export function huntableKeys(index, game, hiddenMethods = []) {
   const keys = new Set();
   for (const e of index.entries) {
     if ((game && e.game !== game) || hiddenMethods.includes(e.method)) continue;
-    for (const key of e.keys) keys.add(key);
+    for (const key of e.keys) if (!needsLostItem(e.game, key)) keys.add(key);
   }
   return keys;
 }

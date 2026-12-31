@@ -1,4 +1,4 @@
-// Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), ou shiny à coup sûr.
+// Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), shiny à coup sûr, ou réservés à un objet.
 // D'après les tables de PKHeX. Les espèces toujours bloquées dans un jeu sont dans games.js (GAME_LOCKS).
 
 /**
@@ -88,3 +88,24 @@ export const wormholeColor = key => Object.keys(WORMHOLES).find(color => WORMHOL
  * @type {Record<string, number>}
  */
 export const ODD_EGG = { 172: 100, 173: 100 / 3, 174: 100 / 3, 236: 100, 238: 50, 239: 50, 240: 50 };
+
+const MYSTIC = { item: 'le Ticketmystik', note: 'Le Ticketmystik est donné après le Panthéon sur Switch. Sur GBA, seulement si tu l\'as reçu à l\'époque.' };
+/**
+ * Rencontres fixes qui demandent un objet à part : jeu → clé. `lost` : il ne s'obtient plus. La fiche garde la rencontre pour qui
+ * l'a déjà, mais l'app ne la suggère pas (Ce soir, tirage, exemplaires à remplacer).
+ * @type {Record<string, Record<string, { item: string, note: string, lost?: boolean }>>}
+ */
+export const KEY_ITEMS = {
+  gsc: { 251: { item: 'la GS Ball', note: 'La GS Ball est donnée après la Ligue dans la version 3DS. Sur cartouche, elle n\'a été distribuée qu\'au Japon.' } },
+  frlg: {
+    249: MYSTIC, 250: MYSTIC,
+    386: { item: 'le Ticketaurora', note: 'Le Ticketaurora est donné après le Panthéon sur Switch. Sur GBA, seulement si tu l\'as reçu à l\'époque.' }
+  },
+  bdsp: {
+    491: { item: 'la Carte Membre', note: 'Seulement si tu as déjà la Carte Membre, distribuée en avril 2022.', lost: true },
+    492: { item: 'la Lettre Chen', note: 'Seulement si tu as déjà la Lettre Chen, distribuée en février et mars 2022.', lost: true },
+    493: { item: 'la Flûte Azur', note: 'La Flûte Azur demande une sauvegarde de Légendes Arceus avec l\'histoire terminée.' }
+  }
+};
+/** Cette rencontre demande-t-elle un objet qui ne s'obtient plus ? @param {string} gameId @param {string} key @returns {boolean} */
+export const needsLostItem = (gameId, key) => !!KEY_ITEMS[gameId]?.[key]?.lost;
