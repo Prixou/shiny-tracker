@@ -133,9 +133,9 @@ export function createCloudMemory(storage = globalThis.localStorage) {
 
   /**
    * @param {CloudMemory} next
-   * @param {{ isAhead?: boolean }} [options] `isAhead` : stockage plein, les données qui vont avec ne sont pas écrites.
-   *   Relue sans elles, la version commune ferait passer pour supprimé ce qui manque : elle ne sert que jusqu'à la
-   *   fermeture, et l'app rouverte fusionne avec le cloud sans rien supprimer.
+   * @param {{ isAhead?: boolean }} [options] `isAhead` : les données qui vont avec manquent sur l'appareil (stockage plein,
+   *   ou devenues illisibles). Relue sans elles, la version commune ferait passer pour supprimé ce qui manque : elle ne
+   *   sert que jusqu'à la fermeture, et l'app rouverte fusionne avec le cloud sans rien supprimer.
    */
   function save(next, { isAhead = false } = {}) {
     current = { ...next, device };

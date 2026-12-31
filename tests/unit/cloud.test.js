@@ -120,19 +120,25 @@ describe('synchronisation entre deux appareils', () => {
     const lab = await linked(a => { a.addCatch('25'); a.addCatch('133'); return a.createHunt({ targetId: '4', count: 50 }); });
     lab.pc.a.increment(lab.made, 5);
     await lab.pc.exchange();
-    // Ce que fait l'ouverture de l'app : le lien avec le cloud est oublié, ce qui était illisible est vide.
+    // Ce que fait l'ouverture de l'app : la version commune est oubliée, ce qui était illisible est vide.
     const damaged = lost => {
-      createCloudMemory(lab.phone.storage).save({});
+      const memory = createCloudMemory(lab.phone.storage);
+      memory.save(memory.load(), { isAhead: true });
       return lab.reopen({ storage: lab.phone.storage, get: () => ({ ...lab.phone.get(), ...lost }) });
     };
-    const some = damaged({ catches: [] });
-    expect(await some.exchange()).toBe('conflict');
-    expect(await some.exchange({ force: 'merge' })).toBe('merge');
-    expect(keys(some)).toEqual(['133', '25']);
-    expect(some.get().hunts).toMatchObject([{ id: lab.made, count: 55 }]);
-    const all = damaged(NO_DATA);
-    expect(await all.exchange()).toBe('apply');
-    expect([keys(all), cloud(lab.db).catches.length]).toEqual([['133', '25'], 2]);
+    // Aucune question : l'appareil n'a rien décidé.
+    for (const lost of [{ catches: [] }, NO_DATA]) {
+      const phone = damaged(lost);
+      expect(await phone.exchange()).toBe('apply');
+      expect(keys(phone)).toEqual(['133', '25']);
+      expect(phone.get().hunts).toMatchObject([{ id: lab.made, count: 55 }]);
+    }
+    // Même après une nouvelle capture, faite avant la première synchro.
+    const phone = damaged({ catches: [] });
+    phone.a.addCatch('7');
+    await phone.exchange();
+    await lab.pc.exchange();
+    expect(keys(lab.pc)).toEqual(['133', '25', '7']);
   });
 
   it('horloge d\'un appareil en retard d\'une heure : ses changements arrivent quand même', async () => {

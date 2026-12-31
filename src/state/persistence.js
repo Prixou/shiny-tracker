@@ -70,10 +70,15 @@ const dropChat = () => {
 const DATA = ['catches', 'hunts', 'wishlist', 'lists'];
 /** Données illisibles : mises de côté, et la place est rendue vide (sinon les clés d'une très ancienne version la prendraient). */
 function setAsideUnreadable() {
-  const lost = DATA.filter(key => setAside(KEYS[key]));
-  for (const key of lost) writeRaw(KEYS[key], JSON.stringify(PARSE[key](undefined)));
-  // Lien avec le cloud oublié : la prochaine synchro rend ces données, au lieu de les y supprimer.
-  if (lost.length) createCloudMemory().save({});
+  const lost = DATA.filter(key => readRaw(KEYS[key]) != null && read(KEYS[key]) === undefined);
+  if (!lost.length) return;
+  // D'abord, car l'app peut être fermée à tout moment : la prochaine synchro rend ces données, au lieu de les supprimer du cloud.
+  const memory = createCloudMemory();
+  memory.save(memory.load(), { isAhead: true });
+  for (const key of lost) {
+    setAside(KEYS[key]);
+    writeRaw(KEYS[key], JSON.stringify(PARSE[key](undefined)));
+  }
 }
 
 /**
