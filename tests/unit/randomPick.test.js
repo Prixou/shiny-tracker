@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest';
+import data from '../../src/data/encounters.json';
+import { GAMES, GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
+import { MAIN_DEX, getPokemon } from '../../src/data/pokedex.js';
+import { huntOptions } from '../../src/domain/bestOptions.js';
+import { RANDOM_REGIONS, huntableKeys, isRandomGame, randomHunt, randomOptions, randomPool } from '../../src/domain/randomPick.js';
+
+const opts = extra => randomOptions({ pool: 'all', ...extra });
+const ctx = (game = null, extra = {}) => ({ shinies: {}, wishlist: {}, huntable: huntableKeys(data, game), ...extra });
+const names = list => list.map(p => p.name);
+
+describe('tirage : Pokémon possibles', () => {
+  it('avec un jeu choisi, seulement ceux qui ont au moins une option dans ce jeu', () => {
+    for (const game of ['xy', 'frlg', 'pla', 'za']) {
+      const pool = randomPool(opts({ game }), ctx(game));
+      expect(pool.length, game).toBeGreaterThan(50);
+      for (const p of pool) expect(huntOptions(p, data, {}, { all: true }).some(o => o.game === game), `${game} ${p.name}`).toBe(true);
+    }
+  });
+
+  it('sans jeu choisi, aucun Pokémon impossible à chasser (Mew, Celebi, Arceus…)', () => {
+    const pool = names(randomPool(opts(), ctx()));
+    expect(pool).toContain('Évoli');
+    for (const name of ['Mew', 'Celebi', 'Deoxys', 'Arceus', 'Zeraora', 'Melmetal', 'Volcanion']) expect(pool).not.toContain(name);
+  });
+
+  it('Shiny Lock compris si l\'utilisateur le demande', () => {
+    const all = randomPool(opts({ noLock: false }), ctx());
+    expect(all).toHaveLength(MAIN_DEX.length);
+    expect(names(randomPool(opts({ noLock: false, game: 'za' }), ctx('za')))).toContain('Xerneas');
+    expect(names(randomPool(opts({ game: 'za' }), ctx('za')))).not.toContain('Xerneas');
+  });
+
+  it('méthodes masquées des Réglages : un Pokémon qui n\'a plus d\'option n\'est plus tiré', () => {
+    const visible = huntableKeys(data, 'dpp', []);
+    const hidden = huntableKeys(data, 'dpp', ['masuda', 'radar', 'wild', 'reset']);
+    expect(visible.size).toBeGreaterThan(100);
+    expect(hidden.size).toBe(0);
+  });
+
+  it('manquants, objectifs, région et type', () => {
+    const eevee = getPokemon('133');
+    expect(randomPool(opts({ pool: 'missing' }), ctx(null, { shinies: { 133: {} } }))).not.toContain(eevee);
+    expect(randomPool(opts({ pool: 'wish' }), ctx(null, { wishlist: { 133: true } }))).toEqual([eevee]);
+    const pool = randomPool(opts({ region: 'johto', type: 'fire' }), ctx());
+    expect(pool.length).toBeGreaterThan(3);
+    expect(pool.every(p => p.region === 'johto' && p.types.includes('fire'))).toBe(true);
+  });
+
+  it('lieux de capture indisponibles : on écarte au moins les Shiny Lock', () => {
+    for (const missing of [null, { error: true }]) {
+      expect(huntableKeys(missing, 'za')).toBe(null);
+      const pool = randomPool(opts({ game: 'za' }), { shinies: {}, wishlist: {}, huntable: null });
+      expect(pool.length).toBeGreaterThan(200);
+      expect(pool.every(p => !isLockedIn(p, 'za'))).toBe(true);
+    }
+  });
+});
+
+describe('tirage : filtres proposés', () => {
+  it('régions vides retirées (Génération 10)', () => {
+    expect(RANDOM_REGIONS.map(r => r.id)).toEqual(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']);
+  });
+  it('seulement les jeux où une chasse est possible', () => {
+    const list = GAMES.filter(isRandomGame).map(g => g.id);
+    expect(list).toContain('xy');
+    for (const id of ['champions', 'rbj', 'pogo', 'other']) expect(list).not.toContain(id);
+    for (const id of list) expect(huntableKeys(data, id).size, GAME_BY_ID[id].short).toBeGreaterThan(0);
+  });
+  it('filtre enregistré qui n\'existe plus : ignoré', () => {
+    expect(randomOptions({ region: 'gen10', game: 'champions', type: 'inconnu', pool: 'wish', noLock: false }))
+      .toEqual({ pool: 'wish', region: 'all', type: 'all', game: 'all', noLock: false });
+    expect(randomOptions(undefined)).toEqual({ pool: 'missing', region: 'all', type: 'all', game: 'all', noLock: true });
+  });
+});
+
+describe('tirage : chasse à lancer', () => {
+  const chingling = getPokemon('433'); // Korillon
+  it('dans le jeu choisi, avec sa meilleure méthode et le Charme de l\'utilisateur', () => {
+    const swsh = randomHunt(getPokemon('133'), 'swsh', data, {});
+    expect(swsh).toMatchObject({ game: 'swsh', method: 'masuda', charm: false });
+    expect(randomHunt(getPokemon('133'), 'swsh', data, { charmGames: { swsh: true } }).charm).toBe(true);
+    expect(randomHunt(chingling, 'hgss', data, {}).game).toBe('hgss');
+  });
+  it('jamais une méthode masquée quand il en reste une autre', () => {
+    const cfg = randomHunt(getPokemon('133'), 'xy', data, { hiddenMethods: ['masuda', 'radar'] });
+    expect(cfg.game).toBe('xy');
+    expect(['masuda', 'radar']).not.toContain(cfg.method);
+  });
+  it('sans jeu choisi : la meilleure option des jeux possédés', () => {
+    expect(randomHunt(getPokemon('133'), null, data, { myGames: ['swsh'] })).toMatchObject({ game: 'swsh', method: 'masuda' });
+    expect(randomHunt(getPokemon('151'), null, data, {})).toBeUndefined();
+  });
+});

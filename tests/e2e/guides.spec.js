@@ -16,14 +16,14 @@ test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et do
 
   await page.getByRole('tab', { name: '🥪 Sans épice' }).click();
   await page.getByLabel('Chercher une recette').fill('électrik');
-  const electric = page.getByRole('article', { name: 'Rencontre electric' });
+  const electric = page.getByRole('article', { name: 'Rencontre Électrik' });
   await expect(electric).toContainText('Mode libre');
   await expect(electric).toContainText('Calculée');
   await expect(electric).toContainText('Rencontre Électrik Nv. 2');
   await page.getByLabel('Chercher une recette').fill('feu');
-  await expect(page.getByRole('article', { name: 'Rencontre fire' })).toContainText('Testée en jeu');
+  await expect(page.getByRole('article', { name: 'Rencontre Feu' })).toContainText('Testée en jeu');
   await page.getByLabel('Chercher une recette').fill('dragon');
-  await expect(page.getByRole('article', { name: 'Rencontre dragon' })).toContainText('Recette du jeu n° 45');
+  await expect(page.getByRole('article', { name: 'Rencontre Dragon' })).toContainText('Recette du jeu n° 45');
   await page.getByLabel('Chercher une recette').fill('');
   await expect(page.getByRole('heading', { name: /Aura Œuf Nv\. 2/ })).toBeVisible();
   await expect(page.getByText('60 KO en apparition massive : 1/1366', { exact: false })).toBeVisible();
