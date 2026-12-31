@@ -179,7 +179,7 @@ test('Grand nombre et texte agrandi à 130 % : aucun chiffre coupé', async ({ p
 
 test('« Shiny trouvé ! » reste au-dessus de la barre du bas : petit écran, texte agrandi, question sur le chrono', async ({ page, seed }) => {
   const bonus = { method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } };
-  await seed({ hunts: [hunt('h1', '443', bonus), hunt('h2', '133', { ...bonus, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
+  await seed({ hunts: [hunt('h1', '443', { ...bonus, phases: [{ count: 12, at: 1 }] }), hunt('h2', '133', { ...bonus, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   /** Place entre le bouton et la barre, et hauteur du compteur. */
