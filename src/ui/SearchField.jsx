@@ -10,7 +10,7 @@ export default function SearchField({ value, onChange, label, placeholder, autoF
       <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
       <input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck="false" autoFocus={autoFocus}
         value={value} onChange={e => onChange(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-        placeholder={placeholder} aria-label={label} className="input pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden" />
+        placeholder={placeholder} aria-label={label} className={`input pl-11 ${value ? 'pr-12' : 'pr-3'} [&::-webkit-search-cancel-button]:hidden`} />
       {/* mousedown bloqué : le champ garde (ou non) le focus, donc le clavier ne s'ouvre ni ne se ferme. */}
       {value && (
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => onChange('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 icon-btn" aria-label="Effacer">
