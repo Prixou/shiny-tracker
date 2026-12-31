@@ -27,6 +27,7 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {SyncBase | null} [base] Dernière version commune ; null faute de place, absente si c'est la version
  *   précédente de l'app qui a laissé cette mémoire.
  * @property {SentVersion[]} [sent] Envois sans réponse, que le cloud a peut-être reçus.
+ * @property {boolean} [isCited] Le document du cloud cite cet appareil (`seen`), depuis son premier envoi.
  */
 /**
  * Envoi : signature, et données de cet appareil à ce moment-là. S'il est arrivé, ce sont elles la version commune ;

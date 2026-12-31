@@ -94,6 +94,34 @@ describe('un appareil est resté sur l\'ancienne version', () => {
     expect(phone.get().catches.find(c => c.key === '4').ball).toBe('honorball');
   });
 
+  it('il écrit, reçoit la mise à jour, puis écrit encore : l\'appareil ouvert après remet les détails partout', async () => {
+    const { db, phone, oldWrites, updated } = await setup();
+    const full = details(phone);
+    oldWrites(doc => { Object.assign(doc.hunts[0], { count: 12, updatedAt: doc.hunts[0].updatedAt + MIN }); });
+    const pc = updated();
+    pc.a.toggleWish('150');
+    await pc.exchange();
+    expect(details({ get: () => db.row.doc })).toMatchObject({ ball: 'pokeball', method: 'wild' });
+    expect(await phone.exchange()).toBe('merge');
+    expect(await pc.exchange()).toBe('apply');
+    for (const d of [phone, pc]) {
+      expect(details(d)).toEqual(full);
+      expect(d.get()).toMatchObject({ hunts: [{ count: 12 }], wishlist: { 150: true } });
+      expect(await d.exchange()).toBe('none');
+    }
+  });
+
+  it('Ball et méthode changées exprès, sur un appareil à jour : elles le restent', async () => {
+    const { phone, hunt, updated } = await setup();
+    const pc = updated();
+    await pc.exchange();
+    pc.a.updateCatch(pc.get().catches.find(c => c.key === '201').id, { ball: 'pokeball' });
+    pc.a.updateHunt(hunt, { method: 'wild' });
+    await pc.exchange();
+    expect(await phone.exchange()).toBe('apply');
+    expect(details(phone)).toMatchObject({ ball: 'pokeball', method: 'wild' });
+  });
+
   it('rien ne manquait : rien à remettre, donc rien à renvoyer', async () => {
     const { db, phone } = await setup();
     const same = normalizeData(db.row.doc);
@@ -130,6 +158,20 @@ describe('la mise à jour vient d\'arriver sur un appareil', () => {
     expect(details(phone)).toEqual(full);
     expect(phone.get().catches.map(c => c.key)).toContain('7');
     expect(phone.get().wishlist).toEqual({ 150: true });
+  });
+
+  it('fiches modifiées juste avant, pas encore envoyées : elles partent avec les détails gardés par le cloud', async () => {
+    const { db, phone, updated } = await setup();
+    const full = details(phone);
+    const pc = updated({ dirty: true, change: data => {
+      for (const x of [...data.catches, ...data.hunts]) Object.assign(x, { notes: 'vu sur le PC', updatedAt: x.updatedAt + MIN });
+    } });
+    expect(await pc.exchange()).toBe('merge');
+    for (const d of [pc, { get: () => db.row.doc }]) {
+      expect(details(d)).toEqual(full);
+      expect(d.get().hunts[0].notes).toBe('vu sur le PC');
+      expect(d.get().catches.map(c => c.notes)).toEqual(Array(3).fill('vu sur le PC'));
+    }
   });
 
   it('temps de chrono pas encore envoyé (l\'ancienne version ne changeait pas la date) : gardé', async () => {

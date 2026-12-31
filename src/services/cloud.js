@@ -156,9 +156,11 @@ async function attempt({ client, userId, read, remember = () => {}, force = null
   // fusion ordinaire. Rien à envoyer : les données d'ici sont la dernière version commune.
   const isFirst = !isLinked || (force && !sent?.isChoice);
   const base = isFirst ? null : isUpdated ? commonAfterUpdate(local, remote, dirty) : (sent || memory).base || (dirty ? null : local);
-  // Sans `seen`, c'est l'ancienne version de l'app qui a écrit ce document.
-  const theirs = Array.isArray(row.doc?.seen) ? remote : repaired(remote, base);
-  const merged = mergeData(local, theirs, base, t);
+  // L'ancienne version de l'app ne cite personne : elle a écrit ce document, ou un appareil tout juste mis à jour est
+  // reparti du sien, et celui-ci n'y est plus cité.
+  const isOld = !arrived && (memory.isCited || !Array.isArray(row.doc?.seen));
+  const theirs = isOld ? repaired(remote, base) : remote;
+  const merged = mergeData(isUpdated ? repaired(local, remote) : local, theirs, base, t);
   // Un chrono en marche ne compte pas comme une modification. Arrêté par la fusion (chasse finie ailleurs), son temps part.
   const isStopped = merged.hunts.some(h => !h.startedAt && local.hunts.some(x => x.id === h.id && x.startedAt));
   return dirty || force || isStopped || theirs !== remote ? push(merged, 'merge') : apply(merged);

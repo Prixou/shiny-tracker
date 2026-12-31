@@ -81,14 +81,15 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   }
 
   /**
-   * @param {{ stamp?: number, base?: SyncBase }} res
+   * @param {{ action: string, stamp?: number, base?: SyncBase }} res
    * @param {number} pushedStamp
    */
-  function remember({ stamp, base = memory.load().base }, pushedStamp) {
+  function remember({ action, stamp, base = memory.load().base }, pushedStamp) {
     // Les données d'abord : cette mémoire ne vaut qu'avec elles.
     disk.flush();
     const lastSync = now();
-    keep({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [] });
+    const isCited = memory.load().isCited || action === 'push' || action === 'merge';
+    keep({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [], isCited });
     view.setState({ ...calm, lastSync });
     // Changé pendant l'échange : au suivant.
     if (isDirty()) schedule();
