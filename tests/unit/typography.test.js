@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EVENTS } from '../../src/data/events.js';
 import { METHODS, unitOf } from '../../src/data/methods.js';
-import { fmtPercent, frSpaces, ofUnit, plural } from '../../src/lib/format.js';
+import { fmtPercent, frSpaces, joinNames, ofUnit, plural } from '../../src/lib/format.js';
 
 // Espace ordinaire devant « : ; ! ? % » » ou après « « » : le signe pourrait passer seul à la ligne.
 const BREAKABLE = /( [:;!?%»](?=[\s.,)…]|$))|(« )/;
@@ -9,6 +9,10 @@ const BREAKABLE = /( [:;!?%»](?=[\s.,)…]|$))|(« )/;
 describe('typographie française', () => {
   it('pluriel : 0 et 1 au singulier', () => {
     expect([0, 1, 2, 30].map(n => `${n} ${plural(n, 'possible', 'possibles')}`)).toEqual(['0 possible', '1 possible', '2 possibles', '30 possibles']);
+  });
+
+  it('énumération : une virgule entre les noms, « et » avant le dernier', () => {
+    expect([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(joinNames)).toEqual(['', 'a', 'a et b', 'a, b et c']);
   });
 
   it('« de » élidé devant une voyelle, pour toutes les unités comptées', () => {

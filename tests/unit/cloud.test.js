@@ -116,6 +116,25 @@ describe('synchronisation entre deux appareils', () => {
     expect(keys(pc)).toEqual(['133', '25', '7']);
   });
 
+  it('données illisibles à l\'ouverture (stockage abîmé) : elles reviennent du cloud, rien n\'y est supprimé', async () => {
+    const lab = await linked(a => { a.addCatch('25'); a.addCatch('133'); return a.createHunt({ targetId: '4', count: 50 }); });
+    lab.pc.a.increment(lab.made, 5);
+    await lab.pc.exchange();
+    // Ce que fait l'ouverture de l'app : le lien avec le cloud est oublié, ce qui était illisible est vide.
+    const damaged = lost => {
+      createCloudMemory(lab.phone.storage).save({});
+      return lab.reopen({ storage: lab.phone.storage, get: () => ({ ...lab.phone.get(), ...lost }) });
+    };
+    const some = damaged({ catches: [] });
+    expect(await some.exchange()).toBe('conflict');
+    expect(await some.exchange({ force: 'merge' })).toBe('merge');
+    expect(keys(some)).toEqual(['133', '25']);
+    expect(some.get().hunts).toMatchObject([{ id: lab.made, count: 55 }]);
+    const all = damaged(NO_DATA);
+    expect(await all.exchange()).toBe('apply');
+    expect([keys(all), cloud(lab.db).catches.length]).toEqual([['133', '25'], 2]);
+  });
+
   it('horloge d\'un appareil en retard d\'une heure : ses changements arrivent quand même', async () => {
     const { phone, pc } = setup({ skew: -3600_000 });
     phone.a.addCatch('25');
