@@ -72,7 +72,7 @@ const LIST = [
     steps: [
       'Dépose les deux parents à la pension (ou, en ÉV, prends-les dans l\'équipe et lance un pique-nique : les œufs arrivent dans le panier).',
       'Récupère les œufs, puis fais-les éclore en marchant ou en roulant.',
-      'Le bébé éclos porte ton numéro de dresseur : il compte comme le tien, même si un parent vient d\'un échange.'
+      'Le bébé éclos porte ton ID dresseur : il compte comme le tien, même si un parent vient d\'un échange.'
     ],
     tips: [
       'Un Pokémon avec le talent Corps Ardent dans l\'équipe divise par deux les pas nécessaires à l\'éclosion.',

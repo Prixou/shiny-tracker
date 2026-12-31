@@ -37,7 +37,7 @@ test('Tutos : méthode Masuda, taux calculés et chasse pré-réglée', async ({
   await openTool(page, 'Tutos');
   await page.getByRole('button', { name: /Méthode Masuda/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Méthode Masuda' });
-  await expect(sheet).toContainText('ton numéro de dresseur');
+  await expect(sheet).toContainText('ton ID dresseur');
   await expect(sheet.locator('div', { hasText: /^Masuda \+ Charme Chroma1\/512$/ })).toHaveCount(1);
   // Le jeu et le taux sont annoncés avant d'ouvrir la chasse (sans « Mes jeux » : le plus récent, ÉV).
   await expect(sheet.getByRole('button', { name: /Chasser avec cette méthode/ })).toContainText('ÉV · 1/');
