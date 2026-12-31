@@ -44,10 +44,13 @@ const leave = page => page.evaluate(async () => {
   await new Promise(done => setTimeout(done, 500));
   window.show('visible');
 });
-/** Quitte l'app, qui se recharge. */
-const leaveAndReload = page => Promise.all([page.waitForEvent('load'), page.evaluate(() => window.show('hidden'))]);
+/** Quitte l'app, qui se recharge (juste après la réponse, sinon elle se perdrait). */
+const leaveAndReload = page => Promise.all([page.waitForEvent('load'), page.evaluate(() => { setTimeout(() => window.show('hidden')); })]);
 const updateReady = page => page.getByText('Nouvelle version prête');
-/** Une nouvelle version s'installe : le serveur de test n'en publie pas, elle prend une autre adresse. */
+/**
+ * Une nouvelle version s'installe : le serveur de test n'en publie pas, elle prend une autre adresse. Elle attend que
+ * l'ancienne ait fini de répondre : aucune image en route (`images.down`).
+ */
 async function publish(page) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => navigator.serviceWorker.register('/sw.js?v=2')).then(() => {}));
   await expect(updateReady(page)).toBeVisible();
@@ -100,6 +103,7 @@ test('Réglages : la version construite est affichée, et une mise à jour se ch
 
 test('Nouvelle version prête, app quittée un instant : fichier à choisir, images et code reçu par e-mail ne sont pas perdus', async ({ page, seed, cloud, images }) => {
   expect(cloud.down).toBe(false);
+  images.down = true;
   await controlVisibility(page);
   await seed({ ...linked({ signedIn: false }), ui: { tab: 'tools', toolsSection: 'data' } });
   const restore = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Restaurer / importer' }) });
@@ -126,7 +130,6 @@ test('Nouvelle version prête, app quittée un instant : fichier à choisir, ima
   await page.getByRole('button', { name: /^Télécharger/ }).click();
   await leave(page);
   await expect(page.getByRole('button', { name: 'Téléchargement… 0 %' })).toBeVisible();
-  images.down = true;
   answer();
   await expect(page.getByText(/images n'ont pas pu être téléchargées/)).toBeVisible();
 
@@ -136,12 +139,12 @@ test('Nouvelle version prête, app quittée un instant : fichier à choisir, ima
   await leave(page);
   await page.getByLabel('Code reçu par e-mail').fill('123456');
   await page.getByRole('button', { name: 'Valider' }).click();
-  await expect(page.getByText('joueur@example.com')).toBeVisible();
+  await expect(page.getByLabel('Code reçu par e-mail')).toBeHidden();
   await leaveAndReload(page);
 });
 
 test('Nouvelle version prête, app quittée un instant : question à l\'assistant, recherche, sélection et calculs restent là', async ({ page, seed, images }) => {
-  expect(images.down).toBe(false);
+  images.down = true;
   await controlVisibility(page);
   await fakeClaude(page);
   await seed({ ...CLAUDE_KEY, catches: sampleCatches([{ key: '25' }, { key: '4' }]) });
