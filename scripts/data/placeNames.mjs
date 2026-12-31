@@ -14,6 +14,7 @@ const FIXED = {
   'Caverne Pugnacité · Route de l\'Épreuve': 'Route de l\'Épreuve',
   'Forêt de Sleepwood (Deuxime partie)': 'Forêt de Sleepwood (Deuxième partie)',
   'Grand Ciel · Grand Envol': 'Grand Envol',
+  'Grotte Métamo (A)': 'Grotte Métamo',
   'Grotte Zénith (-3)': 'Grotte Zénith (3e s-sol)',
   'Kalos (Sillonnant) · Erre dans Kalos': 'Kalos (errant)',
   'Sillonnant Kanto': 'Kanto (errant)',

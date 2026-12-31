@@ -4,11 +4,14 @@ import { getPokemon } from '../../src/data/pokedex.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
 import { alwaysShiny, GUARANTEED, neverShiny } from '../../src/data/fixed.js';
+import { huntOptions } from '../../src/domain/bestOptions.js';
 import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
 const at = (key, game) => placesOf(data, getPokemon(key))[game] || [];
+/** Option proposée avec cette méthode dans ce jeu. */
+const option = (key, game, method) => huntOptions(getPokemon(key), data, {}, { all: true }).find(o => o.game === game && o.cfg.method === method);
 
 describe('lieux de rencontre', () => {
   it('une forme régionale a ses propres lieux, une variante ceux de son espèce', () => {
@@ -64,5 +67,13 @@ describe('lieux de rencontre', () => {
       expect(GAME_BY_ID[g.game], g.game).toBeTruthy();
       if (g.version != null) expect(GAME_BY_ID[g.game].versions[g.version]).toBeTruthy();
     }
+  });
+});
+
+describe('lieux faux à la source', () => {
+  it('Grotte Métamo (RFVF) : seulement Nosferapti, les huit autres n\'ont jamais été distribués', () => {
+    expect(data.locations.filter(name => name.startsWith('Grotte Métamo'))).toEqual(['Grotte Métamo']);
+    expect(at('41', 'frlg').map(x => x.name)).toContain('Grotte Métamo');
+    for (const key of ['179', '190', '204', '213', '216', '228', '234', '235']) expect(option(key, 'frlg', 'wild'), key).toBeUndefined();
   });
 });

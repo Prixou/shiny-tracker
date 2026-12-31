@@ -21,8 +21,8 @@ const AREA_FIXES = {
   'team-flare-secret-hq-area|bw': { place: 'Unys (errant)', method: 'roaming-grass' },
   'unova-route-23-area|b2w2': { place: 'Route 23' }
 };
-// Rencontres rangées par erreur dans un autre jeu (New Lavandia est à Hoenn).
-const WRONG_ROWS = new Set(['sm|New Lavandia']);
+// Rencontres rangées par erreur dans un autre jeu (New Lavandia est à Hoenn), ou jamais distribuées (Grotte Métamo de RFVF).
+const WRONG_ROWS = new Set(['sm|New Lavandia', ...[...'BCDEFGHI'].map(zone => `frlg|Grotte Métamo (${zone})`)]);
 
 // Alola : ces espèces n'y existent que dans leur forme régionale, parfois rangée à la source sous l'espèce de base.
 const ALOLA_GAMES = new Set(['sm', 'usum']);
