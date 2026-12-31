@@ -1,29 +1,25 @@
 // Visuels Pokémon : sprites, types, Poké Balls, régions.
-import { useEffect, useState } from 'react';
 import { TYPE_BY_ID, ballSprite, BALL_BY_ID } from '../data/constants.js';
 import { spriteUrl } from '../data/pokedex.js';
+import { useRemoteImage } from './useRemoteImage.js';
 
 // Image avec repli discret si le sprite n'existe pas / hors ligne.
 export function Sprite({ pokemon, src, className = 'w-16 h-16', alt, pixel = true, ...rest }) {
-  const [failed, setFailed] = useState(false);
-  const url = src || spriteUrl(pokemon);
-  useEffect(() => setFailed(false), [url]);
+  const { failed, img } = useRemoteImage(src || spriteUrl(pokemon));
   if (failed) {
     return (
-      <div className={`${className} flex items-center justify-center text-slate-600`} aria-label={alt || pokemon?.name}>
+      <div role="img" className={`${className} flex items-center justify-center text-slate-600`} aria-label={(alt ?? pokemon?.name) || undefined} aria-hidden={alt === '' || undefined}>
         <svg viewBox="0 0 24 24" className="w-1/2 h-1/2" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>
       </div>
     );
   }
   return (
     <img
-      src={url}
+      {...img}
       alt={alt ?? pokemon?.name ?? ''}
       className={`${className} object-contain ${pixel ? 'pixelated' : ''}`}
       loading="lazy"
       decoding="async"
-      draggable="false"
-      onError={() => setFailed(true)}
       {...rest}
     />
   );
@@ -47,17 +43,21 @@ export function RegionIcon({ region, className = 'w-5 h-5', mono = false }) {
 }
 
 // Hors ligne (sprite pas encore en cache), l'icône est masquée plutôt que de laisser déborder son texte alternatif.
-export const BallIcon = ({ id, className = 'w-6 h-6' }) => (
-  <img src={ballSprite(id)} alt={BALL_BY_ID[id]?.name || 'Poké Ball'} title={BALL_BY_ID[id]?.name} className={`${className} object-contain pixelated`} loading="lazy" draggable="false"
-    onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
-);
+export function BallIcon({ id, className = 'w-6 h-6' }) {
+  const { failed, img } = useRemoteImage(ballSprite(id));
+  const name = BALL_BY_ID[id]?.name;
+  return (
+    <img {...img} alt={name || 'Poké Ball'} title={name} loading="lazy"
+      className={`${className} object-contain pixelated ${failed ? 'invisible' : ''}`} />
+  );
+}
 
 const TYPE_ICON_URL = id => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${id}.svg`;
 
 export function TypeIcon({ type, className = 'w-3.5 h-3.5' }) {
-  const [failed, setFailed] = useState(false);
+  const { failed, img } = useRemoteImage(TYPE_ICON_URL(type));
   if (failed) return <span className={`${className} rounded-full bg-white/70 inline-block`} />;
-  return <img src={TYPE_ICON_URL(type)} alt="" className={`${className} object-contain`} onError={() => setFailed(true)} loading="lazy" />;
+  return <img {...img} alt="" className={`${className} object-contain`} loading="lazy" />;
 }
 
 export function TypeBadge({ type, small = false }) {

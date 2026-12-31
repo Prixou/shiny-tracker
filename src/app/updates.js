@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register';
 import { getRemoteState } from '../lib/mediaRemote.js';
+import { moveOldImages } from './imageCache.js';
 
 // Mises à jour de l'app. Une nouvelle version s'installe en arrière-plan et remplace les fichiers de l'ancienne.
 // On ne recharge jamais la page sous les doigts : un message le propose, et le rechargement se fait tout seul
@@ -8,6 +9,8 @@ import { getRemoteState } from '../lib/mediaRemote.js';
 const RELOADED_KEY = 'shp:reloaded-at';
 /** Deux rechargements automatiques de suite : le fichier manque vraiment, on laisse l'écran d'erreur s'afficher. */
 const RETRY_AFTER = 20_000;
+/** Laisse d'abord s'afficher les images de l'écran d'accueil. */
+const MOVE_IMAGES_AFTER = 4_000;
 
 let ready = false;
 const listeners = new Set();
@@ -51,8 +54,9 @@ function onMissingFile(e) {
   reloadApp();
 }
 
-/** À appeler une fois au démarrage : service worker et fichiers manquants. */
+/** À appeler une fois au démarrage : service worker, fichiers manquants, images d'une ancienne version. */
 export function startUpdates() {
   window.addEventListener('vite:preloadError', onMissingFile);
   registerSW({ immediate: true, onNeedReload: updateInstalled });
+  setTimeout(() => moveOldImages().catch(() => {}), MOVE_IMAGES_AFTER);
 }

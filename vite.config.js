@@ -42,8 +42,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // Libère la place prise par les images des anciennes versions, avant d'installer celle-ci.
+        importScripts: ['sw-images.js'],
         // Les bibliothèques de l'assistant IA (≈ 600 Ko) ne sont téléchargées qu'à la première utilisation.
-        globIgnores: ['**/assets/claude-*.js', '**/assets/gemini-*.js'],
+        globIgnores: ['**/assets/claude-*.js', '**/assets/gemini-*.js', 'sw-images.js'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
@@ -55,10 +57,12 @@ export default defineConfig({
           {
             urlPattern: ({ url }) => url.hostname === 'raw.githubusercontent.com',
             handler: 'CacheFirst',
+            // Seules les vraies images sont gardées (200) : jamais une erreur du serveur, ni une réponse illisible.
+            // L'ancien cache « sprites » les acceptait : voir public/sw-images.js.
             options: {
-              cacheName: 'sprites',
-              expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] }
+              cacheName: 'images',
+              expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 365, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] }
             }
           }
         ]
