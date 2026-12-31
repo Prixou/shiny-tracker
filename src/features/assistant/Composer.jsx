@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Send, Square, WifiOff } from 'lucide-react';
+import { useSettled } from '../../lib/hooks.js';
 
 /** Zone de saisie de l'assistant : question, envoi, arrêt de la réponse en cours. */
 export default function Composer({ value, onChange, onSubmit, onStop, busy, online, configured }) {
   const inputRef = useRef(null);
+  // « Arrêter » prend la place d'« Envoyer », et inversement.
+  const settled = useSettled(busy);
 
   // Hauteur automatique, jusqu'à six lignes environ.
   useEffect(() => {
@@ -30,11 +33,11 @@ export default function Composer({ value, onChange, onSubmit, onStop, busy, onli
           disabled={!configured}
         />
         {busy ? (
-          <button type="button" onClick={onStop} className="shrink-0 w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 text-slate-100 flex items-center justify-center" aria-label="Arrêter">
+          <button type="button" onClick={onStop} disabled={!settled} className="shrink-0 w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 text-slate-100 flex items-center justify-center" aria-label="Arrêter">
             <Square className="w-4 h-4 fill-current" />
           </button>
         ) : (
-          <button type="submit" disabled={!value.trim() || !online || !configured} className="shrink-0 w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center disabled:opacity-40" aria-label="Envoyer">
+          <button type="submit" disabled={!settled || !value.trim() || !online || !configured} className="shrink-0 w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center disabled:opacity-40" aria-label="Envoyer">
             <Send className="w-5 h-5" />
           </button>
         )}

@@ -124,6 +124,12 @@ export function useDebouncedValue(value, delay = 150) {
 }
 
 /**
+ * Vrai quand `value` n'a pas changé depuis une demi-seconde. Un bouton qui en remplace un autre sous le doigt attend ce
+ * moment pour agir : sinon, un double appui fait puis défait.
+ */
+export const useSettled = value => useDebouncedValue(value, 500) === value;
+
+/**
  * Affichage progressif d'une longue liste (rendu par paquets de `page` éléments au défilement).
  * Renvoie [limite, ref à poser sur un élément sentinelle en bas de liste]. La limite repart à `page` quand `resetKey` change.
  * @param {{ page?: number, resetKey?: unknown }} [options]

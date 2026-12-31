@@ -15,6 +15,16 @@ const overflowing = page => page.evaluate(() => [...document.querySelectorAll('[
 /** Ce que Claude a reçu à la question n° `n` : un texte par message. */
 const received = (page, n) => page.evaluate(i => window.claude.calls[i - 1].body.messages.map(m => `${m.role}: ${typeof m.content === 'string' ? m.content : m.content.map(b => b.text ?? b.type).join(' + ')}`), n);
 
+/** Double appui du doigt au même endroit : le second tombe sur le bouton qui a pris la place du premier. */
+async function doubleTap(page, button) {
+  await button.click({ trial: true }); // attend qu'il soit actif et que le panneau ait fini de glisser
+  const { x, y, width, height } = await button.boundingBox();
+  const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
+  await tap();
+  await page.waitForTimeout(120);
+  await tap();
+}
+
 test.beforeEach(async ({ page, seed }) => {
   await fakeClaude(page);
   await seed(CLAUDE_KEY);
@@ -131,6 +141,39 @@ test('Capture dictée : rien n\'est écrit avant « Enregistrer », et « Annule
     await save.click();
     await expect.poll(async () => (await saved()).length).toBe(1);
   }
+});
+
+test('Double appui sur « Appliquer » : la modification reste faite', async ({ page }) => {
+  await open(page);
+  await ask(page, 'Crée une liste avec Pikachu');
+  await claude(page, 1, [['use', 'proposer_action', { action: 'creer_liste', pokemon: ['Pikachu'], liste: 'Essai' }]]);
+  await claude(page, 2, [['say', 'Appuie sur « Appliquer ».'], ['finish']]);
+  const lists = () => page.evaluate(() => JSON.parse(localStorage.getItem('shp:lists') || '[]').filter(l => l.name === 'Essai').length);
+  const apply = page.getByRole('button', { name: 'Appliquer' });
+  const undo = sheet(page).getByRole('button', { name: 'Annuler' });
+  await doubleTap(page, apply);
+  await expect(undo).toBeEnabled();
+  await expect(sheet(page).getByText('Fait', { exact: true })).toBeVisible();
+  await expect.poll(lists).toBe(1);
+  // Même chose dans l'autre sens : annulée, elle ne se refait pas toute seule.
+  await doubleTap(page, undo);
+  await expect(apply).toBeEnabled();
+  await expect(sheet(page).getByText('Annulé', { exact: true })).toBeVisible();
+  await expect.poll(lists).toBe(0);
+});
+
+test('Double appui sur « Envoyer » : la réponse arrive ; sur « Arrêter » : la question suivante ne part pas', async ({ page }) => {
+  await open(page);
+  await field(page).fill('Où est Pikachu ?');
+  await doubleTap(page, page.getByRole('button', { name: 'Envoyer' }));
+  await claude(page, 1, [['say', 'Forêt de Jade']]);
+  await expect(sheet(page).getByText('Forêt de Jade')).toBeVisible();
+  await field(page).fill('Et Évoli ?');
+  await doubleTap(page, page.getByRole('button', { name: 'Arrêter' }));
+  await expect(sheet(page).getByText('Réponse arrêtée.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Envoyer' })).toBeEnabled();
+  await expect(field(page)).toHaveValue('Et Évoli ?');
+  expect(await page.evaluate(() => window.claude.calls.length)).toBe(1);
 });
 
 test('Nouvelle conversation : demande confirmation avant d\'effacer', async ({ page }) => {
