@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -7,10 +8,34 @@ import pkg from './package.json' with { type: 'json' };
 // BASE_PATH permet l'hébergement dans un sous-dossier (ex. GitHub Pages : /shiny-tracker/).
 const base = process.env.BASE_PATH || '/';
 
+/** Début de l'identifiant du commit construit ('' hors d'un dépôt git). */
+function commit() {
+  try {
+    return (process.env.GITHUB_SHA || execSync('git rev-parse HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).slice(0, 7);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Raccourcis de l'icône (appui long). Android n'affiche que les trois premiers. Panneaux possibles après `ouvrir=` :
+ * START_PANELS dans src/app/navigation.js.
+ */
+const shortcuts = [
+  { name: 'Compteur de chasse', short_name: 'Chasses', url: '?tab=hunts' },
+  { name: 'Que chasser ce soir\u00a0?', short_name: 'Ce soir', url: '?tab=hunts&ouvrir=ce-soir' },
+  { name: 'Nouvelle chasse', short_name: 'Nouvelle', url: '?tab=hunts&ouvrir=nouvelle-chasse' },
+  { name: 'Pokédex shiny', short_name: 'Pokédex', url: '?tab=dex' }
+].map(s => ({ ...s, url: base + s.url, icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }));
+
 export default defineConfig({
   base,
   build: { chunkSizeWarningLimit: 700 },
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    // Affichés dans les Réglages : le numéro de version change rarement, pas la date ni le commit.
+    __BUILD__: JSON.stringify({ date: new Date().toISOString().slice(0, 10), commit: commit() })
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -35,10 +60,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ],
-        shortcuts: [
-          { name: 'Compteur de chasse', short_name: 'Chasses', url: `${base}?tab=hunts`, icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
-          { name: 'Pokédex shiny', short_name: 'Pokédex', url: `${base}?tab=dex`, icons: [{ src: 'icon-192.png', sizes: '192x192' }] }
-        ]
+        shortcuts
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],

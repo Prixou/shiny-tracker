@@ -3,6 +3,7 @@ import { Vibrate, Volume2, Sun, PauseCircle, Palette, ShieldAlert, AlertTriangle
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { MAIN_DEX, POKEDEX } from '../../data/pokedex.js';
 import ListsSheet from '../lists/ListsSheet.jsx';
+import AppVersion from './AppVersion.jsx';
 import MyGamesSheet from './MyGamesSheet.jsx';
 import HiddenMethodsField from './HiddenMethodsField.jsx';
 import { feedback } from '../../lib/feedback.js';
@@ -75,8 +76,9 @@ export default function SettingsTool() {
 
       <section className="card p-4 space-y-3">
         <h3 className="label-caps flex items-center gap-2"><Info className="w-4 h-4" /> À propos</h3>
+        <AppVersion />
         <p className="text-sm text-slate-400 leading-relaxed">
-          Shiny Hunter Pro v{__APP_VERSION__} · {MAIN_DEX.length} Pokémon (espèces + formes régionales) et {POKEDEX.length - MAIN_DEX.length} variantes.
+          {MAIN_DEX.length} Pokémon (espèces + formes régionales) et {POKEDEX.length - MAIN_DEX.length} variantes.
           Données et sprites&nbsp;: <a className="inline-block py-3 -my-3 text-amber-400 underline" href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">PokéAPI</a>.
           Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company&nbsp;; application de fan non officielle.
         </p>

@@ -161,3 +161,33 @@ test('Raccourcis de l\'icône : le bon écran s\'ouvre, l\'adresse est nettoyée
   await expect(tab(page, 'Chasses')).toHaveAttribute('aria-current', 'page');
   await expect(dialogs(page)).toHaveCount(0);
 });
+
+test('Raccourcis de l\'icône : chacun de ceux du manifeste ouvre ce que dit son nom', async ({ page }) => {
+  await page.goto('/');
+  const shortcuts = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel="manifest"]').href;
+    const { shortcuts } = await (await fetch(link)).json();
+    // Adresses relatives au manifeste ; l'icône doit exister.
+    return Promise.all(shortcuts.map(async s => ({
+      name: s.name.replace(/\s+/g, ' '),
+      url: new URL(s.url, link).href,
+      icon: (await fetch(new URL(s.icons[0].src, link))).headers.get('content-type')
+    })));
+  });
+  // Android n'affiche que les trois premiers.
+  const expected = {
+    'Compteur de chasse': ['Chasses', null],
+    'Que chasser ce soir ?': ['Chasses', 'Que chasser ce soir ?'],
+    'Nouvelle chasse': ['Chasses', 'Nouvelle chasse'],
+    'Pokédex shiny': ['Pokédex', null]
+  };
+  expect(shortcuts.map(s => s.name)).toEqual(Object.keys(expected));
+  for (const { name, url, icon } of shortcuts) {
+    const [shownTab, panel] = expected[name];
+    expect(icon).toBe('image/png');
+    await page.goto(url);
+    await expect(tab(page, shownTab)).toHaveAttribute('aria-current', 'page');
+    if (panel) await expect(page.getByRole('dialog', { name: panel })).toBeVisible();
+    else await expect(dialogs(page)).toHaveCount(0);
+  }
+});
