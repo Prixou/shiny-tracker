@@ -96,6 +96,31 @@ describe('outils de l\'assistant', () => {
     expect(pause.actions[0]).toMatchObject({ kind: 'pause_chasse', huntId: 'h1' });
   });
 
+  describe('proposer_action : quelle liste', () => {
+    const lists = [['l1', 'À faire en ROSA', '🌋'], ['l2', 'À faire en Z-A', '🗼'], ['l3', '⭐', '📌']].map(([id, name, emoji]) => ({ id, name, emoji, keys: {} }));
+    const propose = (action, liste, own = lists) => call('proposer_action', { action, pokemon: ['Ponchiot'], ...(liste === undefined ? {} : { liste }) }, store({ lists: own }));
+
+    it('sans nom : la seule liste, sinon une erreur qui les cite', async () => {
+      expect((await propose('ajouter_a_liste', undefined, lists.slice(0, 1))).actions[0]).toMatchObject({ listId: 'l1' });
+      for (const action of ['ajouter_a_liste', 'retirer_de_liste']) for (const none of [undefined, ' ']) {
+        await expect(propose(action, none)).rejects.toThrow(/Liste à préciser.*À faire en ROSA, À faire en Z-A/);
+      }
+      await expect(propose('ajouter_a_liste', undefined, [])).rejects.toThrow(/aucune liste.*creer_liste/);
+    });
+
+    it('nom exact d\'abord, sinon le seul qui ressemble', async () => {
+      for (const [name, id] of [['a faire en z-a', 'l2'], ['rosa', 'l1'], ['🗼 À faire en Z-A (3)', 'l2'], ['⭐', 'l3']]) expect((await propose('ajouter_a_liste', name)).actions[0].listId, name).toBe(id);
+      await expect(propose('ajouter_a_liste', 'À faire')).rejects.toThrow(/Liste à préciser : « À faire » peut être À faire en ROSA.*À faire en Z-A/);
+      // Un emoji n'est pas un nom : il ne désigne pas la première liste venue.
+      await expect(propose('ajouter_a_liste', '🎁')).rejects.toThrow(/Liste introuvable/);
+    });
+
+    it('créer une liste qui existe : refusé, pas de doublon', async () => {
+      for (const name of ['À faire en Z-A', 'a faire en z-a', '⭐']) await expect(propose('creer_liste', name)).rejects.toThrow(/existe déjà.*ajouter_a_liste/);
+      for (const name of ['À faire', '🎁']) expect((await propose('creer_liste', name)).actions[0]).toMatchObject({ kind: 'creer_liste', name });
+    });
+  });
+
   it('meilleures_options dit comment obtenir un shiny qui ne se chasse pas', async () => {
     const { out } = await call('meilleures_options', { pokemon: 'Manaphy' });
     expect(out.a_savoir).toMatch(/Offert shiny par Pokémon HOME/);
