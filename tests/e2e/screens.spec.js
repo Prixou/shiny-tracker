@@ -184,7 +184,7 @@ const SCREENS = {
   'données, connexion': { tool: 'data', panel: false, storage: linked({ signedIn: false }), open: page => expect(page.getByLabel('Adresse e-mail')).toBeVisible() },
   'données, compte connecté': { tool: 'data', panel: false, storage: linked(), open: page => loaded(page, /Synchronisé/) },
   'données, à décider': { tool: 'data', storage: linked(), inCloud: { catches: sampleCatches([{ key: '7', id: 'pc1' }]) }, open: async page => {
-    await button(page, 'Décider').click();
+    await page.getByRole('button', { name: 'Décider', exact: true }).click();
     await expect(dialog(page)).toContainText('Que veux-tu garder');
   } },
   'importer un fichier': { tool: 'data', open: page => choose(page, JSON.stringify({ catches: [...collection.catches, 'illisible'], settings: { myGames: ['za'] } })) },

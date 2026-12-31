@@ -1,13 +1,16 @@
 import { memo } from 'react';
 import { parseMarkdown } from './markdown.js';
 
+// Lien au milieu d'une phrase : la zone à toucher dépasse la ligne (44 px), sans l'écarter des autres.
+const LINK = 'py-[13px] font-semibold text-sky-300 underline underline-offset-2 break-words';
+
 function Parts({ parts }) {
   return parts.map((p, i) => {
     switch (p.type) {
       case 'bold': return <strong key={i} className="font-black text-white"><Parts parts={p.parts} /></strong>;
       case 'italic': return <em key={i}><Parts parts={p.parts} /></em>;
       case 'code': return <code key={i} className="px-1 py-0.5 rounded bg-slate-950 font-mono text-[13px] text-amber-200">{p.text}</code>;
-      case 'link': return <a key={i} href={p.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-300 underline underline-offset-2 break-words"><Parts parts={p.parts} /></a>;
+      case 'link': return <a key={i} href={p.url} target="_blank" rel="noopener noreferrer" className={LINK}><Parts parts={p.parts} /></a>;
       default: return p.text;
     }
   });
