@@ -20,7 +20,7 @@ export default function SettingsTool() {
   const vibrateSupported = 'vibrate' in navigator;
 
   const reset = async () => {
-    const ok = await confirm({ title: 'Tout effacer ?', message: 'Tous tes shiny, chasses, listes et réglages seront supprimés de cet appareil. Tu pourras annuler juste après, mais fais une sauvegarde avant si besoin.', confirmLabel: 'Tout effacer', danger: true });
+    const ok = await confirm({ title: 'Tout effacer\u00a0?', message: 'Tous tes shiny, chasses, listes et réglages seront supprimés de cet appareil. Tu pourras annuler juste après, mais fais une sauvegarde avant si besoin.', confirmLabel: 'Tout effacer', danger: true });
     if (ok) resetAll();
   };
 
@@ -61,13 +61,13 @@ export default function SettingsTool() {
           <Gamepad2 className="w-5 h-5 text-amber-400 shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-bold text-slate-100">Mes jeux et Charmes Chroma</span>
-            <span className="block text-xs text-slate-400">{myCount ? `${myCount} jeu${myCount > 1 ? 'x' : ''} · Charme dans ${charmCount}` : 'Non renseigné : tous les jeux sont proposés'}</span>
+            <span className="block text-xs text-slate-400">{myCount ? `${myCount} jeu${myCount > 1 ? 'x' : ''} · Charme dans ${charmCount}` : 'Non renseigné\u00a0: tous les jeux sont proposés'}</span>
           </span>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
-        <Toggle checked={settings.charm} onChange={charm => setSettings({ charm })} label="Charme Chroma par défaut" desc="Pour les jeux non précisés dans « Mes jeux »" />
+        <Toggle checked={settings.charm} onChange={charm => setSettings({ charm })} label="Charme Chroma par défaut" desc="Pour les jeux non précisés dans «&nbsp;Mes jeux&nbsp;»" />
         <HiddenMethodsField hidden={settings.hiddenMethods} onChange={hiddenMethods => setSettings({ hiddenMethods })} />
-        <Field group label="Date des shiny cochés d'un geste" hint="« Sans date » pour saisir ton historique : les shiny cochés dans le Pokédex ou ajoutés depuis la fiche n'auront pas de date et ne fausseront ni le journal ni les stats.">
+        <Field group label="Date des shiny cochés d'un geste" hint="«&nbsp;Sans date&nbsp;» pour saisir ton historique&nbsp;: les shiny cochés dans le Pokédex ou ajoutés depuis la fiche n'auront pas de date et ne fausseront ni le journal ni les stats.">
           <Segmented value={settings.quickAddDate || 'today'} onChange={quickAddDate => setSettings({ quickAddDate })}
             options={[{ id: 'today', label: 'Date du jour' }, { id: 'unknown', label: 'Sans date' }]} />
         </Field>
@@ -77,8 +77,8 @@ export default function SettingsTool() {
         <h3 className="label-caps flex items-center gap-2"><Info className="w-4 h-4" /> À propos</h3>
         <p className="text-sm text-slate-400 leading-relaxed">
           Shiny Hunter Pro v{__APP_VERSION__} · {MAIN_DEX.length} Pokémon (espèces + formes régionales) et {POKEDEX.length - MAIN_DEX.length} variantes.
-          Données et sprites : <a className="text-amber-400 underline" href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">PokéAPI</a>.
-          Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company ; application de fan non officielle.
+          Données et sprites&nbsp;: <a className="inline-block py-3 -my-3 text-amber-400 underline" href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">PokéAPI</a>.
+          Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company&nbsp;; application de fan non officielle.
         </p>
         <button className="btn-secondary w-full" onClick={() => setShowLists(true)}><ListPlus className="w-4 h-4" /> Gérer mes listes</button>
         <button className="btn-secondary w-full text-rose-300" onClick={reset}><Trash2 className="w-4 h-4" /> Effacer toutes les données</button>

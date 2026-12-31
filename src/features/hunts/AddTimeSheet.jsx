@@ -38,7 +38,7 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
   const sourceHint = {
     hunt: `Ta moyenne sur cette chasse (${short(elapsed - uncounted)} pour ${countOf(timedCount(hunt), unit)}).`,
     mine: `Ta moyenne en ${method}, d'après tes chasses chronométrées.`,
-    estimate: `Estimation pour ${method} : ajuste-la à ton rythme (elle deviendra celle de la chasse).`
+    estimate: `Estimation pour ${method}\u00a0: ajuste-la à ton rythme (elle deviendra celle de la chasse).`
   }[avg.source];
   const submit = () => {
     addHuntTime(hunt.id, { count, ms: form.timer ? ms : 0 }, `+${countOf(count, unit)} (${short(ms)})`);
@@ -47,7 +47,7 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Ajouter du temps" subtitle="Chassé sans compter ? Indique la durée."
+    <Sheet open={open} onClose={onClose} title="Ajouter du temps" subtitle="Chassé sans compter&nbsp;? Indique la durée."
       icon={<Clock className="w-5 h-5" />}
       footer={(
         <div className="flex gap-3">
@@ -79,7 +79,7 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
         </div>
         <div className="card px-4">
           <Toggle checked={form.timer} onChange={timer => set({ timer })} label="Ajouter aussi ce temps au chrono"
-            desc={form.timer ? `Chrono : ${short(elapsed)} → ${short(elapsed + ms)}` : 'Le chrono ne change pas (tu l\'avais déjà lancé).'} />
+            desc={form.timer ? `Chrono\u00a0: ${short(elapsed)} → ${short(elapsed + ms)}` : 'Le chrono ne change pas (tu l\'avais déjà lancé).'} />
         </div>
       </div>
     </Sheet>

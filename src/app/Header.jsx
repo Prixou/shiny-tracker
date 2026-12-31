@@ -31,7 +31,7 @@ export default function Header({ tab, showTab, onUndo, onRedo }) {
             const active = tab === item.id;
             return (
               <button key={item.id} onClick={() => showTab(item.id)} aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold transition ${active ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'}`}>
+                className={`flex items-center gap-2 px-3.5 min-h-11 rounded-xl text-sm font-bold transition ${active ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'}`}>
                 <Icon className="w-4 h-4" /> {item.label}
               </button>
             );
@@ -41,16 +41,16 @@ export default function Header({ tab, showTab, onUndo, onRedo }) {
         <div className="ml-auto md:ml-0 flex items-center gap-2">
           {!online && <WifiOff className="w-4 h-4 text-slate-400" aria-label="Hors ligne" />}
           {undoLabel && (
-            <button onClick={onUndo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Annuler : ${undoLabel}`} title="Annuler (Ctrl+Z)">
+            <button onClick={onUndo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Annuler\u00a0: ${undoLabel}`} title="Annuler (Ctrl+Z)">
               <Undo2 className="w-4 h-4" />
             </button>
           )}
           {redoLabel && (
-            <button onClick={onRedo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Rétablir : ${redoLabel}`} title="Rétablir (Ctrl+Maj+Z)">
+            <button onClick={onRedo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Rétablir\u00a0: ${redoLabel}`} title="Rétablir (Ctrl+Maj+Z)">
               <Redo2 className="w-4 h-4" />
             </button>
           )}
-          <button onClick={() => showTab('stats')} className="flex items-center gap-2 min-h-11 bg-slate-900 border border-slate-800 rounded-2xl pl-2 pr-3" aria-label={`Progression : ${caught} /${MAIN_DEX.length} shiny`}>
+          <button onClick={() => showTab('stats')} className="flex items-center gap-2 min-h-11 bg-slate-900 border border-slate-800 rounded-2xl pl-2 pr-3" aria-label={`Progression\u00a0: ${caught} /${MAIN_DEX.length} shiny`}>
             <svg viewBox="0 0 36 36" className="w-7 h-7 shrink-0 -rotate-90" aria-hidden="true">
               <circle cx="18" cy="18" r="15" fill="none" stroke="#1e293b" strokeWidth="5" />
               <circle cx="18" cy="18" r="15" fill="none" stroke="#f59e0b" strokeWidth="5" strokeLinecap="round"

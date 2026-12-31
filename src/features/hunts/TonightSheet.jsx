@@ -40,7 +40,7 @@ export default function TonightSheet({ onClose }) {
     [candidates, hours, platforms, personal, wishlist]);
 
   return (
-    <Sheet open onClose={onClose} title="Que chasser ce soir ?" subtitle="Selon ton temps et tes consoles" icon={<Moon className="w-5 h-5" />}>
+    <Sheet open onClose={onClose} title="Que chasser ce soir&nbsp;?" subtitle="Selon ton temps et tes consoles" icon={<Moon className="w-5 h-5" />}>
       <div className="space-y-4">
         <Field group label="Temps disponible">
           <Segmented value={String(hours)} onChange={v => save({ hours: Number(v) })} options={TONIGHT_HOURS.map(h => ({ id: String(h), label: HOUR_LABELS[h] }))} />
@@ -55,14 +55,14 @@ export default function TonightSheet({ onClose }) {
             ))}
           </div>
         </Field>
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <p className="text-xs text-slate-400 leading-relaxed">
           Classé par chance de trouver le shiny dans ce temps, au meilleur taux de tes jeux et à ton rythme (sinon un rythme moyen).
-          Bonus : évènements en cours, objectifs ⭐ et shiny à chasser avant la fermeture de la Banque. Touche un Pokémon pour lancer la chasse.
+          Bonus&nbsp;: évènements en cours, objectifs ⭐ et shiny à chasser avant la fermeture de la Banque. Touche un Pokémon pour lancer la chasse.
         </p>
 
-        {data?.error && <p className="text-sm text-rose-300">Données de lieux indisponibles hors ligne : ouvre l'app une fois connecté.</p>}
+        {data?.error && <p className="text-sm text-rose-300">Données de lieux indisponibles hors ligne&nbsp;: ouvre l'app une fois connecté.</p>}
         {!data && <div className="py-10 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Calcul des suggestions" /></div>}
-        {sessions && !sessions.length && <p className="text-sm text-slate-400 py-6 text-center">Rien à chasser sur ces consoles dans tes jeux : coche d'autres consoles ou complète « Mes jeux ».</p>}
+        {sessions && !sessions.length && <p className="text-sm text-slate-400 py-6 text-center">Rien à chasser sur ces consoles dans tes jeux&nbsp;: coche d'autres consoles ou complète «&nbsp;Mes jeux&nbsp;».</p>}
         {sessions?.slice(0, shown).map(s => (
           <TonightSession key={s.id} session={s} hours={hours} onHunt={o => openNewHunt(o.p.key, o.option.cfg)} />
         ))}

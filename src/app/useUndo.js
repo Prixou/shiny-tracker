@@ -22,7 +22,7 @@ export function useUndo() {
     const entry = undo();
     if (!entry) return;
     feedback.undo();
-    toast(`Annulé : ${entry.label}`, { type: 'info', action: { label: 'Rétablir', onClick: doRedo }, duration: 6000 });
+    toast(`Annulé\u00a0: ${entry.label}`, { type: 'info', action: { label: 'Rétablir', onClick: doRedo }, duration: 6000 });
   }, [undo, toast, doRedo]);
 
   // Nouvelle entrée d'annulation → toast, affiché après les éventuels messages de l'action elle-même.

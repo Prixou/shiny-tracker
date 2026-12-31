@@ -47,7 +47,7 @@ export default class ErrorBoundary extends Component {
           <button className="btn-primary" onClick={reloadApp}><RotateCcw className="w-4 h-4" /> Recharger l'app</button>
           <button className="btn-secondary" onClick={() => downloadFile(backupFilename(), storedBackup())}><Download className="w-4 h-4" /> Enregistrer une sauvegarde</button>
         </div>
-        <p className="text-xs text-slate-400 break-words">Détail : {String(error.message || error)}</p>
+        <p className="text-xs text-slate-400 break-words">Détail&nbsp;: {String(error.message || error)}</p>
       </div>
     );
     return onClose ? <div className="fixed inset-0 z-50 flex items-center p-4 bg-slate-950/80">{card}</div> : <div className="px-4 py-10">{card}</div>;

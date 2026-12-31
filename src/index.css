@@ -52,8 +52,16 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 [tabindex="-1"]:focus-visible { outline: none; }
 img { -webkit-user-drag: none; }
 
+/* Mouvement réduit : tout s'affiche d'un coup. Les animations sans fin s'arrêtent : accélérées, elles feraient trembler l'image. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @utility pixelated { image-rendering: pixelated; }
@@ -75,17 +83,17 @@ img { -webkit-user-drag: none; }
     @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700 active:scale-[0.97] active:bg-slate-700 transition;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-rose-500 text-white font-black text-sm active:scale-[0.97] active:bg-rose-400 transition;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-rose-600 text-white font-black text-sm active:scale-[0.97] active:bg-rose-500 transition;
   }
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 min-h-11 px-3 rounded-xl text-slate-300 font-bold text-sm active:bg-slate-800 transition;
   }
   .icon-btn {
-    @apply inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-2xl text-slate-300 active:bg-slate-800 active:scale-95 transition;
+    @apply inline-flex items-center justify-center w-11 h-11 min-w-11 min-h-11 shrink-0 rounded-2xl text-slate-300 active:bg-slate-800 active:scale-95 transition;
   }
   .input {
     /* 16px minimum : empêche le zoom automatique d'iOS au focus */
-    @apply w-full min-h-12 px-4 bg-slate-950 border border-slate-800 rounded-2xl text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition;
+    @apply w-full min-h-12 px-4 bg-slate-950 border border-slate-800 rounded-2xl text-base text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition;
   }
   select.input {
     @apply appearance-none pr-10 bg-no-repeat;
@@ -94,7 +102,8 @@ img { -webkit-user-drag: none; }
     background-size: 1.1rem;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-sm font-bold whitespace-nowrap transition active:scale-95;
+    /* 44 px au moins, même là où un écran demande une puce plus basse ; un nom trop long est coupé au bord. */
+    @apply inline-flex items-center gap-1.5 min-h-11! max-w-full px-3.5 rounded-full border text-sm font-bold whitespace-nowrap overflow-hidden transition active:scale-95;
   }
   .chip-off { @apply bg-slate-900 border-slate-800 text-slate-300; }
   .chip-on { @apply bg-amber-500 border-amber-400 text-slate-950; }

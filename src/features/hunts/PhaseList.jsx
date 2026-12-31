@@ -14,12 +14,12 @@ export default function PhaseList({ hunt, dynamic }) {
         const p = ph.key ? getPokemon(ph.key) : null;
         return (
           <div key={i} className="flex items-center gap-3 p-2 rounded-2xl bg-slate-950 border border-slate-800">
-            {p ? <Sprite pokemon={p} className="w-10 h-10" /> : <span className="w-10 h-10 flex items-center justify-center text-slate-500"><GitBranch className="w-4 h-4" /></span>}
+            {p ? <Sprite pokemon={p} className="w-10 h-10" /> : <span className="w-10 h-10 flex items-center justify-center text-slate-400"><GitBranch className="w-4 h-4" /></span>}
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-bold text-slate-200 truncate">Phase {i + 1}{p ? ` · ${p.name}` : ''}</div>
-              <div className="text-xs text-slate-500 truncate">{fmtNumber(ph.count)} · {formatDate(isoFromTimestamp(ph.at))}{ph.note ? ` · ${ph.note}` : ''}</div>
+              <div className="text-sm font-bold text-slate-200 leading-snug">Phase {i + 1}{p ? ` · ${p.name}` : ''}</div>
+              <div className="text-xs text-slate-400 leading-snug">{fmtNumber(ph.count)} · {formatDate(isoFromTimestamp(ph.at))}{ph.note ? ` · ${ph.note}` : ''}</div>
             </div>
-            <button onClick={() => removePhase(hunt.id, i)} className="icon-btn w-9 h-9 text-slate-500" aria-label="Supprimer la phase"><Trash2 className="w-4 h-4" /></button>
+            <button onClick={() => removePhase(hunt.id, i)} className="icon-btn text-slate-400" aria-label="Supprimer la phase"><Trash2 className="w-4 h-4" /></button>
           </div>
         );
       })}

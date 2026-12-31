@@ -17,10 +17,10 @@ export default function ResumeSheet({ hunt, onClose, onDone }) {
   const done = countOf(huntTotal(hunt), unitOf(hunt));
   const run = action => { action(); onDone(); goTo('hunts'); };
   return (
-    <Sheet open onClose={onClose} title={`${name} : reprendre ?`} subtitle={`Chasse terminée à ${done}`} icon={<RotateCcw className="w-5 h-5" />}>
+    <Sheet open onClose={onClose} title={`${name}\u00a0: reprendre\u00a0?`} subtitle={`Chasse terminée à ${done}`} icon={<RotateCcw className="w-5 h-5" />}>
       <div className="space-y-3">
         <Choice icon={<RotateCcw className="w-5 h-5" />} title="Continuer cette chasse" onClick={() => run(() => resumeHunt(hunt.id, { dropCatch: caught }))}>
-          {caught ? `Ce n'était pas le bon : ce shiny quitte ta collection et le compteur repart de ${done}.` : `Le compteur repart de ${done}.`}
+          {caught ? `Ce n'était pas le bon\u00a0: ce shiny quitte ta collection et le compteur repart de ${done}.` : `Le compteur repart de ${done}.`}
         </Choice>
         <Choice icon={<Repeat className="w-5 h-5" />} title="En chercher un autre" onClick={() => run(() => repeatHunt(hunt.id))}>
           Nouvelle chasse avec les mêmes réglages, compteur à 0.{caught ? ' Le premier shiny reste dans ta collection.' : ''}
