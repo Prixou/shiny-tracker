@@ -83,4 +83,14 @@ describe('lieux faux à la source', () => {
     expect(place('Grotte Retour')).toMatchObject({ min: 47, max: 70, versions: 0 });
     expect(versionNames('dpp', place('Monde Distorsion').versions)).toEqual(['Platine']);
   });
+
+  it('Latias et Latios à l\'Île du Sud (ROSA) : une version chacun, avec le Passe Éon ; l\'autre version les offre', () => {
+    for (const [key, withTicket, given] of [['380', 'Rubis Oméga', 'Saphir Alpha'], ['381', 'Saphir Alpha', 'Rubis Oméga']]) {
+      const options = huntOptions(getPokemon(key), data, {}, { all: true }).filter(o => o.game === 'oras' && o.cfg.method === 'reset');
+      const [gift, fixed] = [true, false].map(isGift => options.find(o => !!o.cfg.opts.gift === isGift));
+      expect(gift.versions, key).toEqual([given]);
+      expect(fixed, key).toMatchObject({ versions: [withTicket], locations: ['Île du Sud'] });
+      expect(fixed.note).toContain('Passe Éon');
+    }
+  });
 });

@@ -34,7 +34,9 @@ const XY = [
 ];
 const ORAS = [
   ...[142, 345, 347].map(k => [k, 'Mérouville', 'fossil', 20]),
-  ...[140, 410, 566].map(k => [k, 'Mérouville', 'fossil', 20, 0]), ...[138, 408, 564].map(k => [k, 'Mérouville', 'fossil', 20, 1])
+  ...[140, 410, 566].map(k => [k, 'Mérouville', 'fossil', 20, 0]), ...[138, 408, 564].map(k => [k, 'Mérouville', 'fossil', 20, 1]),
+  // Avec le Passe Éon : celui que l'histoire n'offre pas dans cette version.
+  [380, 'Île du Sud', 'static', 30, 0], [381, 'Île du Sud', 'static', 30, 1]
 ];
 
 // Giratina : PokéAPI n'a que Platine (niveau 47). Dans Diamant et Perle, la même grotte le donne au niveau 70.
@@ -47,6 +49,8 @@ const GSC = [123, 127].map(k => [k, 'Parc Naturel', 'bug-contest', 13]);
 export function addFixedPlaces(places) {
   // PokéAPI place les deux fossiles de Kalos là où on les trouve, pas là où on les ranime.
   places.drop(r => r.game === 'xy' && r.method === 'fossil');
+  // PokéAPI met Latias et Latios du Passe Éon dans les deux versions.
+  places.drop(r => r.game === 'oras' && r.method === 'static' && r.name === 'Île du Sud');
   for (const [game, list] of Object.entries({ bdsp: BDSP, za: ZA, swsh: SWSH, xy: XY, oras: ORAS, dpp: DPP, gsc: GSC })) {
     for (const [key, place, method, level, version] of list) places.add(key, game, place, method, level, level, { version });
   }
