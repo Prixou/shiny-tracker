@@ -35,6 +35,24 @@ describe('lieux de rencontre', () => {
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
+  it('un seul nom français par lieu : ni identifiant, ni doublon à l\'orthographe près dans un jeu', () => {
+    const plain = name => name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b[dl]'|\b(?:d[eu]s?|l[ae]s?)\b|[^a-z0-9]/g, '');
+    const games = new Map();
+    for (const [g, loc] of Object.values(data.encounters).flat()) games.set(g, (games.get(g) || new Set()).add(data.locations[loc]));
+    for (const [g, names] of games) {
+      const seen = new Map();
+      for (const name of names) {
+        expect(name).not.toMatch(/^[a-z0-9]+(-[a-z0-9]+)+$/);
+        expect(seen.get(plain(name)), `${data.games[g]} : ${name}`).toBeUndefined();
+        seen.set(plain(name), name);
+        const [place, zone] = name.split(' · ').map(plain); // « Pré Floraville · Pré de Floraville »
+        expect(zone, name).not.toBe(place);
+      }
+    }
+    expect(at('412', 'dpp').map(x => x.name)).toContain('Pré Floraville');
+    expect(at('102', 'hgss').map(x => x.name)).toContain('Portail Safari');
+  });
+
   it('versions : seulement quand elles ne sont pas toutes concernées', () => {
     expect(versionNames('letsgo', 1)).toEqual(['Let\'s Go Pikachu']);
     expect(versionNames('letsgo', 3)).toBeNull();
@@ -71,6 +89,11 @@ describe('lieux de rencontre', () => {
 });
 
 describe('lieux faux à la source', () => {
+  it('disque bonus de Colosseum : distribution japonaise, pas un lieu du jeu', () => {
+    for (const game of ['rse', 'frlg']) expect(at('251', game), game).toEqual([]);
+    expect(at('25', 'frlg').map(x => x.name).sort()).toEqual(['Centrale', 'Forêt de Jade']);
+  });
+
   it('Grotte Métamo (RFVF) : seulement Nosferapti, les huit autres n\'ont jamais été distribués', () => {
     expect(data.locations.filter(name => name.startsWith('Grotte Métamo'))).toEqual(['Grotte Métamo']);
     expect(at('41', 'frlg').map(x => x.name)).toContain('Grotte Métamo');

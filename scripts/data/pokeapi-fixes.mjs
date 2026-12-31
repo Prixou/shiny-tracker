@@ -81,6 +81,7 @@ const FIXES = [
   [TUNDRA, 'giants-foot-area', { method: 'overworld-water' }, null],
 
   // Rencontre qui n'existe pas dans ce jeu.
+  ['ruby sapphire emerald firered leafgreen', 'hoenn-pokecenter-area kanto-pokecenter-area', { method: 'colosseum-bonus-disc-jpn' }, null], // don fait au Japon
   [SM, 'new-mauville-area', { method: '*' }, null], // à Hoenn
   ['firered leafgreen', [...'bcdefghi'].map(zone => `kanto-altering-cave-${zone}`).join(' '), {}, null], // jamais distribuées
   [HGSS, 'vermilion-city-ss-anne-dock', { key: '129', method: 'good-rod super-rod', when: 'swarm-yes' }, null],
