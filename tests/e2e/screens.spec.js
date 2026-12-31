@@ -50,7 +50,7 @@ const CHAT = {
     { role: 'user', text: 'Que chasser ce soir ?' },
     { role: 'assistant', id: 'a', text: '**Ponchiot** en X / Y :\n\n1. Chaîne de 40 au `Poké Radar`\n2. Taux : 1/95\n\n| Jeu | Taux |\n|---|---|\n| XY | 1/95 |\n\nVoir https://www.pokepedia.fr', actions: [
       { type: 'hunt', key: '64', evolveTo: '65', cfg: { game: 'xy', method: 'radar', opts: {}, charm: true }, confirmed: false, label: 'Chaîne de 40' },
-      { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', count: 312, date: '2026-10-08', timestamp: 1, nickname: 'Rex' }, warnings: ['Vérifie le jeu : Violet.'], label: null },
+      { type: 'capture', key: '133', extra: { game: 'sv', method: 'sv_wild', opts: { sparkling: 3, outbreak: true }, odds: 512, gender: 'f', count: 75, date: '2026-10-08', timestamp: 1, nickname: 'Rex' }, warnings: ['Vérifie le jeu : Violet.'], label: null },
       { type: 'capture', key: '1', extra: { game: 'sv', method: 'masuda', date: '', timestamp: 0 }, warnings: [], label: null, status: 'done' },
       { type: 'change', kind: 'creer_liste', keys: ['1', '4', '7'], name: 'Starters', emoji: '🗼', label: 'Les trois premiers', status: 'undone' },
       { type: 'change', kind: 'ajouter_objectifs', keys: ['151'], label: null, status: 'dismissed' }
