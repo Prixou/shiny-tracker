@@ -94,7 +94,7 @@ describe('store : chasses', () => {
     expect(get().ui.activeHuntId).toBe(id);
   });
 
-  it('compteur : +1 démarre le chrono, pause cumule le temps, -1 ne passe pas sous 0', () => {
+  it('compteur : +1 démarre le chrono, pause cumule le temps, -1 ne passe pas sous 0 et ne le relance pas', () => {
     const { a, get, now } = setup();
     const id = a.createHunt({ targetId: '133' });
     a.increment(id, 1);
@@ -106,7 +106,7 @@ describe('store : chasses', () => {
     expect(h().startedAt).toBe(null);
     expect(h().elapsedMs).toBeGreaterThanOrEqual(60_000);
     a.increment(id, -5);
-    expect(h().count).toBe(0);
+    expect(h()).toMatchObject({ count: 0, startedAt: null });
   });
 
   it('les +5 / +10 s\'annulent, les +1 non', () => {
@@ -262,6 +262,14 @@ describe('store : chasses', () => {
     expect(get().undoStack.at(-1).label).toBe('Phase 1 enregistrée à 40');
     a.removePhase(id, 0);
     expect(huntTotal(get().hunts[0])).toBe(10);
+  });
+
+  it('shiny trouvé après une phase : la capture compte toutes les rencontres de la chasse', () => {
+    const { a } = setup();
+    const id = a.createHunt({ targetId: '133', count: 700 });
+    a.addPhase(id, { key: '25' });
+    a.increment(id, 40);
+    expect(a.finishHunt(id)).toMatchObject({ count: 740, phases: 1 });
   });
 
   it('shiny trouvé : capture enregistrée, chasse terminée, objectif retiré ; annulable en une fois', () => {

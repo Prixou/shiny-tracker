@@ -102,6 +102,17 @@ describe('statistiques', () => {
     expect(stats.byBall.map(b => b.id).sort()).toEqual(['loveball', 'pokeball']);
   });
 
+  it('les plus chanceux, les plus douloureux : jamais le même shiny des deux côtés', () => {
+    const sides = n => {
+      const list = Array.from({ length: n }, (_, i) => createCatch(String(i + 1), { count: 100 * (i + 1), odds: 512 }));
+      const { luckiest, unluckiest } = computeStats({ shinies: latestByKey(list), catches: list, hunts: [] });
+      return [luckiest, unluckiest].map(side => side.map(r => r.p.key).join(' '));
+    };
+    expect(sides(3)).toEqual(['1 2 3', '']);
+    expect(sides(4)).toEqual(['1 2 3', '4']);
+    expect(sides(7)).toEqual(['1 2 3', '7 6 5']);
+  });
+
   it('12 mois, le mois en cours en dernier', () => {
     const months = monthlyCatches(catches, new Date('2026-10-08T12:00:00'));
     expect(months).toHaveLength(12);

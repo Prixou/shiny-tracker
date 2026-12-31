@@ -25,6 +25,8 @@ describe('rythme de chasse', () => {
     expect(pace.sv_wild).toEqual({ pace: 750, hours: 2 });
     expect(pace.masuda).toBeUndefined(); // moins de 10 minutes
     expect(pace.reset).toBeUndefined(); // moins de 30 minutes au total
+    // Une chasse de 6 minutes, deux fois plus rapide : trop courte pour entrer dans la moyenne.
+    expect(personalPace([hunt('reset', 90, 1), hunt('reset', 18, 0.1)], NOW).reset).toEqual({ pace: 90, hours: 1 });
   });
 
   it('ce qui a été compté sans chrono n\'entre pas dans le rythme', () => {
