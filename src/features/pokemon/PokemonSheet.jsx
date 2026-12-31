@@ -1,30 +1,41 @@
-import { useState } from 'react';
-import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, Film, Lock, ListPlus } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, Lock, ListPlus, X } from 'lucide-react';
 import { useActions, useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { quickAddFields } from '../../domain/catch.js';
 import { selectCatchesByKey } from '../../state/store.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { useNav } from '../../state/nav.jsx';
-import { getPokemon, artworkUrl, animatedUrl, POKEDEX, gamesFor, isPixelArtwork, VARIANT_LABELS } from '../../data/pokedex.js';
-import { REGION_BY_ID } from '../../data/constants.js';
+import { getPokemon, POKEDEX, gamesFor, VARIANT_LABELS } from '../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../data/games.js';
 import { getHuntingTip } from '../../domain/tips.js';
-import { padId, fmtNumber } from '../../lib/format.js';
+import { fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import CopyCard from './CopyCard.jsx';
+import PokemonHero from './PokemonHero.jsx';
+import { useRemoveCopies } from './useRemoveCopies.js';
 import BoxPlace from '../boxes/BoxPlace.jsx';
 import EncountersSection from './EncountersSection.jsx';
 import BestOptions from './BestOptions.jsx';
 import ListsSheet from '../lists/ListsSheet.jsx';
-import { Sheet, TypeBadge, Sprite, useConfirm } from '../../ui/index.js';
+import { Sheet, TypeBadge, Sprite } from '../../ui/index.js';
 
 const NONE = [];
 
 export default function PokemonSheet({ pokemonKey, onClose }) {
   const p = pokemonKey ? getPokemon(pokemonKey) : null;
+  // Une forme touchée en bas de la fiche s'ouvre par le haut, sur son image et son nom.
+  const body = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => { body.current?.scrollTo({ top: 0 }); }, [p?.key]);
   return (
-    <Sheet open={!!p} onClose={onClose} label={p?.name} wide>
-      {p && <PokemonDetails key={p.key} p={p} onClose={onClose} />}
+    <Sheet open={!!p} onClose={onClose} label={p?.name} wide bodyRef={body}>
+      {p && (
+        <>
+          <div className="sticky top-1 z-20 h-0 flex justify-end">
+            <button onClick={onClose} className="icon-btn mt-0.5 mr-2 bg-slate-900/90 border border-slate-800" aria-label="Fermer"><X className="w-5 h-5" /></button>
+          </div>
+          <PokemonDetails key={p.key} p={p} onClose={onClose} />
+        </>
+      )}
     </Sheet>
   );
 }
@@ -39,22 +50,14 @@ function PokemonDetails({ p, onClose }) {
   // Tableau comparé élément par élément : pas de nouveau rendu tant que ces chasses ne changent pas.
   const relatedHunts = useAppState(s => s.hunts.filter(h => h.targetId === p.key && h.status === 'active'));
   const store = useStoreApi();
-  const { addCatch, removeCatchesOf, toggleWish, toggleInList, setUiValue } = useActions();
+  const { addCatch, toggleWish, toggleInList, setUiValue } = useActions();
   const { openNewHunt, goTo, openPokemon } = useNav();
-  const confirm = useConfirm();
-  const [shinyView, setShinyView] = useState(true);
-  const [animated, setAnimated] = useState(animatedSprites);
+  const removeCopies = useRemoveCopies();
   const [showLists, setShowLists] = useState(false);
   const tip = getHuntingTip(p);
-  const region = REGION_BY_ID[p.region];
   const family = POKEDEX.filter(x => x.baseId === p.baseId && x.key !== p.key);
   const available = gamesFor(p);
-  const pixel = isPixelArtwork(p);
 
-  const onRemoveAll = async () => {
-    const ok = await confirm({ title: `Retirer ${p.name} ?`, message: `${copies.length} exemplaire${copies.length > 1 ? 's' : ''} et leurs détails seront supprimés. Tu pourras annuler juste après.`, confirmLabel: 'Retirer', danger: true });
-    if (ok) removeCatchesOf(p.key, `${p.name} retiré`);
-  };
   const onAdd = () => {
     addCatch(p.key, quickAddFields(store.getState().settings), copies.length ? `Exemplaire de ${p.name} ajouté` : `${p.name} shiny capturé ✨`);
     feedback.success();
@@ -62,38 +65,13 @@ function PokemonDetails({ p, onClose }) {
 
   return (
     <div className="space-y-5 -mt-1">
-      <div className="relative rounded-3xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-slate-800 overflow-hidden">
-        <div className="absolute top-3 left-3 right-3 flex items-start justify-between z-10 gap-2">
-          <div>
-            <div className="text-xs font-mono font-black text-amber-400">{padId(p.id)}</div>
-            <div className="text-[11px] text-slate-400">{region?.name} · Gen {p.gen}</div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button onClick={() => setAnimated(a => !a)} aria-pressed={animated} aria-label="Sprite animé"
-              className={`w-9 h-9 flex items-center justify-center rounded-xl border ${animated ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-900/90 border-slate-800 text-slate-400'}`}>
-              <Film className="w-4 h-4" />
-            </button>
-            <div className="flex bg-slate-900/90 border border-slate-800 rounded-xl p-0.5 text-[11px] font-bold">
-              <button onClick={() => setShinyView(false)} className={`px-2.5 py-1.5 rounded-lg ${!shinyView ? 'bg-slate-700 text-white' : 'text-slate-400'}`}>Normal</button>
-              <button onClick={() => setShinyView(true)} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${shinyView ? 'bg-amber-500 text-slate-950' : 'text-slate-400'}`}><Sparkles className="w-3 h-3" />Shiny</button>
-            </div>
-          </div>
-        </div>
-        <div className="flex justify-center pt-14 pb-4">
-          {animated && !p.spritePath ? (
-            <Sprite key={`a${shinyView}`} src={animatedUrl(p, shinyView)} pixel alt={p.name} loading="eager" className="w-40 h-40 sm:w-48 sm:h-48" />
-          ) : (
-            <Sprite key={`s${shinyView}`} src={artworkUrl(p, shinyView)} alt={p.name} pixel={pixel} loading="eager"
-              className={`w-52 h-52 sm:w-60 sm:h-60 animate-float ${shinyView ? 'drop-shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''}`} />
-          )}
-        </div>
-      </div>
+      <PokemonHero p={p} startAnimated={animatedSprites} />
 
       <div className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-2xl font-black text-white leading-tight">{p.name}</h2>
-            <p className="text-sm text-slate-500">{p.enName}</p>
+            <p className="text-sm text-slate-400">{p.enName}</p>
           </div>
           <button onClick={() => { toggleWish(p.key); feedback.tap(); }} className={`icon-btn border ${wished ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-950 border-slate-800'}`} aria-label={wished ? 'Retirer des objectifs' : 'Ajouter aux objectifs'} aria-pressed={wished}>
             <Star className={`w-5 h-5 ${wished ? 'fill-amber-400' : ''}`} />
@@ -122,12 +100,12 @@ function PokemonDetails({ p, onClose }) {
         {lists.map(l => {
           const on = !!l.keys[p.key];
           return (
-            <button key={l.id} onClick={() => toggleInList(l.id, p.key)} aria-pressed={on} className={`chip shrink-0 min-h-9 text-xs ${on ? 'chip-on' : 'chip-off'}`}>
+            <button key={l.id} onClick={() => toggleInList(l.id, p.key)} aria-pressed={on} className={`chip shrink-0 min-h-11 text-xs ${on ? 'chip-on' : 'chip-off'}`}>
               {l.emoji} {l.name}
             </button>
           );
         })}
-        <button onClick={() => setShowLists(true)} className="chip chip-off shrink-0 min-h-9 text-xs border-dashed"><ListPlus className="w-3.5 h-3.5" /> {lists.length ? 'Listes' : 'Créer une liste'}</button>
+        <button onClick={() => setShowLists(true)} className="chip chip-off shrink-0 min-h-11 text-xs border-dashed"><ListPlus className="w-3.5 h-3.5" /> {lists.length ? 'Listes' : 'Créer une liste'}</button>
       </div>
 
       <BoxPlace p={p} />
@@ -144,7 +122,7 @@ function PokemonDetails({ p, onClose }) {
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <h3 className="label-caps">Mes exemplaires ({copies.length})</h3>
-            <button onClick={onRemoveAll} className="text-xs font-bold text-rose-300 px-2 py-1 rounded-lg active:bg-slate-800 flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /> Tout retirer</button>
+            <button onClick={() => removeCopies(p, copies.length)} className="min-h-11 -my-2 -mr-2 px-3 text-xs font-bold text-rose-300 rounded-xl active:bg-slate-800 flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /> Tout retirer</button>
           </div>
           {copies.map((c, i) => <CopyCard key={c.id} copy={c} defaultOpen={copies.length === 1 && i === 0} replaced={copies.some(x => !x.provisional)} />)}
         </section>

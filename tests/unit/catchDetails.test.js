@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import { createCatch, hasDetails, normalizeCatch, quickAddFields } from '../../src/domain/catch.js';
+import { captureMethods, changeOrigin, detailsPatch, methodFor, suggestedOdds } from '../../src/domain/catchOrigin.js';
+import { editCatch, needsReview } from '../../src/domain/bulkEdit.js';
+import { catchRatio, getLuckTier } from '../../src/domain/luck.js';
+import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
+import { GAMES } from '../../src/data/games.js';
+
+const MASUDA_4G = 1639; // 5 tirages à 1/8192
+
+const quick = (extra = {}, settings = DEFAULT_SETTINGS) => createCatch('1', { ...quickAddFields(settings), ...extra }, settings);
+/** Capture modifiée depuis la fiche. */
+const edit = (c, patch, settings = DEFAULT_SETTINGS) => ({ ...c, ...detailsPatch(c, patch, settings) });
+
+describe('une capture porte-t-elle des détails ?', () => {
+  it('non pour un ajout d\'un geste, daté ou non', () => {
+    expect(hasDetails(quick())).toBe(false);
+    expect(hasDetails(quick({}, { ...DEFAULT_SETTINGS, quickAddDate: 'unknown' }))).toBe(false);
+    expect(hasDetails(quick({}, { ...DEFAULT_SETTINGS, defaultGame: 'xy' }))).toBe(false);
+    expect(hasDetails(normalizeCatch(quick()))).toBe(false);
+  });
+
+  it.each([
+    ['chasse d\'origine', { huntId: 'h1' }], ['phase d\'une chasse', { phaseOf: 'h1' }], ['rencontres', { count: 5 }], ['temps de chasse', { elapsedMs: 43_200_000 }],
+    ['Ball', { ball: 'luxeball' }], ['surnom', { nickname: 'Bulbi' }], ['notes', { notes: 'Route 1' }], ['sexe', { gender: 'f' }], ['nature', { nature: 'Timide' }],
+    ['talent', { ability: 'Engrais' }], ['niveau', { level: 100 }], ['marque', { mark: 'Marque de l\'Aube' }], ['Baron', { alpha: true }], ['Téracristal', { teraType: 'fire' }],
+    ['transféré dans HOME', { inHome: true }], ['rangé dans sa boîte', { boxed: true }], ['provisoire', { provisional: true }], ['détails confirmés', { verified: true }],
+    ['options de la méthode', { opts: { sparkling: 3 } }], ['taux saisi à la main', { customOdds: 512 }]
+  ])('oui : %s', (_, extra) => {
+    expect(hasDetails(quick(extra))).toBe(true);
+  });
+
+  it('« à vérifier » suit la même règle, mais ranger un shiny ne confirme pas ses détails', () => {
+    expect(needsReview(quick())).toBe(true);
+    expect(needsReview(quick({ boxed: true }))).toBe(true);
+    expect(needsReview(quick({ boxed: true, nature: 'Timide' }))).toBe(false);
+  });
+});
+
+describe('jeu ou méthode corrigés dans la fiche', () => {
+  it('le taux et la chance sont recalculés', () => {
+    const c = quick({ count: 1638 });
+    expect(c.odds).toBe(4096);
+    const dpp = edit(c, { game: 'dpp' });
+    expect(dpp).toMatchObject({ game: 'dpp', method: 'radar', verified: true });
+    const masuda = edit(dpp, { method: 'masuda' });
+    expect(masuda).toMatchObject({ game: 'dpp', method: 'masuda', odds: MASUDA_4G });
+    expect(getLuckTier(catchRatio(masuda)).id).toBe('fair');
+    expect(edit(quick(), { game: 'pogo', method: 'go_cday' }).odds).toBe(25);
+  });
+
+  it('Charme Chroma selon « Mes jeux », options d\'une autre méthode oubliées, chance de la chasse déduite à nouveau', () => {
+    const settings = { ...DEFAULT_SETTINGS, charmGames: { xy: true } };
+    const hunted = quick({ game: 'sv', method: 'sv_wild', opts: { sparkling: 3 }, count: 300, odds: 683, luck: 0.44, huntId: 'h1' });
+    const out = edit(hunted, { game: 'xy', method: 'masuda' }, settings);
+    expect(out).toMatchObject({ opts: {}, odds: 512, luck: null, huntId: 'h1' });
+    expect(changeOrigin(hunted, { game: 'sv', method: 'sv_wild' }, settings)).toEqual({}); // rien n'a changé : taux de la chasse gardé
+    expect(edit(hunted, { nickname: 'Flash' }, settings)).toMatchObject({ odds: 683, luck: 0.44, opts: { sparkling: 3 } });
+  });
+
+  it('un taux saisi à la main est gardé quand le jeu ou la méthode changent', () => {
+    const typed = edit(quick(), { odds: 700 });
+    expect(typed).toMatchObject({ odds: 700, customOdds: 700, luck: null });
+    expect(edit(typed, { game: 'dpp', method: 'masuda' }).odds).toBe(700);
+    expect(editCatch(typed, { game: 'dpp', method: 'masuda' }, DEFAULT_SETTINGS).odds).toBe(700);
+    expect(normalizeCatch(typed).customOdds).toBe(700); // conservé par la sauvegarde
+  });
+
+  it('champ du taux vidé, ou taux calculé saisi : le calcul reprend la main', () => {
+    const typed = edit(quick({ game: 'dpp', method: 'masuda' }), { odds: 700 });
+    const emptied = edit(typed, { odds: 0 });
+    expect(emptied.odds).toBe(MASUDA_4G);
+    expect(edit(emptied, { method: 'wild' }).odds).toBe(8192);
+    for (const rounded of [1638, 1639]) expect(edit(edit(typed, { odds: rounded }), { method: 'wild' }).odds).toBe(8192);
+  });
+
+  it('la modification groupée du Journal donne le même résultat que la fiche', () => {
+    const settings = { ...DEFAULT_SETTINGS, charm: true };
+    for (const patch of [{ game: 'xy' }, { game: 'dpp', method: 'masuda' }, { game: 'pogo', method: 'go_cday' }, { method: 'masuda' }, { game: '' }]) {
+      const c = quick({ count: 40 }, settings);
+      expect(edit(c, patch, settings)).toEqual(editCatch(c, patch, settings));
+    }
+  });
+
+  it('propose le taux calculé quand celui d\'une ancienne capture ne correspond à rien', () => {
+    const stale = quick({ game: 'dpp', method: 'masuda', odds: 4096 }); // corrigé avec une ancienne version : taux resté à 1/4096
+    expect(suggestedOdds(stale, DEFAULT_SETTINGS)).toBe(MASUDA_4G);
+    expect(suggestedOdds(edit(stale, { odds: 1638 }), DEFAULT_SETTINGS)).toBe(null);
+    // Capturé avant d'avoir le Charme : le taux enregistré est juste.
+    expect(suggestedOdds(quick({ game: 'xy', method: 'masuda' }), { ...DEFAULT_SETTINGS, charm: true })).toBe(null);
+    // Taux de la chasse, ou qui dépend de la chaîne : rien à proposer.
+    expect(suggestedOdds({ ...stale, huntId: 'h1' }, DEFAULT_SETTINGS)).toBe(null);
+    expect(suggestedOdds(quick({ game: 'xy', method: 'radar', odds: 99 }), DEFAULT_SETTINGS)).toBe(null);
+    expect(suggestedOdds(quick({ game: 'xy', method: 'other', odds: 99 }), DEFAULT_SETTINGS)).toBe(null);
+  });
+});
+
+describe('distribution', () => {
+  it('se note dans tous les jeux, sans devenir une méthode de chasse', () => {
+    for (const g of GAMES) expect(captureMethods(g.id).map(m => m.id), g.id).toContain('event');
+    expect(captureMethods('za').at(-1).id).toBe('event');
+    expect(captureMethods('other').filter(m => m.id === 'event')).toHaveLength(1);
+    expect(GAMES.filter(g => g.methods.includes('event')).map(g => g.id)).toEqual(['other']);
+  });
+
+  it('garde son jeu, et le reste quand on corrige ce jeu', () => {
+    const yveltal = createCatch('717', { game: 'za', method: 'event' }, DEFAULT_SETTINGS);
+    expect(edit(yveltal, { game: 'xy' })).toMatchObject({ game: 'xy', method: 'event' });
+    expect(editCatch(yveltal, { game: 'xy' }, DEFAULT_SETTINGS)).toMatchObject({ game: 'xy', method: 'event' });
+    expect(methodFor('xy', 'za_wild')).toBe('chain_fishing');
+  });
+
+  it('jeu non précisé : toutes les méthodes restent possibles', () => {
+    expect(captureMethods('').map(m => m.id)).toEqual(expect.arrayContaining(['masuda', 'radar', 'event', 'other']));
+    expect(methodFor('', 'masuda')).toBe('masuda');
+  });
+});

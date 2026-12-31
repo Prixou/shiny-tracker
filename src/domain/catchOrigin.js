@@ -1,0 +1,103 @@
+// Jeu, méthode et taux d'une capture : ce que la fiche et la modification groupée du Journal proposent et recalculent.
+/** @import { Catch } from './types.js' */
+/** @import { Method } from '../data/methods.js' */
+/** @import { Settings } from './settings.js' */
+import { GAMES } from '../data/games.js';
+import { METHODS, METHOD_BY_ID, gameMethods, isDynamic, oddsAt, oddsContext } from '../data/methods.js';
+import { hasCharm } from './settings.js';
+
+/** @typedef {Partial<Catch> & { customOdds?: number | null }} CatchDetails Champs d'une capture, dont son taux saisi à la main (1/x). */
+
+const OFFERED = METHODS.filter(m => GAMES.some(g => g.methods.includes(m.id)));
+
+/**
+ * Méthodes proposées pour une capture : celles du jeu, plus la distribution, possible dans tous les jeux (elle se note,
+ * mais ne se chasse pas). Jeu non précisé : toutes les méthodes.
+ * @param {string} game
+ * @returns {Method[]}
+ */
+export function captureMethods(game) {
+  if (!game) return OFFERED;
+  const own = gameMethods(game);
+  return own.some(m => m.id === 'event') ? own : [...own, METHOD_BY_ID.event];
+}
+
+/**
+ * Méthode retenue pour un jeu : celle demandée, sinon l'actuelle si le jeu la propose, sinon la première du jeu.
+ * @param {string} game
+ * @param {string} current
+ * @param {string} [wanted]
+ * @returns {string}
+ */
+export function methodFor(game, current, wanted) {
+  if (!game) return wanted || current;
+  const ids = captureMethods(game).map(m => m.id);
+  if (wanted && ids.includes(wanted)) return wanted;
+  return ids.includes(current) ? current : ids[0];
+}
+
+/**
+ * @param {CatchDetails} c
+ * @param {boolean} [charm]
+ * @returns {import('./types.js').OddsConfig}
+ */
+const config = (c, charm) => ({ game: c.game || 'other', method: c.method, opts: c.opts || {}, charm });
+
+/**
+ * Taux calculé (1/x) d'après le jeu, la méthode, ses options et le Charme Chroma (selon « Mes jeux »).
+ * @param {CatchDetails} c
+ * @param {Partial<Settings>} [settings]
+ * @returns {number}
+ */
+export const computedOdds = (c, settings) => Math.round(oddsAt(config(c, hasCharm(settings, c.game))));
+
+/** Même taux, à l'arrondi près (Masuda en 4G : 1/1638 ou 1/1639 selon les guides). */
+const sameOdds = (a, b) => Math.abs(a - b) <= 1;
+
+/**
+ * Champs à changer quand on corrige le jeu ou la méthode d'une capture (aucun si rien ne change) : méthode du jeu,
+ * options d'une autre méthode oubliées, taux recalculé, chance déduite à nouveau des rencontres. Un taux saisi à la
+ * main est gardé.
+ * @param {CatchDetails} c
+ * @param {{ game?: string, method?: string }} change
+ * @param {Partial<Settings>} [settings]
+ * @returns {CatchDetails}
+ */
+export function changeOrigin(c, change, settings) {
+  const game = change.game ?? c.game;
+  const method = methodFor(game, c.method, change.method);
+  if (game === c.game && method === c.method) return {};
+  const opts = method === c.method ? c.opts : {};
+  return { game, method, opts, odds: c.customOdds || computedOdds({ game, method, opts }, settings), luck: null };
+}
+
+/**
+ * Correction faite dans la fiche, complétée par ce qu'elle entraîne : taux et chance suivent le jeu et la méthode (sauf
+ * si la correction les donne aussi), un taux saisi seul l'est à la main (champ vidé : retour au taux calculé), et les
+ * détails sont confirmés.
+ * @param {CatchDetails} c
+ * @param {CatchDetails} patch
+ * @param {Partial<Settings>} [settings]
+ * @returns {CatchDetails}
+ */
+export function detailsPatch(c, patch, settings) {
+  if (patch.game !== undefined || patch.method !== undefined) return { ...changeOrigin(c, patch, settings), ...patch, verified: true };
+  if (patch.odds === undefined) return { ...patch, verified: true };
+  const auto = computedOdds(c, settings);
+  const odds = patch.odds || auto;
+  return { ...patch, odds, customOdds: sameOdds(odds, auto) ? null : odds, luck: null, verified: true };
+}
+
+/**
+ * Taux calculé à proposer quand celui de la capture ne correspond à rien (null sinon) : jeu ou méthode corrigés avec
+ * une ancienne version, ou taux saisi à la main. Le taux d'une chasse, ou qui dépend d'une chaîne, reste tel quel.
+ * @param {CatchDetails} c
+ * @param {Partial<Settings>} [settings]
+ * @returns {number | null}
+ */
+export function suggestedOdds(c, settings) {
+  if (c.huntId || c.phaseOf || ['event', 'other'].includes(c.method) || isDynamic(oddsContext(config(c)))) return null;
+  // Avec ou sans Charme Chroma : on a pu l'obtenir après ce shiny.
+  const right = [true, false].some(charm => sameOdds(oddsAt(config(c, charm)), c.odds));
+  return right ? null : computedOdds(c, settings);
+}

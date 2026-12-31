@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { Film, Sparkles } from 'lucide-react';
+import { REGION_BY_ID } from '../../data/constants.js';
+import { animatedUrl, artworkUrl, isPixelArtwork } from '../../data/pokedex.js';
+import { padId } from '../../lib/format.js';
+import { Sprite } from '../../ui/index.js';
+
+/** Grande image de la fiche : shiny ou normal, illustration ou sprite animé, avec le numéro, la région et la génération. */
+export default function PokemonHero({ p, startAnimated }) {
+  const [shiny, setShiny] = useState(true);
+  const [animated, setAnimated] = useState(startAnimated);
+  // Une forme régionale est apparue avec les jeux de sa région : Goupix d'Alola est de la 7e génération.
+  const region = REGION_BY_ID[p.region];
+  return (
+    <div className="relative rounded-3xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-slate-800 overflow-hidden">
+      {/* À droite, la place de la croix de la fiche. */}
+      <div className="absolute top-2 left-3 right-14 flex items-start justify-between z-10 gap-1.5">
+        <div className="pt-1.5">
+          <div className="text-xs font-mono font-black text-amber-400">{padId(p.id)}</div>
+          <div className="text-[11px] text-slate-400">{region?.name} · Gen {region?.gen ?? p.gen}</div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button onClick={() => setAnimated(a => !a)} aria-pressed={animated} aria-label="Sprite animé"
+            className={`w-11 h-11 flex items-center justify-center rounded-xl border ${animated ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-900/90 border-slate-800 text-slate-300'}`}>
+            <Film className="w-4 h-4" />
+          </button>
+          <div className="flex bg-slate-900/90 border border-slate-800 rounded-xl text-[11px] font-bold" role="group" aria-label="Couleurs">
+            <button onClick={() => setShiny(false)} aria-pressed={!shiny} className={`min-h-11 px-2.5 rounded-xl ${shiny ? 'text-slate-300' : 'bg-slate-700 text-white'}`}>Normal</button>
+            <button onClick={() => setShiny(true)} aria-pressed={shiny} className={`min-h-11 px-2.5 rounded-xl flex items-center gap-1 ${shiny ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}><Sparkles className="w-3 h-3" />Shiny</button>
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-center pt-14 pb-4">
+        {animated && !p.spritePath ? (
+          <Sprite key={`a${shiny}`} src={animatedUrl(p, shiny)} pixel alt={p.name} loading="eager" className="w-40 h-40 sm:w-48 sm:h-48" />
+        ) : (
+          <Sprite key={`s${shiny}`} src={artworkUrl(p, shiny)} alt={p.name} pixel={isPixelArtwork(p)} loading="eager"
+            className={`w-52 h-52 sm:w-60 sm:h-60 animate-float ${shiny ? 'drop-shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''}`} />
+        )}
+      </div>
+    </div>
+  );
+}
