@@ -138,4 +138,4 @@ export const daysSinceBackup = (at, now = Date.now()) => (typeof at === 'number'
  * @param {number | null} days
  * @returns {string}
  */
-export const backupAge = days => (days == null ? 'jamais' : days === 0 ? 'aujourd\'hui' : days === 1 ? 'hier' : `il y a ${days} jours`);
+export const backupAge = days => (days == null ? 'aucune connue' : days === 0 ? 'aujourd\'hui' : days === 1 ? 'hier' : `il y a ${days} jours`);

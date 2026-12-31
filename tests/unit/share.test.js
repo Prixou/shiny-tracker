@@ -52,8 +52,8 @@ describe('dernière sauvegarde', () => {
   it('en jours du calendrier, sans date absurde', () => {
     const now = new Date(2026, 11, 31, 0, 30).getTime();
     const age = at => backupAge(daysSinceBackup(at, now));
-    expect(age(undefined)).toBe('jamais');
-    expect(age('hier')).toBe('jamais');
+    expect(age(undefined)).toBe('aucune connue');
+    expect(age('hier')).toBe('aucune connue');
     expect(age(now - 60_000)).toBe('aujourd\'hui');
     expect(age(new Date(2026, 11, 30, 23, 0).getTime())).toBe('hier');
     expect(age(new Date(2026, 11, 19, 12, 0).getTime())).toBe('il y a 12 jours');
