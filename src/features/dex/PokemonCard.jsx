@@ -7,7 +7,7 @@ const PokemonCard = memo(function PokemonCard({ p, rec, copies, locked, wished, 
   const caught = !!rec;
   return (
     <div
-      className={`relative rounded-2xl border overflow-hidden transition-colors ${
+      className={`cv-auto relative rounded-2xl border overflow-hidden transition-colors ${
         caught ? 'bg-gradient-to-b from-amber-500/15 to-slate-900 border-amber-500/40' : 'bg-slate-900/70 border-slate-800/80'
       }`}
     >

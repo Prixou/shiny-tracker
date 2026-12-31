@@ -53,3 +53,24 @@ test('Pokédex : tous les Pokémon s\'affichent en défilant, même après une r
   await page.getByRole('tab', { name: 'Tous' }).click();
   expect(await scrollToEnd(page)).toBe(total);
 });
+
+test('Pokédex entièrement défilé : les cartes hors de l\'écran ne ralentissent rien, et l\'onglet retrouve sa position', async ({ page }) => {
+  await page.goto('/');
+  await scrollToEnd(page);
+  const cards = page.getByRole('button', { name: /^(Marquer .+ capturé|Retirer .+)$/ });
+  expect(await cards.evaluateAll(list => [...new Set(list.map(b => getComputedStyle(b.parentElement).contentVisibility))])).toEqual(['auto']);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  /** Première carte entière sous l'en-tête, et sa hauteur à l'écran. */
+  const shown = () => cards.evaluateAll(list => {
+    const first = list.find(b => b.getBoundingClientRect().top > 250);
+    return `${first.getAttribute('aria-label')} à ${Math.round(first.getBoundingClientRect().top)} px`;
+  });
+  // Les cartes qui arrivent à l'écran prennent leur vraie hauteur.
+  await page.waitForTimeout(300);
+  const before = await shown();
+  const tab = name => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name });
+  await tab('Chasses').click();
+  await expect(page.getByRole('heading', { name: 'Chasses', exact: true })).toBeAttached();
+  await tab('Pokédex').click();
+  expect(await shown()).toBe(before);
+});
