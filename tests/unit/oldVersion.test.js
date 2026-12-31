@@ -1,0 +1,144 @@
+// Mise à jour appareil par appareil : la version d'avant la fusion renvoie toute la collection sans ce qu'elle ne
+// connaît pas, et laisse une mémoire de synchro sans version commune.
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { BALL_BY_ID } from '../../src/data/constants.js';
+import { dataOf, normalizeData } from '../../src/domain/appData.js';
+import { huntElapsed } from '../../src/domain/hunt.js';
+import { repaired } from '../../src/domain/oldVersion.js';
+import { device, fakeDb, fakeStorage } from './cloudLab.js';
+
+const START = Date.parse('2026-12-31T20:00:00Z');
+const MIN = 60_000;
+beforeEach(() => vi.useFakeTimers({ now: START }));
+afterEach(() => vi.useRealTimers());
+
+const json = x => JSON.parse(JSON.stringify(x));
+const NEW_METHODS = ['wormhole', 'underground'];
+/** Données telles que l'ancienne version les relit. */
+const asOld = ({ catches, hunts, wishlist, lists }) => json({
+  catches: catches.map(({ customOdds: _, phaseOf: __, ...c }) => ({
+    ...c, ball: BALL_BY_ID[c.ball].hisui ? 'pokeball' : c.ball, method: NEW_METHODS.includes(c.method) ? 'wild' : c.method
+  })),
+  hunts: hunts.map(({ offTimer: _, idleMs: __, ...h }) => ({ ...h, method: NEW_METHODS.includes(h.method) ? 'wild' : h.method })),
+  wishlist, lists
+});
+
+/** Téléphone à jour : une Ball de Hisui, un taux saisi à la main, une chasse en Ultra-Brèches et le shiny d'une phase. */
+async function setup() {
+  let t = START;
+  const db = fakeDb();
+  const clock = () => (t += 1000);
+  const phone = device(db, clock);
+  phone.a.addCatch('201', { game: 'pla', ball: 'plumeball' });
+  phone.a.addCatch('4', { customOdds: 1000, odds: 1000, count: 300 });
+  const hunt = phone.a.createHunt({ targetId: '793', game: 'usum', method: 'wormhole', opts: { ring: 2, distance: 5000 }, count: 40 });
+  phone.a.addPhase(hunt, { key: '144', keep: true });
+  await phone.exchange();
+  return {
+    db, phone, hunt, wait: ms => { t += ms; },
+    /** L'ancienne version envoie ce qu'elle a compris, avec un changement. */
+    oldWrites(change) {
+      const doc = { v: 3, ...asOld(db.row.doc) };
+      change(doc);
+      const stamp = clock();
+      db.row = { ...db.row, doc: json(doc), client_stamp: stamp };
+    },
+    /** Appareil où la mise à jour vient d'arriver : ses données, relues par l'ancienne version, et sa mémoire. */
+    updated({ dirty = false, change = () => {} } = {}) {
+      const data = asOld(db.row.doc);
+      change(data);
+      const stamp = clock();
+      const storage = fakeStorage();
+      const memory = { userId: 'u1', remoteStamp: db.row.client_stamp, pushedStamp: dirty ? 0 : stamp, lastSync: stamp };
+      storage.setItem('shp:cloud-meta', JSON.stringify(memory));
+      return device(db, clock, { storage, initial: { ...data, stamp } });
+    }
+  };
+}
+const details = d => ({
+  ball: d.get().catches.find(c => c.key === '201').ball,
+  odds: d.get().catches.find(c => c.key === '4').customOdds,
+  phaseOf: d.get().catches.find(c => c.key === '144').phaseOf,
+  method: d.get().hunts[0].method,
+  offTimer: d.get().hunts[0].offTimer
+});
+
+describe('un appareil est resté sur l\'ancienne version', () => {
+  it('fiches renvoyées sans leurs détails : ils sont remis ici, et dans le cloud', async () => {
+    const { db, phone, hunt, oldWrites } = await setup();
+    const full = details(phone);
+    expect(full).toEqual({ ball: 'plumeball', odds: 1000, phaseOf: hunt, method: 'wormhole', offTimer: 40 });
+    oldWrites(doc => { doc.wishlist['150'] = true; });
+    expect(db.row.doc.catches.map(c => c.ball)).toEqual(['pokeball', 'pokeball', 'pokeball']);
+    expect(await phone.exchange()).toBe('merge');
+    expect(details(phone)).toEqual(full);
+    expect(phone.get().wishlist).toEqual({ 150: true });
+    expect(details({ get: () => db.row.doc })).toEqual(full);
+    expect(await phone.exchange()).toBe('none');
+  });
+
+  it('fiches modifiées là-bas : le changement arrive, les détails restent', async () => {
+    const { phone, oldWrites, wait } = await setup();
+    const full = details(phone);
+    wait(MIN);
+    oldWrites(doc => {
+      const at = doc.hunts[0].updatedAt + MIN;
+      Object.assign(doc.hunts[0], { count: 12, elapsedMs: 5 * MIN, updatedAt: at });
+      Object.assign(doc.catches.find(c => c.key === '201'), { nickname: 'Zarbi', updatedAt: at });
+      Object.assign(doc.catches.find(c => c.key === '4'), { ball: 'honorball', updatedAt: at });
+    });
+    await phone.exchange();
+    expect(details(phone)).toEqual(full);
+    expect(phone.get().hunts[0]).toMatchObject({ count: 12, elapsedMs: 5 * MIN });
+    expect(phone.get().catches.find(c => c.key === '201').nickname).toBe('Zarbi');
+    expect(phone.get().catches.find(c => c.key === '4').ball).toBe('honorball');
+  });
+
+  it('rien ne manquait : rien à remettre, donc rien à renvoyer', async () => {
+    const { db, phone } = await setup();
+    const same = normalizeData(db.row.doc);
+    expect(repaired(same, dataOf(phone.get()))).toBe(same);
+    // Fiches dont on ne retient que la date (stockage plein) : rien à comparer.
+    const damaged = normalizeData(asOld(db.row.doc));
+    expect(repaired(damaged, { ...dataOf(phone.get()), catches: { [damaged.catches[0].id]: 1 }, hunts: {} })).toBe(damaged);
+    expect(repaired(damaged, null)).toBe(damaged);
+  });
+});
+
+describe('la mise à jour vient d\'arriver sur un appareil', () => {
+  it('ses fiches reprennent les détails gardés par le cloud, sans rien renvoyer', async () => {
+    const { db, phone, updated } = await setup();
+    const pc = updated();
+    expect(details(pc)).toMatchObject({ ball: 'pokeball', method: 'wild' });
+    const { writes } = db;
+    expect(await pc.exchange()).toBe('apply');
+    expect(details(pc)).toEqual(details(phone));
+    expect(db.writes).toBe(writes);
+    expect(await pc.exchange()).toBe('none');
+  });
+
+  it('des modifications attendaient : elles partent, les détails restent partout', async () => {
+    const { phone, updated } = await setup();
+    const full = details(phone);
+    const pc = updated({ dirty: true, change: data => {
+      data.wishlist['150'] = true;
+      data.catches.unshift({ ...data.catches[0], id: 'ici', key: '7', ball: 'honorball' });
+    } });
+    expect(await pc.exchange()).toBe('merge');
+    expect(details(pc)).toEqual(full);
+    expect(await phone.exchange()).toBe('apply');
+    expect(details(phone)).toEqual(full);
+    expect(phone.get().catches.map(c => c.key)).toContain('7');
+    expect(phone.get().wishlist).toEqual({ 150: true });
+  });
+
+  it('temps de chrono pas encore envoyé (l\'ancienne version ne changeait pas la date) : gardé', async () => {
+    for (const dirty of [true, false]) {
+      const { updated } = await setup();
+      const pc = updated({ dirty, change: data => { data.hunts[0].elapsedMs = 90 * MIN; } });
+      await pc.exchange();
+      expect(details(pc).method).toBe('wormhole');
+      expect(huntElapsed(pc.get().hunts[0])).toBe(90 * MIN);
+    }
+  });
+});

@@ -4,6 +4,7 @@
 /** @import { CloudMemory, SentVersion } from './cloudMemory.js' */
 import { dataOf, isEmptyData, normalizeData } from '../domain/appData.js';
 import { pauseHunt } from '../domain/hunt.js';
+import { commonAfterUpdate, repaired } from '../domain/oldVersion.js';
 import { isWiped, mergeData } from '../domain/sync.js';
 import { uid } from '../lib/id.js';
 import { isObject, sameJson } from '../lib/json.js';
@@ -146,15 +147,19 @@ async function attempt({ client, userId, read, remember = () => {}, force = null
     return { action: 'conflict', reason: 'first', remote };
   }
   if (dirty && !force && isWiped(local, remote)) return { action: 'conflict', reason: 'empty', remote };
+  // La mise à jour vient d'arriver sur cet appareil : l'ancienne version ne gardait pas de version commune.
+  const isUpdated = isLinked && !sent && memory.base === undefined;
   // Différente, et pas seulement plus récente : les horloges des appareils ne sont pas à la même heure.
-  const isChanged = known !== Number(memory.remoteStamp || 0);
+  const isChanged = known !== Number(memory.remoteStamp || 0) || isUpdated;
   if (!isChanged && !force) return dirty ? push(local, 'push') : { action: 'none', stamp: known };
   // Fusion demandée : rien n'est supprimé. Demandée une deuxième fois alors que la première est bien arrivée, c'est une
   // fusion ordinaire. Rien à envoyer : les données d'ici sont la dernière version commune.
   const isFirst = !isLinked || (force && !sent?.isChoice);
-  const base = isFirst ? null : (sent || memory).base || (dirty ? null : local);
-  const merged = mergeData(local, remote, base, t);
+  const base = isFirst ? null : isUpdated ? commonAfterUpdate(local, remote, dirty) : (sent || memory).base || (dirty ? null : local);
+  // Sans `seen`, c'est l'ancienne version de l'app qui a écrit ce document.
+  const theirs = Array.isArray(row.doc?.seen) ? remote : repaired(remote, base);
+  const merged = mergeData(local, theirs, base, t);
   // Un chrono en marche ne compte pas comme une modification. Arrêté par la fusion (chasse finie ailleurs), son temps part.
   const isStopped = merged.hunts.some(h => !h.startedAt && local.hunts.some(x => x.id === h.id && x.startedAt));
-  return dirty || force || isStopped ? push(merged, 'merge') : apply(merged);
+  return dirty || force || isStopped || theirs !== remote ? push(merged, 'merge') : apply(merged);
 }

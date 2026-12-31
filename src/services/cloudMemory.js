@@ -22,7 +22,8 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {number} [remoteStamp] Dernière version du cloud connue ici.
  * @property {number} [pushedStamp] `stamp` du store jusqu'auquel les modifications sont envoyées.
  * @property {number | null} [lastSync]
- * @property {SyncBase | null} [base] Dernière version commune.
+ * @property {SyncBase | null} [base] Dernière version commune ; null faute de place, absente si c'est la version
+ *   précédente de l'app qui a laissé cette mémoire.
  * @property {SentVersion[]} [sent] Envois sans réponse, que le cloud a peut-être reçus.
  */
 /**
@@ -116,7 +117,7 @@ export function createCloudMemory(storage = globalThis.localStorage) {
     [metaText, catchesText] = [meta, catches];
     const m = parse(meta);
     if (typeof m?.device === 'string') device = m.device;
-    const base = isObject(m?.base) ? readBase({ ...m.base, catches: parse(catches) || m.base.catches }) : null;
+    const base = isObject(m?.base) ? readBase({ ...m.base, catches: parse(catches) || m.base.catches }) : m?.base;
     current = isObject(m) ? {
       ...m,
       device,
