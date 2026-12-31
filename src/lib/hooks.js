@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { createBackStack } from './backStack.js';
 
 // Re-rend le composant chaque seconde tant que `active` est vrai (affichage des chronomètres).
 export function useNow(active, interval = 1000) {
@@ -10,6 +11,35 @@ export function useNow(active, interval = 1000) {
     return () => clearInterval(t);
   }, [active, interval]);
   return now;
+}
+
+/**
+ * Vrai tant que l'écran a été touché (ou que `signal` a changé) il y a moins de `limit` ms.
+ * @param {number} limit
+ * @param {unknown} [signal]
+ */
+export function useRecentActivity(limit, signal) {
+  const [recent, setRecent] = useState(true);
+  useEffect(() => {
+    let timer;
+    const restart = () => {
+      clearTimeout(timer);
+      setRecent(true);
+      timer = setTimeout(() => setRecent(false), limit);
+    };
+    restart();
+    const onVisible = () => { if (document.visibilityState === 'visible') restart(); };
+    window.addEventListener('pointerdown', restart, { passive: true });
+    window.addEventListener('keydown', restart);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', restart);
+      window.removeEventListener('keydown', restart);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [limit, signal]);
+  return recent;
 }
 
 // Garde l'écran allumé (Screen Wake Lock API) tant que `enabled` est vrai.
@@ -45,51 +75,19 @@ export function useWakeLock(enabled) {
   return active;
 }
 
-// Ferme une fenêtre (sheet) avec le bouton « retour » d'Android / le geste retour iOS.
-// Chaque fenêtre ouverte ajoute une entrée d'historique ; la refermer par l'interface la retire.
-// Les `history.back()` étant asynchrones, les ouvertures qui suivent attendent leur traitement.
-let pendingBacks = 0;
-let waiting = [];
-if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
-    if (pendingBacks > 0 && --pendingBacks === 0) {
-      const q = waiting;
-      waiting = [];
-      q.forEach(fn => fn());
-    }
-  });
-}
+const openLayer = typeof window === 'undefined' ? null
+  : createBackStack({ history: window.history, onPop: listener => window.addEventListener('popstate', listener) });
 
+/**
+ * Le bouton « retour » d'Android (ou le geste d'iOS) appelle `onClose` tant que `open` est vrai et que rien
+ * d'autre n'est ouvert par-dessus.
+ * @param {boolean} open
+ * @param {() => void} onClose
+ */
 export function useBackClose(open, onClose) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useEffect(() => {
-    if (!open) return;
-    const id = Math.random().toString(36).slice(2);
-    let pushed = false;
-    let poppedByBack = false;
-    const onPop = () => {
-      if (pendingBacks > 0 || window.history.state?.sheet === id) return;
-      poppedByBack = true;
-      window.removeEventListener('popstate', onPop);
-      onCloseRef.current?.();
-    };
-    const push = () => {
-      pushed = true;
-      window.history.pushState({ sheet: id }, '');
-      window.addEventListener('popstate', onPop);
-    };
-    if (pendingBacks > 0) waiting.push(push); else push();
-    return () => {
-      waiting = waiting.filter(fn => fn !== push);
-      if (!pushed) return;
-      window.removeEventListener('popstate', onPop);
-      if (!poppedByBack && window.history.state?.sheet === id) {
-        pendingBacks++;
-        window.history.back();
-      }
-    };
-  }, [open]);
+  useEffect(() => (open ? openLayer?.(() => onCloseRef.current?.()) : undefined), [open]);
 }
 
 export function useInstallPrompt() {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { filterPokedex, DEFAULT_FILTERS, countActive, singleGame, usableFilters } from '../../src/domain/dexFilter.js';
-import { computeStats, monthlyCatches } from '../../src/domain/stats.js';
+import { computeStats, monthlyCatches, totalEncounters } from '../../src/domain/stats.js';
 import { journalCsv } from '../../src/domain/journal.js';
 import { getLuckTier, catchRatio, LUCK_TIERS, NO_LUCK } from '../../src/domain/luck.js';
 import { createCatch, latestByKey, groupByKey } from '../../src/domain/catch.js';
@@ -80,6 +80,20 @@ describe('statistiques', () => {
     expect(stats.encounters).toBe(2100);
     expect(stats.avg).toBe(1050);
     expect(stats.byRegion.find(r => r.id === 'kanto')).toMatchObject({ value: 2, total: 151 });
+  });
+
+  it('un shiny apparu pendant une autre chasse n\'est pas compté deux fois', () => {
+    // Chasse d'Évoli : un Pikachu shiny à 300 (phase), puis Évoli 200 plus tard. 500 rencontres en tout.
+    const phase = createCatch('25', { count: 300, phaseOf: 'h1' });
+    const final = createCatch('133', { count: 500, huntId: 'h1' });
+    expect(totalEncounters([phase, final])).toBe(500);
+    // Chasse pas encore finie (ou filtrée) : seule la phase est connue.
+    expect(totalEncounters([phase])).toBe(300);
+    // Phase enregistrée par une ancienne version, sans lien : reconnue par la chasse.
+    const old = createCatch('25', { count: 300 });
+    const hunts = [{ id: 'h1', phases: [{ key: '25', count: 300, at: 1, note: '' }] }];
+    expect(totalEncounters([old, final], hunts)).toBe(500);
+    expect(totalEncounters([old, createCatch('25', { count: 40 }), final], hunts)).toBe(540);
   });
 
   it('chance : le plus chanceux d\'abord, répartition par palier', () => {

@@ -1,10 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Timer, Plus, History, ChevronRight, Moon } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon } from '../../data/pokedex.js';
 import { huntTotal } from '../../domain/hunt.js';
-import { useNow, useWakeLock } from '../../lib/hooks.js';
+import { useNow, useRecentActivity, useWakeLock } from '../../lib/hooks.js';
 import { fmtNumber } from '../../lib/format.js';
 import { Sprite, EmptyState } from '../../ui/index.js';
 import Celebration from './Celebration.jsx';
@@ -13,9 +13,13 @@ import HistorySheet from './HistorySheet.jsx';
 
 const TonightSheet = lazy(() => import('./TonightSheet.jsx'));
 
+/** Sans aucun appui pendant ce temps : écran laissé libre de s'éteindre, et chronos arrêtés s'ils tournaient. */
+const IDLE_RUNNING = 60 * 60000;
+const IDLE_PAUSED = 10 * 60000;
+
 export default function HuntsView() {
   const { hunts, activeHuntId, keepAwake } = useAppState(s => ({ hunts: s.hunts, activeHuntId: s.ui.activeHuntId, keepAwake: s.settings.keepAwake }));
-  const { setUiValue } = useActions();
+  const { setUiValue, stopIdleTimers } = useActions();
   const { openNewHunt } = useNav();
   const [showHistory, setShowHistory] = useState(false);
   const [celebrate, setCelebrate] = useState(null);
@@ -26,7 +30,12 @@ export default function HuntsView() {
   const current = active.find(h => h.id === activeHuntId) || active[0] || null;
   const anyRunning = hunts.some(h => h.startedAt);
   const now = useNow(anyRunning);
-  const wakeLocked = useWakeLock(keepAwake && !!current);
+  const idleLimit = anyRunning ? IDLE_RUNNING : IDLE_PAUSED;
+  const recent = useRecentActivity(idleLimit, current?.updatedAt);
+  const wakeLocked = useWakeLock(keepAwake && !!current && recent);
+  useEffect(() => { if (!recent && anyRunning) stopIdleTimers(); }, [recent, anyRunning, stopIdleTimers]);
+  // Chasse lancée depuis « Que chasser ce soir ? » : on arrive sur son compteur.
+  useEffect(() => setShowTonight(false), [activeHuntId]);
 
   return (
     <div className="space-y-4">

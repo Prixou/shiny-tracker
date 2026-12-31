@@ -64,7 +64,7 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await page.goto('/?tab=hunts');
   const settings = page.getByRole('button', { name: 'Paramètres de la chasse' });
   const sheet = page.getByRole('dialog', { name: 'Paramètres de la chasse' });
-  const plus = page.getByRole('button', { name: /^Ajouter \d+ œufs?$/ });
+  const plus = page.getByRole('button', { name: /^Ajouter \d+ œufs?, compteur à/ });
 
   // Toucher un nombre le sélectionne : on tape directement le nouveau, sans zéro ni un en trop.
   await settings.click();
@@ -81,14 +81,14 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await expect(sheet.getByLabel('Minutes')).toHaveValue('59');
   await sheet.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(plus).toContainText('250');
-  await expect(page.getByRole('button', { name: 'Ajouter 5 œufs' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Ajouter 5 œufs/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Démarrer le chrono' })).toContainText('59:00');
 
   // Un +1 arrivé pendant que le panneau est ouvert (écouteurs, autre onglet) n'est pas perdu en enregistrant une note.
   await settings.click();
   const other = await context.newPage();
   await other.goto('/?tab=hunts');
-  await other.getByRole('button', { name: 'Ajouter 5 œufs' }).click();
+  await other.getByRole('button', { name: /^Ajouter 5 œufs/ }).click();
   await expect(plus).toContainText('255');
   await sheet.getByLabel('Notes').fill('Pension de Mesaledo');
   await sheet.getByRole('button', { name: 'Enregistrer' }).click();
@@ -112,4 +112,104 @@ test('Statistiques : les phases comptent dans ce qu\'il reste à faire', async (
   await seed({ hunts: [running({ id: 'h1', phases: [{ count: 700, at: 1, key: '', note: '' }] })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');
   await expect(page.getByText('Pour 90 %').locator('..')).toContainText('439');
+});
+
+test('Compteur : chaque pouce compte, même quand les appuis se chevauchent ou glissent', async ({ page, context, seed }) => {
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  const plus = page.getByRole('button', { name: /^Ajouter 1 œuf/ });
+  const box = await plus.boundingBox();
+  const left = { x: box.x + 80, y: box.y + 200, id: 1 };
+  const right = { x: box.x + 280, y: box.y + 200, id: 2 };
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+  // Le deuxième pouce se pose avant que le premier soit levé, dix fois de suite.
+  for (let i = 0; i < 10; i++) {
+    await touch('touchStart', [left]);
+    await touch('touchStart', [left, right]);
+    await touch('touchEnd', [right]);
+    await touch('touchEnd', []);
+  }
+  await expect(plus).toContainText('60');
+  // Un doigt qui glisse de 40 px compte aussi, une seule fois, sans faire défiler la page.
+  await touch('touchStart', [left]);
+  for (const dy of [10, 25, 40]) await touch('touchMove', [{ ...left, y: left.y - dy }]);
+  await touch('touchEnd', []);
+  await expect(plus).toContainText('61');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // Geste repris par le système (retour Android) : l'appui est rendu.
+  await touch('touchStart', [left]);
+  await expect(plus).toContainText('62');
+  await touch('touchCancel', []);
+  await expect(plus).toContainText('61');
+  // Clavier et lecteur d'écran.
+  await plus.focus();
+  await page.keyboard.press('Enter');
+  await expect(plus).toContainText('62');
+  await plus.evaluate(b => b.click());
+  await expect(plus).toContainText('63');
+});
+
+test('Chrono oublié : arrêté après une heure sans appui, ce temps se retire', async ({ page, seed }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+  await page.clock.runFor(5 * 60000);
+  await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toContainText('15:0');
+  await page.clock.runFor(59 * 60000);
+  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toBeVisible();
+  await page.clock.runFor(2 * 60000);
+  const chrono = page.getByRole('button', { name: 'Démarrer le chrono' });
+  await expect(chrono).toContainText('1:15:0');
+  await expect(page.getByRole('status')).toContainText('rien compté depuis 1 h 00');
+  await page.getByRole('button', { name: 'Retirer 1 h 00' }).click();
+  await expect(chrono).toContainText('15:0');
+  await expect(page.getByText('rien compté depuis')).toHaveCount(0);
+});
+
+test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nouvelle à 0', async ({ page, seed }) => {
+  await seed({
+    hunts: [running({ id: 'h1', status: 'done', finishedAt: 3, count: 320, notes: 'Pension de Mesaledo' })],
+    catches: [{ id: 'c1', key: '133', date: '2026-10-01', timestamp: 3, method: 'masuda', ball: 'pokeball', game: 'sv', count: 320, odds: 512, huntId: 'h1' }]
+  });
+  const collection = () => page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches')).length);
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: /Chasses terminées/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Chasses terminées' })).toContainText('Pension de Mesaledo');
+  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  const choice = page.getByRole('dialog', { name: 'Évoli : reprendre ?' });
+  await page.goBack(); // retour Android : seul ce panneau se ferme
+  await expect(choice).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Chasses terminées' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  await choice.getByRole('button', { name: /En chercher un autre/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 0' })).toBeVisible();
+  await expect.poll(collection).toBe(1);
+
+  await page.getByRole('button', { name: /Chasses terminées/ }).click();
+  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  await choice.getByRole('button', { name: /Continuer cette chasse/ }).click();
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 320' })).toBeVisible();
+  await expect.poll(collection).toBe(0);
+  await page.getByRole('button', { name: 'Annuler : Chasse reprise' }).click();
+  await expect.poll(collection).toBe(1);
+});
+
+test('Phase : le shiny apparu rejoint la collection, et tout s\'annule d\'un coup', async ({ page, seed }) => {
+  await seed({ hunts: [running({ id: 'h1', count: 80 })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Phase', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Nouvelle phase' });
+  await sheet.getByPlaceholder('Quel shiny est apparu ?').fill('Pikachu');
+  await sheet.getByRole('button', { name: /Pikachu/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 0' })).toContainText('Total : 80');
+  await page.getByRole('button', { name: /^Annuler : Phase 1 enregistrée à 80, Pikachu ajouté/ }).click();
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 80' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches') || '[]').length)).toBe(0);
 });

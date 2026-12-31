@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { createAppStore, selectCatchesByKey, selectShinies } from './store.js';
 import { attachPersistence, clearAll, loadState } from './persistence.js';
 import { feedback } from '../lib/feedback.js';
-import { getRemoteState } from '../lib/mediaRemote.js';
+import { getRemoteState, subscribeRemote } from '../lib/mediaRemote.js';
 
 const StoreContext = createContext(null);
 
@@ -24,15 +24,17 @@ export function StoreProvider({ children, store: provided = null }) {
     // Application en arrière-plan : pause des chronos (si réglé, et sauf compteur aux écouteurs, qui
     // continue écran verrouillé), puis écriture immédiate. Au retour, on reprend ce que l'app ouverte
     // ailleurs (onglet Chrome à côté de l'app installée) a enregistré, et on retente une écriture ratée.
+    const pauseIfAway = () => {
+      const { settings, actions } = store.getState();
+      if (document.visibilityState === 'hidden' && settings.autoPause && !getRemoteState().active) actions.pauseAll();
+    };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        const { settings, actions } = store.getState();
-        if (settings.autoPause && !getRemoteState().active) actions.pauseAll();
-      } else {
-        refresh();
-      }
+      if (document.visibilityState === 'hidden') pauseIfAway();
+      else refresh();
       flush();
     };
+    // Écouteurs rangés ou son repris par une autre app, téléphone en poche : le chrono s'arrête aussi.
+    const offRemote = subscribeRemote(() => { pauseIfAway(); flush(); });
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', refresh);
     window.addEventListener('storage', refresh);
@@ -42,6 +44,7 @@ export function StoreProvider({ children, store: provided = null }) {
       window.removeEventListener('pageshow', refresh);
       window.removeEventListener('storage', refresh);
       window.removeEventListener('pagehide', flush);
+      offRemote();
       unsubscribe();
       detach();
     };

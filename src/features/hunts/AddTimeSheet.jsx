@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
-import { METHOD_BY_ID } from '../../data/methods.js';
-import { huntElapsed, huntTotal } from '../../domain/hunt.js';
+import { shortMethodName, unitOf } from '../../data/methods.js';
+import { huntElapsed, timedCount } from '../../domain/hunt.js';
 import { countForDuration, secondsPerUnit } from '../../domain/pace.js';
 import { countOf, fmtNumber, formatDuration, unitFor } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
@@ -20,26 +20,26 @@ const short = ms => formatDuration(ms, { short: true });
 export default function AddTimeSheet({ open, onClose, hunt }) {
   const store = useStoreApi();
   const { addHuntTime } = useActions();
+  // `seconds` : temps moyen saisi à la main (null tant qu'on garde la moyenne calculée).
   const [form, setForm] = useState(null);
-  useEffect(() => {
-    if (!open) return;
-    const avg = secondsPerUnit(hunt, store.getState().hunts);
-    setForm({ hours: 1, minutes: 0, seconds: String(Math.round(avg.seconds * 10) / 10).replace('.', ','), source: avg.source, timer: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  useEffect(() => { if (open) setForm({ hours: 1, minutes: 0, seconds: null, timer: true }); }, [open]);
   if (!open || !form) return null;
 
-  const method = METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other;
-  const unit = method.unit || 'rencontres';
+  const unit = unitOf(hunt);
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const ms = (form.hours * 60 + form.minutes) * MIN;
-  const count = countForDuration(ms, decimal(form.seconds));
+  // Chrono déjà lancé pendant ce temps : la moyenne se calcule sur le reste, sinon elle paraîtrait bien trop lente.
+  const uncounted = form.timer ? 0 : ms;
+  const avg = secondsPerUnit(hunt, store.getState().hunts, Date.now(), uncounted);
+  const seconds = form.seconds ?? String(Math.round(avg.seconds * 10) / 10).replace('.', ',');
+  const count = countForDuration(ms, decimal(seconds));
   const elapsed = huntElapsed(hunt);
+  const method = shortMethodName(hunt.method);
   const sourceHint = {
-    hunt: `Ta moyenne sur cette chasse (${short(elapsed)} pour ${fmtNumber(huntTotal(hunt))} ${unit}).`,
-    mine: `Ta moyenne en ${method.name}, d'après tes chasses chronométrées.`,
-    estimate: `Estimation pour ${method.name} : ajuste-la à ton rythme (elle deviendra celle de la chasse).`
-  }[form.source];
+    hunt: `Ta moyenne sur cette chasse (${short(elapsed - uncounted)} pour ${countOf(timedCount(hunt), unit)}).`,
+    mine: `Ta moyenne en ${method}, d'après tes chasses chronométrées.`,
+    estimate: `Estimation pour ${method} : ajuste-la à ton rythme (elle deviendra celle de la chasse).`
+  }[avg.source];
   const submit = () => {
     addHuntTime(hunt.id, { count, ms: form.timer ? ms : 0 }, `+${countOf(count, unit)} (${short(ms)})`);
     feedback.tap();
@@ -69,7 +69,7 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
           <Field label="Minutes"><NumberInput max={59} value={form.minutes} onChange={minutes => set({ minutes })} /></Field>
         </div>
         <Field label={`Temps moyen par ${unitFor(1, unit)} (secondes)`} hint={sourceHint}>
-          <input type="text" inputMode="decimal" className="input font-mono" value={form.seconds} onChange={e => set({ seconds: e.target.value.replace(/[^\d.,]/g, '') })} />
+          <input type="text" inputMode="decimal" className="input font-mono" value={seconds} onChange={e => set({ seconds: e.target.value.replace(/[^\d.,]/g, '') })} />
         </Field>
         <div className="card p-4 text-center" aria-live="polite">
           <div className="text-3xl font-black font-mono text-amber-300">+{fmtNumber(count)}</div>

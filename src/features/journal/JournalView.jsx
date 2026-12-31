@@ -5,6 +5,7 @@ import { useNav } from '../../state/nav.jsx';
 import { formatDate, fmtNumber, formatDuration, todayIso } from '../../lib/format.js';
 import { downloadFile } from '../../lib/share.js';
 import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
+import { totalEncounters } from '../../domain/stats.js';
 import { JOURNAL_SORTS, journalCounts, journalCsv, journalEntries, journalGroups, journalList } from '../../domain/journal.js';
 import { EmptyState } from '../../ui/index.js';
 import DateFixSheet, { useSuspiciousDays } from './DateFixSheet.jsx';
@@ -33,6 +34,7 @@ function shownGroups(groups, limit) {
 
 export default function JournalView() {
   const catches = useAppState(s => s.catches);
+  const hunts = useAppState(s => s.hunts);
   const { openPokemon, goTo } = useNav();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
@@ -48,11 +50,10 @@ export default function JournalView() {
   const list = useMemo(() => journalList(entries, { query: search, filter, sort }), [entries, search, filter, sort]);
   const groups = useMemo(() => journalGroups(list, sort), [list, sort]);
   const [limit, sentinel] = useProgressiveList({ page: 60, resetKey: `${sort}|${filter}|${search}` });
-  const totals = useMemo(() => entries.reduce((acc, e) => {
-    acc.count += e.rec.count || 0;
-    acc.time += e.rec.elapsedMs || 0;
-    return acc;
-  }, { count: 0, time: 0 }), [entries]);
+  const totals = useMemo(() => ({
+    count: totalEncounters(entries.map(e => e.rec), hunts),
+    time: entries.reduce((ms, e) => ms + (e.rec.elapsedMs || 0), 0)
+  }), [entries, hunts]);
   // Sélection limitée aux shiny qui existent encore (une annulation peut en retirer).
   const selectedIds = useMemo(() => catches.filter(c => sel.ids.has(c.id)).map(c => c.id), [catches, sel.ids]);
   const open = useCallback(key => openPokemon(key), [openPokemon]);

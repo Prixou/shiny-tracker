@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { chanceWithin, defaultPlatforms, onPlatforms, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
+import { defaultPlatforms, onPlatforms, sessionOdds, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
 import { personalPace, paceFor } from '../../src/domain/pace.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
 import { createHunt } from '../../src/domain/hunt.js';
+import { averageEncounters } from '../../src/data/methods.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
@@ -23,6 +24,15 @@ describe('rythme de chasse', () => {
     expect(pace.reset).toBeUndefined(); // moins de 30 minutes au total
   });
 
+  it('ce qui a été compté sans chrono n\'entre pas dans le rythme', () => {
+    // Chasse reprise à 5 000 : seules les 200 rencontres comptées depuis, en 1 h, font le rythme.
+    const resumed = { ...createHunt({ targetId: '25', game: 'sv', method: 'sv_wild', count: 5000 }), count: 5200, elapsedMs: HOUR };
+    expect(resumed.offTimer).toBe(5000);
+    expect(personalPace([resumed], NOW).sv_wild.pace).toBe(200);
+    // Chasse d'une ancienne version (départ non noté) : un rythme impossible est ignoré.
+    expect(personalPace([hunt('masuda', 4000, 1)], NOW).masuda).toBeUndefined();
+  });
+
   it('ton rythme d\'abord, sinon l\'estimation ; une distribution ne se chasse pas', () => {
     expect(paceFor('sv_wild', { sv_wild: { pace: 750 } })).toEqual({ pace: 750, mine: true });
     expect(paceFor('reset', {})).toEqual({ pace: DEFAULT_PACE.reset, mine: false });
@@ -32,12 +42,24 @@ describe('rythme de chasse', () => {
 
 describe('que chasser ce soir', () => {
   it('chance de trouver en un temps donné et consoles', () => {
-    expect(chanceWithin(4096, 4096, 1)).toBeCloseTo(1 - Math.exp(-1), 3);
-    expect(chanceWithin(512, 400, 0)).toBe(0);
+    const reset = { game: 'usum', method: 'reset', opts: {}, charm: false, customOdds: null };
+    expect(sessionOdds(reset, 4096, 1).chance).toBeCloseTo(1 - Math.exp(-1), 3);
+    expect(sessionOdds(reset, 4096, 1).avgHours).toBeCloseTo(1, 6);
+    expect(sessionOdds(reset, 400, 0).chance).toBe(0);
     expect(onPlatforms('gsc', ['3ds'])).toBe(true); // Console virtuelle
     expect(onPlatforms('sv', ['3ds', 'ds'])).toBe(false);
     expect(defaultPlatforms([])).toEqual(['switch', '3ds']);
     expect(defaultPlatforms(['sv', 'gsc', 'bw', 'pogo'])).toEqual(['switch', '3ds', 'ds']); // GO : pas de living dex
+  });
+
+  it('méthode à chaîne : on part de 0, pas du taux maximal', () => {
+    // Poké Radar de X / Y, 30 minutes à 120 rencontres par heure : 60 rencontres, dont 40 pour monter la chaîne.
+    const radar = { game: 'xy', method: 'radar', opts: {}, charm: false, customOdds: null };
+    const { chance, avgHours } = sessionOdds(radar, 120, 0.5);
+    expect(1 - (1 - 1 / 100) ** 60).toBeCloseTo(0.453, 2); // ce qu'on annoncerait avec 1/100 dès le départ
+    expect(chance).toBeGreaterThan(0.2);
+    expect(chance).toBeLessThan(0.27);
+    expect(avgHours).toBeGreaterThan(1); // 100 rencontres à plein taux feraient 50 minutes
   });
 
   it('seulement les manquants chassables dans tes jeux sur les consoles choisies, du plus probable au moins probable', () => {
@@ -47,7 +69,7 @@ describe('que chasser ce soir', () => {
     expect(plan.every(o => o.option.game === 'sv' && !o.p.isShinyLocked && o.p.key !== '25')).toBe(true);
     expect(plan.map(o => o.score)).toEqual([...plan.map(o => o.score)].sort((a, b) => b - a));
     expect(plan[0].chance).toBeGreaterThan(0.2);
-    expect(plan[0].avgHours).toBeCloseTo(plan[0].option.odds / plan[0].pace, 6);
+    expect(plan[0].avgHours).toBeCloseTo(averageEncounters(plan[0].option.cfg) / plan[0].pace, 6);
     expect(tonightPlan(data, { shinies, prefs: prefsFor(['sv']), hours: 1, platforms: ['3ds'], now: NOW })).toEqual([]);
   });
 

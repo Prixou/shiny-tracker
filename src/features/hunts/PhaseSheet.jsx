@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useActions } from '../../state/StoreProvider.jsx';
-import { getPokemon } from '../../data/pokedex.js';
-import { huntOdds } from '../../domain/hunt.js';
 import { fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sheet, Field } from '../../ui/index.js';
@@ -10,17 +8,14 @@ import PokemonPicker from '../pokemon/PokemonPicker.jsx';
 
 /** Nouvelle phase (autre shiny apparu) ou chaîne rompue : le compteur repart à 0. */
 export default function PhaseSheet({ open, onClose, hunt, dynamic }) {
-  const { addPhase, addCatch } = useActions();
+  const { addPhase } = useActions();
   const [note, setNote] = useState('');
   const [register, setRegister] = useState(true);
   useEffect(() => { if (open) { setNote(''); setRegister(true); } }, [open]);
   const done = (p = null) => {
     const n = hunt.phases.length + 1;
-    addPhase(hunt.id, { key: p?.key || '', note }, `${dynamic ? 'Chaîne' : 'Phase'} ${n} enregistrée à ${fmtNumber(hunt.count)}`);
-    if (p && register) {
-      addCatch(p.key, { method: hunt.method, opts: hunt.opts, game: hunt.game, count: hunt.count, odds: Math.round(huntOdds(hunt)), notes: `Phase de la chasse ${getPokemon(hunt.targetId)?.name || ''}` },
-        `${p.name} ajouté (phase ${n})`);
-    }
+    const keep = !!p && register;
+    addPhase(hunt.id, { key: p?.key || '', note, keep }, `${dynamic ? 'Chaîne' : 'Phase'} ${n} enregistrée à ${fmtNumber(hunt.count)}${keep ? `, ${p.name} ajouté` : ''}`);
     feedback.success();
     onClose();
   };

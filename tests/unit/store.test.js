@@ -108,6 +108,92 @@ describe('store : chasses', () => {
     expect(h().count).toBe(0);
   });
 
+  it('les +5 / +10 s\'annulent, les +1 non', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133' });
+    a.increment(id, 1);
+    expect(get().undoStack.at(-1).label).toBe('Chasse créée');
+    a.increment(id, 10, '+10 rencontres');
+    a.increment(id, 1);
+    expect(get().hunts[0].count).toBe(12);
+    expect(a.undo().label).toBe('+10 rencontres');
+    expect(get().hunts[0].count).toBe(2);
+  });
+
+  it('compter sur une chasse arrête le chrono oublié sur une autre, à son dernier appui', () => {
+    const { a, get, now } = setup();
+    const start = now.peek();
+    const forgotten = a.createHunt({ targetId: '133' });
+    a.increment(forgotten, 1);
+    now.set(start + 10 * 60_000);
+    a.increment(forgotten, 1);
+    const second = a.createHunt({ targetId: '25' });
+    const hunt = id => get().hunts.find(h => h.id === id);
+    // Deux consoles à la fois : 5 minutes après, les deux chronos tournent.
+    now.set(start + 15 * 60_000);
+    a.increment(second, 1);
+    expect(hunt(forgotten).startedAt).not.toBe(null);
+    // 40 minutes sans y toucher : son chrono s'est arrêté à son dernier appui, pas maintenant.
+    now.set(start + 50 * 60_000);
+    a.increment(second, 1);
+    expect(hunt(forgotten).startedAt).toBe(null);
+    expect(hunt(forgotten).elapsedMs / 60_000).toBeCloseTo(10, 0);
+    expect(hunt(second).startedAt).not.toBe(null);
+  });
+
+  it('chrono oublié : arrêté faute d\'appui, le temps sans rien compter est proposé au retrait', () => {
+    const { a, get, now } = setup();
+    const id = a.createHunt({ targetId: '133' });
+    a.increment(id, 1);
+    now.set(now.peek() + 20 * 60_000);
+    a.increment(id, 1);
+    now.set(now.peek() + 60 * 60_000);
+    a.stopIdleTimers();
+    const h = () => get().hunts[0];
+    expect(h().startedAt).toBe(null);
+    expect(h().elapsedMs / 60_000).toBeCloseTo(80, 0);
+    expect(h().idleMs / 60_000).toBeCloseTo(60, 0);
+    a.settleIdleTime(id, true);
+    expect(h().elapsedMs / 60_000).toBeCloseTo(20, 0);
+    expect('idleMs' in h()).toBe(false);
+    a.undo();
+    expect(h().elapsedMs / 60_000).toBeCloseTo(80, 0);
+    // Garder ce temps, ou relancer le chrono : la question disparaît.
+    a.settleIdleTime(id, false);
+    expect(h().elapsedMs / 60_000).toBeCloseTo(80, 0);
+    expect('idleMs' in h()).toBe(false);
+  });
+
+  it('phase avec un shiny : la capture et la phase s\'annulent ensemble', () => {
+    const { a, get } = setup({ wishlist: { 25: true } });
+    const id = a.createHunt({ targetId: '133', count: 40 });
+    a.addPhase(id, { key: '25', note: 'Zone 2', keep: true }, 'Phase 1 enregistrée à 40, Pikachu ajouté');
+    expect(get().catches[0]).toMatchObject({ key: '25', count: 40, phaseOf: id, notes: 'Phase de la chasse Évoli · Zone 2' });
+    expect(get().wishlist['25']).toBeUndefined();
+    a.undo();
+    expect(get().catches).toEqual([]);
+    expect(get().hunts[0]).toMatchObject({ count: 40, phases: [] });
+    expect(get().wishlist['25']).toBe(true);
+  });
+
+  it('reprendre une chasse terminée : la capture est retirée, ou une nouvelle chasse part de 0', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133', game: 'xy', method: 'masuda', charm: true, step: 5, count: 300 });
+    a.finishHunt(id);
+    expect(get().catches).toHaveLength(1);
+    a.resumeHunt(id, { dropCatch: true });
+    expect(get().catches).toEqual([]);
+    expect(get().hunts[0]).toMatchObject({ id, status: 'active', count: 300, finishedAt: null });
+    a.undo();
+    expect(get().catches).toHaveLength(1);
+    expect(get().hunts[0].status).toBe('done');
+
+    const next = a.repeatHunt(id);
+    expect(get().catches).toHaveLength(1);
+    expect(get().hunts.find(h => h.id === next)).toMatchObject({ targetId: '133', game: 'xy', method: 'masuda', charm: true, step: 5, count: 0, phases: [], status: 'active' });
+    expect(get().ui.activeHuntId).toBe(next);
+  });
+
   it('phases : le compteur repart à 0, le total est conservé', () => {
     const { a, get } = setup();
     const id = a.createHunt({ targetId: '133', count: 40 });

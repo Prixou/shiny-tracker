@@ -20,6 +20,12 @@ export const huntElapsed = (h, now = Date.now()) => h.elapsedMs + (h.startedAt ?
  */
 export const huntTotal = h => h.count + h.phases.reduce((sum, p) => sum + (p.count || 0), 0);
 /**
+ * Rencontres faites chrono en marche : ce qui a été compté ailleurs (compteur de départ, correction) fausserait le rythme.
+ * @param {Hunt} h
+ * @returns {number}
+ */
+export const timedCount = h => Math.max(0, huntTotal(h) - (h.offTimer || 0));
+/**
  * Compteurs de chaque phase, puis de la phase en cours (une chaîne repart à 0 à chaque phase).
  * @param {Hunt} h
  * @returns {number[]}
@@ -68,6 +74,32 @@ export function remoteInfo(h) {
 export const pauseHunt = (h, now = Date.now()) => (h.startedAt ? { ...h, elapsedMs: huntElapsed(h, now), startedAt: null } : h);
 
 /**
+ * Dernier moment où cette chasse a avancé : dernier appui, ou départ du chrono.
+ * @param {Hunt} h
+ */
+export const lastActivity = h => Math.max(h.updatedAt || 0, h.startedAt || 0);
+/**
+ * Sans la proposition de retirer un temps d'inactivité (réponse donnée, ou chrono relancé).
+ * @param {Hunt} h
+ * @returns {Hunt}
+ */
+export const withoutIdle = h => {
+  const { idleMs: _, ...rest } = h;
+  return rest;
+};
+
+/** Une chasse à laquelle on n'a pas touché depuis ce temps, alors qu'on compte sur une autre, est finie pour ce soir. */
+export const FORGOTTEN_MS = 15 * 60000;
+/**
+ * Chrono oublié sur une chasse pendant qu'on compte sur une autre : arrêté à l'heure du dernier appui. Deux chasses
+ * menées en même temps (deux consoles) gardent chacune leur chrono.
+ * @param {Hunt} h
+ * @param {number} now
+ * @returns {Hunt}
+ */
+export const pauseForgotten = (h, now) => (h.startedAt && now - lastActivity(h) > FORGOTTEN_MS ? pauseHunt(h, lastActivity(h)) : h);
+
+/**
  * Méthode proposée par défaut pour un jeu.
  * @param {string} gameId
  * @returns {string}
@@ -82,11 +114,14 @@ export const defaultMethodFor = gameId => (GAME_BY_ID[gameId]?.methods || ['wild
  */
 export function createHunt({ targetId, game, method, opts = {}, charm, customOdds = null, step, count = 0 }, { defaultGame = 'sv', now = Date.now() } = {}) {
   const g = game || defaultGame;
+  const start = Math.max(0, Number(count) || 0);
   return {
     id: uid(), targetId: String(targetId), game: g, method: method || defaultMethodFor(g), opts, charm: !!charm, customOdds: Number(customOdds) || null,
-    count: Math.max(0, Number(count) || 0), step: Math.max(1, Number(step) || 1),
+    count: start, step: Math.max(1, Number(step) || 1),
     phases: [], elapsedMs: 0, startedAt: null, status: 'active',
-    createdAt: now, updatedAt: now, finishedAt: null, notes: ''
+    createdAt: now, updatedAt: now, finishedAt: null, notes: '',
+    // Déjà compté ailleurs, sans chrono.
+    ...(start > 0 ? { offTimer: start } : {})
   };
 }
 
@@ -103,7 +138,8 @@ export function normalizeHunt(h) {
   // Ancien format : le taux était saisi à la main ; on le garde s'il diffère du calcul automatique.
   const auto = Math.round(oddsAt({ game, method, charm: !!h.charm, opts }));
   const customOdds = Number(h.customOdds) || (legacyOdds && Math.abs(legacyOdds - auto) > 1 && h.opts === undefined ? legacyOdds : null);
-  return {
+  /** @type {Hunt} */
+  const out = {
     id: String(h.id || uid()),
     targetId: String(h.targetId),
     game,
@@ -122,6 +158,9 @@ export function normalizeHunt(h) {
     finishedAt: h.finishedAt || null,
     notes: h.notes || ''
   };
+  if (Number(h.offTimer) > 0) out.offTimer = Number(h.offTimer);
+  if (Number(h.idleMs) > 0) out.idleMs = Number(h.idleMs);
+  return out;
 }
 /**
  * @param {unknown} arr

@@ -1,0 +1,102 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createBackStack } from '../../src/lib/backStack.js';
+
+/** Historique de navigateur simulé : `go` est asynchrone, comme dans un vrai navigateur. */
+function browser(initial = [null]) {
+  const entries = [...initial];
+  let at = entries.length - 1;
+  let pop = () => {};
+  const history = {
+    get state() { return entries[at]; },
+    pushState(state) { entries.splice(++at, Infinity, state); },
+    go(n) { setTimeout(() => { at += n; pop(); }); }
+  };
+  const open = createBackStack({ history, onPop: fn => { pop = fn; } });
+  return {
+    history, back: () => { history.go(-1); return settle(); },
+    /** Panneau ouvert ; `refuses` : il ne se ferme pas quand on le lui demande. */
+    panel(refuses = false) {
+      const p = { open: true, asked: 0, close: () => {} };
+      const release = open(() => { p.asked++; if (!refuses) p.close(); });
+      p.close = () => { if (p.open) { p.open = false; release(); } };
+      return p;
+    },
+    get steps() { return at; }
+  };
+}
+const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(r => { setTimeout(r); }); };
+
+describe('bouton retour : une étape par panneau', () => {
+  it('trois niveaux ouverts : un retour ne ferme que celui du dessus', async () => {
+    const b = browser();
+    const [tab, sheet, sub] = [b.panel(), b.panel(), b.panel()];
+    await settle();
+    expect(b.steps).toBe(3);
+    await b.back();
+    expect([tab.open, sheet.open, sub.open]).toEqual([true, true, false]);
+    await b.back();
+    expect([tab.open, sheet.open]).toEqual([true, false]);
+    await b.back();
+    expect(tab.open).toBe(false);
+    expect(b.steps).toBe(0);
+  });
+
+  it('fermetures par l\'interface : les étapes disparaissent, même plusieurs à la fois et dans n\'importe quel ordre', async () => {
+    const b = browser();
+    const [tab, sheet, sub] = [b.panel(), b.panel(), b.panel()];
+    await settle();
+    sheet.close();
+    sub.close();
+    await settle();
+    expect(b.steps).toBe(1);
+    await b.back();
+    expect(tab.open).toBe(false);
+  });
+
+  it('un panneau en remplace un autre : l\'historique ne bouge pas', async () => {
+    const b = browser();
+    const first = b.panel();
+    await settle();
+    const go = vi.spyOn(b.history, 'go');
+    first.close();
+    const second = b.panel();
+    await settle();
+    expect(go).not.toHaveBeenCalled();
+    expect(b.steps).toBe(1);
+    await b.back();
+    expect(second.open).toBe(false);
+  });
+
+  it('ouvert pendant que le navigateur recule encore : l\'étape est ajoutée ensuite', async () => {
+    const b = browser();
+    const first = b.panel();
+    await settle();
+    first.close();
+    await Promise.resolve(); // recul demandé, pas encore fait
+    const second = b.panel();
+    await settle();
+    expect(b.steps).toBe(1);
+    await b.back();
+    expect(second.open).toBe(false);
+    expect(b.steps).toBe(0);
+  });
+
+  it('un panneau qui refuse de se fermer garde son étape : « retour » ne quitte pas l\'app', async () => {
+    const b = browser();
+    const stubborn = b.panel(true);
+    await settle();
+    await b.back();
+    await b.back();
+    expect(stubborn).toMatchObject({ open: true, asked: 2 });
+    expect(b.steps).toBe(1);
+  });
+
+  it('page rechargée avec des panneaux ouverts : les étapes restées dans l\'historique sont retirées', async () => {
+    const b = browser([null, { step: 1 }, { step: 2 }]);
+    const tab = b.panel(); // l'onglet, rouvert au démarrage
+    await settle();
+    expect(b.steps).toBe(1);
+    await b.back();
+    expect(tab.open).toBe(false);
+  });
+});

@@ -6,13 +6,13 @@
 /** @import { CatchPatch } from '../domain/bulkEdit.js' */
 import { createStore } from 'zustand/vanilla';
 import { createCatch, groupByKey, latestByKey } from '../domain/catch.js';
-import { createHunt, huntChance, huntElapsed, huntOdds, huntTotal, pauseHunt } from '../domain/hunt.js';
+import { createHunt, huntChance, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { createList, setKeys } from '../domain/lists.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { mergeData } from '../domain/backup.js';
 import { changedSlices, revertEntry } from '../domain/history.js';
 import { luckRatio } from '../data/methods.js';
-import { MAIN_DEX } from '../data/pokedex.js';
+import { MAIN_DEX, getPokemon } from '../data/pokedex.js';
 import { uid } from '../lib/id.js';
 import { applyChange, applyListChange } from '../lib/merge.js';
 import { timestampFromIso } from '../lib/format.js';
@@ -304,17 +304,44 @@ function createActions(set, get, { now, onReset }) {
       commit(undoLabel, mapHunt(id, h => (typeof patch === 'function' ? patch(h) : patch)));
     },
     /**
+     * Compte des rencontres ; le premier ajout démarre le chrono et arrête celui d'une chasse délaissée.
      * @param {string} id
      * @param {number} delta
+     * @param {string | null} [label] Libellé d'annulation (ajout de plusieurs d'un coup).
      */
-    increment(id, delta) {
-      actions.updateHunt(id, h => ({ count: Math.max(0, h.count + delta), startedAt: delta > 0 && !h.startedAt ? now() : h.startedAt }));
+    increment(id, delta, label = null) {
+      const t = now();
+      commit(label, s => ({
+        hunts: s.hunts.map(h => {
+          if (h.id !== id) return delta > 0 ? pauseForgotten(h, t) : h;
+          return { ...h, count: Math.max(0, h.count + delta), startedAt: delta > 0 && !h.startedAt ? t : h.startedAt, updatedAt: t };
+        })
+      }));
     },
     /**
      * @param {string} id
      */
     toggleTimer(id) {
-      actions.updateHunt(id, h => (h.startedAt ? { elapsedMs: huntElapsed(h, now()), startedAt: null } : { startedAt: now() }));
+      commit(null, s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h.startedAt ? pauseHunt(h, now()) : { ...h, startedAt: now() }), updatedAt: now() } : h)) }));
+    },
+    /**
+     * L'écran n'a plus été touché depuis longtemps : les chronos s'arrêtent. Le temps passé sans rien compter n'est
+     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose.
+     */
+    stopIdleTimers() {
+      if (!get().hunts.some(h => h.startedAt)) return;
+      const t = now();
+      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: t - lastActivity(h), updatedAt: t } : h)) }));
+    },
+    /**
+     * Réponse à la proposition : retire du chrono le temps passé sans rien compter, ou le garde.
+     * @param {string} id
+     * @param {boolean} remove
+     */
+    settleIdleTime(id, remove) {
+      commit(remove ? 'Temps sans appui retiré' : null, s => ({
+        hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h), elapsedMs: remove ? Math.max(0, h.elapsedMs - (h.idleMs || 0)) : h.elapsedMs, updatedAt: now() } : h))
+      }));
     },
     /**
      * Ajoute d'un coup des rencontres faites sans compter (estimées d'après le temps), et ce temps au chrono.
@@ -326,12 +353,24 @@ function createActions(set, get, { now, onReset }) {
       actions.updateHunt(id, h => ({ count: h.count + Math.max(0, Math.round(count) || 0), elapsedMs: h.elapsedMs + Math.max(0, ms) }), label);
     },
     /**
+     * Phase terminée : le compteur repart à 0. `keep` : le shiny apparu (`key`) rejoint aussi la collection, dans la
+     * même entrée d'annulation.
      * @param {string} id
-     * @param {{ key?: string, note?: string }} [phase]
+     * @param {{ key?: string, note?: string, keep?: boolean }} [phase]
      * @param {string} [label]
      */
-    addPhase(id, { key = '', note = '' } = {}, label = 'Phase ajoutée') {
-      actions.updateHunt(id, h => ({ phases: [...h.phases, { count: h.count, at: now(), key, note }], count: 0 }), label);
+    addPhase(id, { key = '', note = '', keep = false } = {}, label = 'Phase ajoutée') {
+      const h = get().hunts.find(x => x.id === id);
+      if (!h) return;
+      const t = now();
+      const caught = key && keep ? createCatch(key, {
+        method: h.method, opts: h.opts, game: h.game, count: h.count, odds: Math.round(huntOdds(h)), phaseOf: id,
+        notes: [`Phase de la chasse ${getPokemon(h.targetId)?.name || ''}`.trim(), note].filter(Boolean).join(' · ')
+      }, get().settings, t) : null;
+      commit(label, s => ({
+        ...mapHunt(id, x => ({ phases: [...x.phases, { count: x.count, at: t, key, note }], count: 0 }))(s),
+        ...(caught ? { catches: [caught, ...s.catches], wishlist: dropWish(s.wishlist, caught.key) } : {})
+      }));
     },
     /**
      * @param {string} id
@@ -363,11 +402,27 @@ function createActions(set, get, { now, onReset }) {
       return c;
     },
     /**
+     * Rouvre une chasse terminée. `dropCatch` : ce n'était pas le bon shiny, sa capture quitte la collection.
      * @param {string} id
+     * @param {{ dropCatch?: boolean }} [options]
      */
-    resumeHunt(id) {
-      actions.updateHunt(id, { status: 'active', finishedAt: null }, 'Chasse reprise');
-      actions.setUiValue('activeHuntId', id);
+    resumeHunt(id, { dropCatch = false } = {}) {
+      commit('Chasse reprise', s => ({
+        ...mapHunt(id, () => ({ status: 'active', finishedAt: null }))(s),
+        ...(dropCatch ? { catches: s.catches.filter(c => c.huntId !== id) } : {}),
+        ui: { ...s.ui, activeHuntId: id }
+      }));
+    },
+    /**
+     * Nouvelle chasse identique (même Pokémon, jeu, méthode et options), compteur à 0.
+     * @param {string} id
+     * @returns {string | null}
+     */
+    repeatHunt(id) {
+      const h = get().hunts.find(x => x.id === id);
+      if (!h) return null;
+      const { targetId, game, method, opts, charm, customOdds, step } = h;
+      return actions.createHunt({ targetId, game, method, opts, charm, customOdds, step });
     },
     /**
      * @param {string} id

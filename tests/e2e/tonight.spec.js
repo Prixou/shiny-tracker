@@ -36,6 +36,12 @@ test('Ce soir : sessions selon le temps et les consoles, puis chasse pré-régl�
   await page.goBack(); // retour aux suggestions
   await expect(page.getByRole('dialog', { name: 'Que chasser ce soir ?' })).toBeVisible();
 
+  // Chasse lancée : on arrive sur son compteur, pas sur le panneau resté par-dessus.
+  await chip.click();
+  await hunt.getByRole('button', { name: 'Lancer la chasse' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+
   await page.reload(); // temps et consoles retenus
   const again = await openTonight(page);
   await expect(again.getByRole('tab', { name: '3 h' })).toHaveAttribute('aria-selected', 'true');

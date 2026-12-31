@@ -7,6 +7,22 @@ import { METHODS } from '../data/methods.js';
 import { LUCK_TIERS, catchRatio, getLuckTier } from './luck.js';
 import { huntTotal } from './hunt.js';
 
+/**
+ * Rencontres réellement faites pour ces captures. Un shiny apparu pendant une autre chasse (phase) est déjà compté
+ * dans le total de cette chasse : on ne l'ajoute pas une deuxième fois si la capture finale est là.
+ * @param {Catch[]} catches
+ * @param {Hunt[]} [hunts] Pour reconnaître les phases enregistrées par les anciennes versions.
+ * @returns {number}
+ */
+export function totalEncounters(catches, hunts = []) {
+  const ended = new Set(catches.filter(c => c.huntId).map(c => c.huntId));
+  const phases = new Map(hunts.flatMap(h => h.phases.filter(ph => ph.key).map(ph => /** @type {[string, string]} */ ([`${ph.key}|${ph.count}`, h.id]))));
+  return catches.reduce((n, c) => {
+    const origin = c.phaseOf || (!c.huntId && phases.get(`${c.key}|${c.count}`));
+    return origin && ended.has(origin) ? n : n + (c.count || 0);
+  }, 0);
+}
+
 const progress = (all, shinies) => ({ total: all.length, value: all.filter(p => shinies[p.key]).length });
 
 /**
@@ -40,6 +56,7 @@ export function computeStats({ shinies, catches, hunts, now = new Date() }) {
   const ratios = recs.map(r => ({ ...r, ratio: catchRatio(r.rec) })).filter(r => r.ratio != null).sort((a, b) => a.ratio - b.ratio);
   const luck = LUCK_TIERS.map(t => ({ ...t, value: ratios.filter(r => getLuckTier(r.ratio).id === t.id).length }));
   const active = hunts.filter(h => h.status === 'active');
+  const encounters = totalEncounters(recs.map(r => r.rec), hunts);
 
   return {
     caught: MAIN_DEX.filter(p => shinies[p.key]).length,
@@ -49,9 +66,9 @@ export function computeStats({ shinies, catches, hunts, now = new Date() }) {
     variantsTotal: variants.length,
     huntableCaught: huntable.filter(p => shinies[p.key]).length,
     huntableTotal: huntable.length,
-    encounters: withCount.reduce((n, r) => n + r.rec.count, 0),
+    encounters,
     time: recs.reduce((n, r) => n + (r.rec.elapsedMs || 0), 0),
-    avg: withCount.length ? withCount.reduce((n, r) => n + r.rec.count, 0) / withCount.length : 0,
+    avg: withCount.length ? encounters / withCount.length : 0,
     avgRatio: ratios.length ? ratios.reduce((n, r) => n + r.ratio, 0) / ratios.length : 0,
     luckiest: ratios.slice(0, 3),
     unluckiest: ratios.length > 3 ? ratios.slice(-Math.min(3, ratios.length - 3)).reverse() : [],

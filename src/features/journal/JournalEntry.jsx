@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Check } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
-import { formatDate, fmtNumber } from '../../lib/format.js';
+import { METHOD_BY_ID, shortMethodName, unitOf } from '../../data/methods.js';
+import { countOf, formatDate } from '../../lib/format.js';
 import { getLuckTier, catchRatio } from '../../domain/luck.js';
 import { Sprite, BallIcon } from '../../ui/index.js';
 
@@ -36,7 +36,7 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
         </div>
         {rec.nickname && <div className="text-[11px] text-slate-500 -mt-0.5">{p.name}</div>}
         <div className="text-xs text-slate-400 truncate">{formatDate(rec.date)} · {game ? `${game.icon} ${game.short}` : 'Jeu inconnu'}</div>
-        <div className="text-xs text-slate-500 truncate">{method?.icon} {method?.name}{rec.count ? ` · ${fmtNumber(rec.count)} renc.` : ''}</div>
+        <div className="text-xs text-slate-500 truncate">{method?.icon} {shortMethodName(rec.method)}{rec.count ? ` · ${countOf(rec.count, unitOf(rec))}` : ''}</div>
       </div>
       <span className={`shrink-0 text-xl w-10 h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
     </button>

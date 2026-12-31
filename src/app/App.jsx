@@ -47,7 +47,7 @@ export default function App() {
   const [importCode, setImportCode] = useState(importFromHash);
 
   useEffect(() => {
-    if (importCode) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (importCode) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }, [importCode]);
 
   const goTo = useCallback(next => {

@@ -1,6 +1,6 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
-import { METHOD_BY_ID, oddsContext, isDynamic, luckRatio, oddsAt } from '../../data/methods.js';
-import { huntTotal, huntChance, huntLeft } from '../../domain/hunt.js';
+import { METHOD_BY_ID, oddsContext, isDynamic, luckRatio, oddsAt, unitOf } from '../../data/methods.js';
+import { huntTotal, huntChance, huntLeft, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
 
@@ -13,18 +13,20 @@ export default function HuntStats({ hunt, elapsed }) {
   const ratio = luckRatio(chance);
   const luck = getLuckTier(total > 0 ? ratio : null);
   const hours = elapsed / 3600000;
-  const rate = hours > 0.01 ? total / hours : 0;
+  const rate = hours > 0.01 ? timedCount(hunt) / hours : 0;
   const left = huntLeft(hunt, 0.9);
 
   return (
     <>
-      <div className={`flex items-center gap-3 p-3.5 rounded-2xl border ${luck.bg}`}>
-        <span className="text-2xl">{luck.emoji}</span>
-        <div className="min-w-0 flex-1">
-          <div className={`text-sm font-black ${luck.color}`}>{luck.name}</div>
-          <div className="text-xs text-slate-300">{luck.desc}</div>
+      {total > 0 && (
+        <div className={`flex items-center gap-3 p-3.5 rounded-2xl border ${luck.bg}`}>
+          <span className="text-2xl">{luck.emoji}</span>
+          <div className="min-w-0 flex-1">
+            <div className={`text-sm font-black ${luck.color}`}>{luck.name}</div>
+            <div className="text-xs text-slate-300">{luck.desc}</div>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="card p-4 space-y-3">
         <div className="flex items-center justify-between text-xs font-bold">
@@ -36,7 +38,7 @@ export default function HuntStats({ hunt, elapsed }) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <MiniStat icon={<Target className="w-4 h-4" />} label="Chance cumulée" value={fmtPercent(chance)} />
-          <MiniStat icon={<TrendingUp className="w-4 h-4" />} label="Rythme" value={rate ? `${fmtNumber(rate)}/h` : '—'} />
+          <MiniStat icon={<TrendingUp className="w-4 h-4" />} label="Rythme" value={rate ? `${fmtNumber(rate)}/h` : '—'} sub={rate ? unitOf(hunt) : null} />
           <MiniStat icon={<Zap className="w-4 h-4" />} label="Pour 90 %" value={fmtNumber(left)} sub={left > 1 ? 'restantes' : 'restante'} />
           <MiniStat icon={<Clock className="w-4 h-4" />} label="Temps estimé (90 %)"
             value={rate && left ? formatDuration((left / rate) * 3600000, { short: true }) : '—'} />

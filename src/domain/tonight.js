@@ -4,7 +4,7 @@
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID } from '../data/games.js';
-import { oddsAt } from '../data/methods.js';
+import { averageEncounters, cumulativeChance, oddsAt } from '../data/methods.js';
 import { MAIN_DEX } from '../data/pokedex.js';
 import { EVENTS, eventStatus } from '../data/events.js';
 import { bestOptions } from './bestOptions.js';
@@ -33,7 +33,7 @@ export function defaultPlatforms(myGames = []) {
  * @property {number} pace Unités par heure retenues.
  * @property {boolean} mine Rythme personnel (sinon estimation).
  * @property {number} chance Probabilité de le trouver dans le temps disponible.
- * @property {number} avgHours Durée moyenne (taux / rythme).
+ * @property {number} avgHours Durée moyenne pour trouver le shiny.
  * @property {boolean} event Évènement shiny en cours.
  * @property {boolean} wished Dans les objectifs.
  * @property {boolean} bank Seulement sur DS / 3DS : à chasser avant la fermeture de la Banque.
@@ -41,12 +41,17 @@ export function defaultPlatforms(myGames = []) {
  */
 
 /**
- * Probabilité d'au moins un shiny en `hours` heures, à `pace` unités par heure et au taux 1/odds.
- * @param {number} odds
+ * Chance de trouver le shiny en `hours` heures à `pace` unités par heure, et durée moyenne. Méthodes à chaîne : on part
+ * d'une chaîne de 0, le meilleur taux n'arrive qu'au bout.
+ * @param {import('./types.js').OddsConfig} cfg
  * @param {number} pace
  * @param {number} hours
+ * @returns {{ chance: number, avgHours: number }}
  */
-export const chanceWithin = (odds, pace, hours) => (odds > 0 ? 1 - Math.pow(1 - 1 / odds, pace * hours) : 0);
+export const sessionOdds = (cfg, pace, hours) => ({
+  chance: cumulativeChance(cfg, [Math.round(pace * hours)]),
+  avgHours: averageEncounters(cfg) / pace
+});
 
 /**
  * Le jeu se joue-t-il sur l'une de ces consoles ? (Console virtuelle Game Boy : sur 3DS.)
@@ -110,6 +115,14 @@ export function tonightCandidates(data, { shinies, prefs = {}, events = EVENTS, 
 export function rankTonight(candidates, { hours, platforms, personal = {}, wishlist = {}, bankTime = true }) {
   /** @type {TonightOption[]} */
   const out = [];
+  // Mêmes réglages pour beaucoup de Pokémon : un seul calcul.
+  /** @type {Map<string, { chance: number, avgHours: number }>} */
+  const known = new Map();
+  const oddsFor = (cfg, pace) => {
+    const id = JSON.stringify([cfg.game, cfg.method, cfg.opts, !!cfg.charm, cfg.customOdds]);
+    if (!known.has(id)) known.set(id, sessionOdds(cfg, pace, hours));
+    return known.get(id);
+  };
   for (const { p, options, noSwitch } of candidates) {
     /** @type {TonightOption | null} */
     let best = null;
@@ -117,12 +130,12 @@ export function rankTonight(candidates, { hours, platforms, personal = {}, wishl
       if (!onPlatforms(option.game, platforms)) continue;
       const pace = paceFor(option.cfg.method, personal);
       if (!pace) continue;
-      const chance = chanceWithin(option.odds, pace.pace, hours);
+      const { chance, avgHours } = oddsFor(option.cfg, pace.pace);
       const event = !!option.event;
       const wished = !!wishlist[p.key];
       const bank = bankTime && noSwitch && viaBank(option.game);
       const score = chance * (1 + (event ? 1 : 0) + (wished ? 0.5 : 0) + (bank ? 0.5 : 0));
-      if (!best || score > best.score) best = { p, option, pace: pace.pace, mine: pace.mine, chance, avgHours: option.odds / pace.pace, event, wished, bank, score };
+      if (!best || score > best.score) best = { p, option, pace: pace.pace, mine: pace.mine, chance, avgHours, event, wished, bank, score };
     }
     if (best) out.push(best);
   }

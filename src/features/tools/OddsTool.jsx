@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { defaultMethodFor } from '../../domain/hunt.js';
-import { cumulativeChance, encountersFor, oddsAt, METHOD_BY_ID } from '../../data/methods.js';
-import { countOf, fmtNumber, fmtOdds, fmtPercent, fmtRatio, isLengthUnit } from '../../lib/format.js';
+import { cumulativeChance, encountersFor, isDynamic, oddsAt, oddsContext, unitOf } from '../../data/methods.js';
+import { countOf, fmtNumber, fmtOdds, fmtPercent, fmtRatio } from '../../lib/format.js';
 import OddsConfig from '../hunts/OddsConfig.jsx';
 import { hasCharm } from '../../domain/settings.js';
 import { Field, NumberInput } from '../../ui/index.js';
@@ -20,8 +20,8 @@ export default function OddsTool() {
 
   const p = cumulativeChance(cfg, [n]);
   const odds = oddsAt(cfg, n);
-  const unit = METHOD_BY_ID[cfg.method]?.unit || 'rencontres';
-  const countLabel = isLengthUnit(unit) ? `Longueur ${unit === 'combo' ? 'du combo' : 'de la chaîne'}` : `Nombre de ${unit}`;
+  const unit = unitOf(cfg);
+  const countLabel = `Nombre de ${unit}${isDynamic(oddsContext(cfg)) ? ' à la suite' : ''}`;
   const maxN = Math.max(encountersFor(cfg, 0.99), n, 10);
 
   return (

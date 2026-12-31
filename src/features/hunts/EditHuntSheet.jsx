@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Settings2, RotateCcw, Trash2 } from 'lucide-react';
-import { useActions } from '../../state/StoreProvider.jsx';
+import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { huntTotal } from '../../domain/hunt.js';
+import { hasCharm } from '../../domain/settings.js';
 import { fmtNumber } from '../../lib/format.js';
 import { Sheet, Field, NumberInput, useConfirm } from '../../ui/index.js';
 import OddsConfig from './OddsConfig.jsx';
@@ -9,6 +10,7 @@ import OddsConfig from './OddsConfig.jsx';
 /** Réglages d'une chasse : jeu, méthode, taux, pas, compteur, chrono, notes ; remise à zéro et suppression. */
 export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
   const { updateHunt, deleteHunt } = useActions();
+  const settings = useAppState(s => s.settings);
   const confirm = useConfirm();
   // `initial` : valeurs à l'ouverture. Seuls les champs modifiés sont enregistrés : le compteur (écouteurs) et le
   // chrono continuent d'avancer pendant que le panneau est ouvert.
@@ -28,7 +30,9 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
     if (timeChanged || Object.keys(fields).length) {
       updateHunt(hunt.id, h => ({
         ...fields,
-        ...(timeChanged ? { elapsedMs: (form.hours * 60 + form.minutes) * 60000, startedAt: h.startedAt ? Date.now() : null } : {})
+        // Compteur corrigé seul : ces rencontres n'ont pas été chronométrées. Temps saisi : il vaut pour toute la chasse.
+        ...(fields.count !== undefined ? { offTimer: Math.max(0, (h.offTimer || 0) + fields.count - h.count) } : {}),
+        ...(timeChanged ? { elapsedMs: (form.hours * 60 + form.minutes) * 60000, startedAt: h.startedAt ? Date.now() : null, offTimer: 0 } : {})
       }), 'Chasse modifiée');
     }
     onClose();
@@ -39,13 +43,13 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
   };
   const reset = async () => {
     const ok = await confirm({ title: 'Remettre à zéro ?', message: 'Le compteur, les phases et le chronomètre repartent de zéro.', confirmLabel: 'Remettre à zéro', danger: true });
-    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null }, 'Chasse remise à zéro'); onClose(); }
+    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null, offTimer: 0 }, 'Chasse remise à zéro'); onClose(); }
   };
   return (
     <Sheet open={open} onClose={onClose} title="Paramètres de la chasse" icon={<Settings2 className="w-5 h-5" />}
       footer={<div className="flex gap-3"><button className="btn-secondary flex-1" onClick={onClose}>Annuler</button><button className="btn-primary flex-1" onClick={save}>Enregistrer</button></div>}>
       <div className="space-y-4">
-        <OddsConfig value={form} onChange={set} />
+        <OddsConfig value={form} onChange={set} charmFor={id => hasCharm(settings, id)} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Pas"><NumberInput min={1} max={100} value={form.step} onChange={step => set({ step })} /></Field>
           <Field label="Compteur"><NumberInput value={form.count} onChange={count => set({ count })} /></Field>

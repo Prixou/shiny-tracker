@@ -135,7 +135,8 @@ export function encodeCompact({ catches, hunts, wishlist, lists }) {
     h: hunts.filter(h => h.status === 'active').map(h => {
       /** @type {any[]} */
       const row = [h.targetId, h.game, h.method, h.opts, h.charm ? 1 : 0, h.customOdds || 0, h.count, seconds(h.elapsedMs), h.step, h.id, seconds(h.updatedAt)];
-      if (h.phases.length) row.push(h.phases.map(p => [p.count, seconds(p.at), p.key || '']));
+      if (h.phases.length || h.offTimer) row.push(h.phases.map(p => [p.count, seconds(p.at), p.key || '']));
+      if (h.offTimer) row.push(h.offTimer);
       return row;
     }),
     w: Object.keys(wishlist).filter(k => wishlist[k]),
@@ -160,9 +161,9 @@ function expandCompact(c) {
     const iso = d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : '';
     return { id, key, date: iso, method, ball, game, count, odds, elapsedMs: secs * 1000, nickname: nickname || '', updatedAt: UNKNOWN_CHANGE };
   });
-  const hunts = (c.h || []).map(([targetId, game, method, opts, charm, customOdds, count, secs, step, id, changed, phases]) => normalizeHunt({
+  const hunts = (c.h || []).map(([targetId, game, method, opts, charm, customOdds, count, secs, step, id, changed, phases, offTimer]) => normalizeHunt({
     id: id || uid(), targetId, game, method, opts: opts || {}, charm: !!charm, customOdds: customOdds || null, count,
-    elapsedMs: secs * 1000, step, updatedAt: changed * 1000 || UNKNOWN_CHANGE,
+    elapsedMs: secs * 1000, step, offTimer, updatedAt: changed * 1000 || UNKNOWN_CHANGE,
     phases: (phases || []).map(([n, at, key]) => ({ count: n, at: at * 1000, key, note: '' }))
   }));
   const wishlist = Object.fromEntries((c.w || []).map(k => [k, true]));

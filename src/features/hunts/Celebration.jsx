@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { artworkUrl } from '../../data/pokedex.js';
-import { fmtNumber } from '../../lib/format.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { Sprite } from '../../ui/index.js';
 import { useBoxPlace } from '../boxes/BoxPlace.jsx';
@@ -47,7 +46,7 @@ export default function Celebration({ data, onClose }) {
       </div>
       <div className="mt-4 text-3xl font-black bg-gradient-to-r from-yellow-200 to-amber-400 bg-clip-text text-transparent">Félicitations !</div>
       <div className="mt-1 text-lg font-bold text-white">{data.pokemon?.name} shiny ✨</div>
-      {data.count > 0 && <div className="mt-2 text-sm text-slate-300">après {fmtNumber(data.count)} rencontres · {luck.emoji} {luck.name}</div>}
+      {data.ratio > 0 && <div className="mt-2 text-sm text-slate-300">après {data.count} · {luck.emoji} {luck.name}</div>}
       {place && <div className="mt-3 text-xs font-bold text-amber-200/80">📦 Sa place dans HOME : boîte {place.box}, ligne {place.row}, colonne {place.col}</div>}
       <div className="mt-8 text-xs text-slate-500">Touchez pour continuer</div>
     </button>,

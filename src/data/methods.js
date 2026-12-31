@@ -7,13 +7,13 @@ const addRolls = (p, base, n) => 1 - (1 - p) * Math.pow(1 - 1 / base, n);
 const tier = (c, steps) => steps.reduce((bonus, [min, value]) => (c >= min ? value : bonus), 0);
 
 /** @returns {MethodOption} */
-const SPARKLING = label => ({ id: 'sparkling', label, type: 'select', values: [[0, 'Aucune'], [1, 'Nv. 1'], [2, 'Nv. 2'], [3, 'Nv. 3']] });
+const SPARKLING = label => ({ id: 'sparkling', label, short: 'Brillance', type: 'select', values: [[0, 'Aucune'], [1, 'Nv. 1'], [2, 'Nv. 2'], [3, 'Nv. 3']] });
 /** @type {MethodOption} */
-const SPAWNS = { id: 'spawns', label: 'Pokémon ciblés par cycle', type: 'select', default: 1, values: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']] };
+const SPAWNS = { id: 'spawns', label: 'Pokémon ciblés par cycle', short: 'Pokémon par cycle :', type: 'select', default: 1, values: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']] };
 // Z-A : probabilité qu'au moins une des apparitions ciblées d'un cycle soit shiny.
 const cycle = x => 1 - Math.pow(1 - roll(x.base, 1 + x.charm + (x.o.sparkling || 0)), x.o.spawns || 1);
 /** @type {MethodOption} */
-const RESEARCH = { id: 'research', label: 'Recherche Pokédex', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']] };
+const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherche', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']] };
 
 // `p(ctx)` renvoie la probabilité qu'une rencontre soit shiny. ctx = { base, gen, charm (tirages), c (chaîne en cours), o (options) }.
 // `chain` : le taux dépend du compteur (la chaîne repart à 0 à chaque phase).
@@ -31,6 +31,7 @@ const RESEARCH = { id: 'research', label: 'Recherche Pokédex', type: 'select', 
  * @typedef {object} MethodOption
  * @property {string} id
  * @property {string} label
+ * @property {string} [short] Libellé court, sur la carte de la chasse.
  * @property {'toggle' | 'select'} type
  * @property {Array<[number, string]>} [values]
  * @property {number} [default]
@@ -44,6 +45,8 @@ const RESEARCH = { id: 'research', label: 'Recherche Pokédex', type: 'select', 
  * @property {string} unit Ce qu'on compte (« rencontres », « œufs »…).
  * @property {(x: RollContext) => number} p Probabilité qu'une rencontre soit shiny.
  * @property {number} [chain] Le taux progresse jusqu'à cette chaîne.
+ * @property {string} [chainName] Nom de la chaîne (« chaîne », « combo », « KO »).
+ * @property {number[]} [tiers] Longueurs de chaîne où le taux s'améliore d'un coup (sinon il progresse à chaque fois).
  * @property {number} [step] Pas par défaut du compteur.
  * @property {boolean} [eggs]
  * @property {false} [charm] false : le Charme Chroma ne s'applique pas.
@@ -61,24 +64,24 @@ export const METHODS = [
   { id: 'gsc_breed', name: 'Parent shiny (Gen 2)', icon: '🥚', unit: 'œufs', eggs: true, charm: false, p: () => 1 / 64 },
   { id: 'horde', name: 'Hordes', icon: '🐝', unit: 'rencontres', step: 5, p: x => roll(x.base, 1 + x.charm), note: 'Chaque horde compte 5 rencontres.' },
   {
-    id: 'radar', name: 'Poké Radar', icon: '📡', unit: 'chaîne', chain: 40,
+    id: 'radar', name: 'Poké Radar', icon: '📡', unit: 'rencontres', chain: 40, chainName: 'chaîne',
     p: x => {
       const p4 = 1 / (8200 - 200 * Math.min(x.c, 40));
       return addRolls(x.gen === 4 ? p4 : Math.min(1, 2 * p4), x.base, x.charm);
     },
     note: 'Le taux augmente jusqu\'à une chaîne de 40 (1/200 en Gen 4, environ 1/99 ensuite).'
   },
-  { id: 'chain_fishing', name: 'Pêche à la chaîne', icon: '🎣', unit: 'chaîne', chain: 20, p: x => roll(x.base, 1 + 2 * Math.min(x.c, 20) + x.charm), note: '+2 tirages par prise consécutive, jusqu\'à 20.' },
+  { id: 'chain_fishing', name: 'Pêche à la chaîne', icon: '🎣', unit: 'prises', chain: 20, chainName: 'chaîne', p: x => roll(x.base, 1 + 2 * Math.min(x.c, 20) + x.charm), note: '+2 tirages par prise consécutive, jusqu\'à 20.' },
   { id: 'friend_safari', name: 'Safari des Amis', icon: '🌳', unit: 'rencontres', p: x => roll(x.base, 5 + x.charm) },
   {
     id: 'dexnav', name: 'Navi-Dex', icon: '🔍', unit: 'rencontres',
     p: x => roll(x.base, 1.15 + x.charm),
     note: 'Moyenne tenant compte des bonus aux rencontres n° 50 et 100 de la chaîne ; le niveau de recherche n\'est pas pris en compte.'
   },
-  { id: 'sos', name: 'Appels à l\'aide (SOS)', icon: '📣', unit: 'chaîne', chain: 31, p: x => roll(x.base, 1 + x.charm + tier(x.c, [[11, 4], [21, 8], [31, 12]])), note: 'Bonus à 11, 21 et 31 appels consécutifs.' },
+  { id: 'sos', name: 'Appels à l\'aide (SOS)', icon: '📣', unit: 'appels', chain: 31, chainName: 'chaîne', tiers: [11, 21, 31], p: x => roll(x.base, 1 + x.charm + tier(x.c, [[11, 4], [21, 8], [31, 12]])), note: 'Bonus à 11, 21 et 31 appels consécutifs.' },
   {
-    id: 'catch_combo', name: 'Combo Capture', icon: '🎯', unit: 'combo', chain: 31,
-    options: [{ id: 'lure', label: 'Parfum actif', type: 'toggle' }],
+    id: 'catch_combo', name: 'Combo Capture', icon: '🎯', unit: 'captures', chain: 31, chainName: 'combo', tiers: [11, 21, 31],
+    options: [{ id: 'lure', label: 'Parfum actif', short: 'Parfum', type: 'toggle' }],
     p: x => roll(x.base, 1 + x.charm + (x.o.lure ? 1 : 0) + tier(x.c, [[11, 3], [21, 7], [31, 11]])),
     note: 'Bonus à 11, 21 et 31 captures consécutives de la même espèce.'
   },
@@ -91,10 +94,12 @@ export const METHODS = [
     id: 'sv_wild', name: 'Sauvage / Apparition massive (ÉV)', icon: '🥪', unit: 'rencontres',
     options: [
       SPARKLING('Sandwich Brillance'),
-      { id: 'outbreak', label: 'Apparition massive (compter les KO)', type: 'toggle' },
-      { id: 'eventBoost', label: 'Évènement shiny boosté (+0,5 %)', type: 'toggle' }
+      { id: 'outbreak', label: 'Apparition massive (compter les KO)', short: 'Apparition massive', type: 'toggle' },
+      { id: 'eventBoost', label: 'Évènement shiny boosté (+0,5 %)', short: 'Évènement +0,5 %', type: 'toggle' }
     ],
     chain: 60,
+    chainName: 'KO',
+    tiers: [30, 60],
     // Évènements boostés : une chance fixe de 0,5 % est tirée avant le sandwich et le Charme.
     p: x => addRolls(roll(x.base, 1 + x.charm + (x.o.sparkling || 0) + (x.o.outbreak ? tier(x.c, [[30, 1], [60, 2]]) : 0)), 200, x.o.eventBoost ? 1 : 0),
     note: 'En apparition massive : +1 tirage à 30 KO, +2 à 60 KO. Certaines apparitions massives évènementielles ajoutent 0,5 % de chance shiny.'
@@ -151,6 +156,53 @@ export function probAt(ctx, c = 0) {
 
 export const isDynamic = ctx => !ctx.custom && !!ctx.method.chain && (ctx.method.id !== 'sv_wild' || !!ctx.x.o.outbreak);
 
+/**
+ * Ce qu'on compte : « rencontres », « œufs », « resets »… (des K.-O. dans une apparition massive d'ÉV).
+ * @param {Partial<import('../domain/types.js').OddsConfig>} cfg
+ * @returns {string}
+ */
+export const unitOf = cfg => (cfg.method === 'sv_wild' && cfg.opts?.outbreak ? 'KO' : METHOD_BY_ID[cfg.method]?.unit || 'rencontres');
+
+/**
+ * Longueur de la chaîne en cours, en toutes lettres : « chaîne 12 », « combo 31 », « 247 KO ».
+ * @param {Partial<import('../domain/types.js').OddsConfig>} cfg
+ * @param {number} count
+ * @returns {string}
+ */
+export function chainText(cfg, count) {
+  const name = METHOD_BY_ID[cfg.method]?.chainName || 'chaîne';
+  return name === 'KO' ? `${count} KO` : `${name} ${count}`;
+}
+
+/**
+ * Prochain palier de la chaîne (null : taux constant ou déjà au maximum).
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number} count
+ * @returns {number | null}
+ */
+export function nextTier(cfg, count) {
+  const ctx = oddsContext(cfg);
+  if (!isDynamic(ctx)) return null;
+  return (ctx.method.tiers || [ctx.method.chain]).find(t => t > count) ?? null;
+}
+
+/**
+ * Options actives d'une chasse, en court : « Brillance Nv. 3 », « Apparition massive »…
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @returns {string[]}
+ */
+export function activeOptions(cfg) {
+  return (METHOD_BY_ID[cfg.method]?.options || []).flatMap(o => {
+    const v = cfg.opts?.[o.id];
+    if (!v || v === o.default) return [];
+    const label = o.short || o.label;
+    return [o.type === 'toggle' ? label : `${label} ${o.values.find(([x]) => x === v)?.[1] ?? v}`];
+  });
+}
+
+/** Nom de la méthode sans le jeu entre parenthèses, quand le jeu est affiché à côté. */
+export const shortMethodName = id => (METHOD_BY_ID[id] || METHOD_BY_ID.other).name.replace(/ \((LPA|ÉV|Z-A|GO)\)$/, '');
+
 /** Taux actuel (1/x) pour une configuration et une chaîne. */
 export const oddsAt = (cfg, c = 0) => 1 / probAt(oddsContext(cfg), c);
 
@@ -204,6 +256,23 @@ export function encountersLeft(cfg, segments, target) {
 
 /** Nombre de tentatives (en une seule chaîne) pour atteindre une probabilité cible. */
 export const encountersFor = (cfg, target) => encountersLeft(cfg, [0], target);
+
+/**
+ * Nombre moyen de tentatives jusqu'au premier shiny, en une seule chaîne partant de 0.
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @returns {number}
+ */
+export function averageEncounters(cfg) {
+  const ctx = oddsContext(cfg);
+  if (!isDynamic(ctx)) return 1 / probAt(ctx, 0);
+  let missed = 1; // probabilité de n'avoir encore rien eu
+  let sum = 0;
+  for (let c = 0; c < STABLE; c++) {
+    sum += missed;
+    missed *= 1 - probAt(ctx, c);
+  }
+  return sum + missed / probAt(ctx, STABLE);
+}
 
 /** « Ratio de chance » équivalent à rencontres / taux, valable aussi pour les taux dynamiques. */
 export const luckRatio = chance => (chance >= 1 ? 10 : -Math.log(1 - chance));

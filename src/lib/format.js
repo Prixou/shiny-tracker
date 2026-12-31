@@ -2,11 +2,9 @@
 
 export const fmtNumber = n => new Intl.NumberFormat('fr-FR').format(Math.round(n || 0));
 
-/** Une chaîne ou un combo a une longueur (« chaîne de 40 ») ; le reste se compte (« 1 reset », « 96 resets »). */
-const LENGTH_UNITS = ['chaîne', 'combo'];
-export const isLengthUnit = unit => LENGTH_UNITS.includes(unit);
+/** Unité accordée : « 1 reset », « 96 resets ». */
 export const unitFor = (n, unit = 'rencontres') => (n > 1 ? unit : unit.replace(/s$/, ''));
-export const countOf = (n, unit = 'rencontres') => (isLengthUnit(unit) ? `${unit} de ${fmtNumber(n)}` : `${fmtNumber(n)} ${unitFor(n, unit)}`);
+export const countOf = (n, unit = 'rencontres') => `${fmtNumber(n)} ${unitFor(n, unit)}`;
 
 export const fmtOdds = odds => `1/${Math.round(odds || 0)}`;
 

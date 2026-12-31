@@ -1,6 +1,7 @@
 // Briques visuelles de l'écran Stats : tuiles, panneaux, barres, histogramme, podiums.
 import { useState } from 'react';
-import { fmtNumber, fmtRatio, formatDate } from '../../lib/format.js';
+import { unitOf } from '../../data/methods.js';
+import { countOf, fmtRatio, formatDate } from '../../lib/format.js';
 import { Sprite } from '../../ui/index.js';
 
 export const Tile = ({ icon, label, value, sub }) => (
@@ -81,7 +82,7 @@ export function Podium({ title, icon, items, onOpen }) {
           <Sprite pokemon={p} className="w-11 h-11" />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-bold text-slate-100 truncate">{p.name}</div>
-            <div className="text-[11px] text-slate-500">{fmtNumber(rec.count)} renc. · {formatDate(rec.date)}</div>
+            <div className="text-[11px] text-slate-500">{countOf(rec.count, unitOf(rec))} · {formatDate(rec.date)}</div>
           </div>
           <span className="text-xs font-mono font-black text-slate-200">{fmtRatio(ratio)}</span>
         </button>

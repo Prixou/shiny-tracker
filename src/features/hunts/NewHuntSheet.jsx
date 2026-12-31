@@ -5,7 +5,7 @@ import { defaultMethodFor } from '../../domain/hunt.js';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon, isAvailableIn } from '../../data/pokedex.js';
 import { isLockedIn, GAME_BY_ID } from '../../data/games.js';
-import { encountersFor, METHOD_BY_ID } from '../../data/methods.js';
+import { encountersFor, METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { countOf } from '../../lib/format.js';
 import { hasCharm } from '../../domain/settings.js';
 import PokemonPicker from '../pokemon/PokemonPicker.jsx';
@@ -35,7 +35,7 @@ export default function NewHuntSheet({ open, initialTarget, preset, onClose }) {
 
   if (!form) return null;
   const update = patch => setForm(f => ({ ...f, ...patch }));
-  const unit = METHOD_BY_ID[form.method]?.unit || 'rencontres';
+  const unit = unitOf(form);
   const warnings = target ? [
     !isAvailableIn(target, form.game) && `${target.name} n'apparaît pas dans le Pokédex de ${GAME_BY_ID[form.game]?.short}.`,
     isLockedIn(target, form.game) && `${target.name} est probablement Shiny Lock dans ce jeu.`

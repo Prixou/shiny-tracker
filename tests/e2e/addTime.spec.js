@@ -9,7 +9,7 @@ const huntOf = (id, method, count, minutes, targetId = '144') => {
 test('Chasse : ajouter 1 h de resets d\'après le temps moyen, annulable', async ({ page, seed }) => {
   await seed({ hunts: [huntOf('h1', 'reset', 100, 50)], ui: { activeHuntId: 'h1' } }); // 100 resets en 50 min : 30 s
   await page.goto('/?tab=hunts');
-  const counter = page.getByRole('button', { name: /^Ajouter 1 reset$/ });
+  const counter = page.getByRole('button', { name: /^Ajouter 1 reset, compteur à/ });
   await expect(counter).toContainText('100');
   await page.getByRole('button', { name: 'Ajouter des resets par durée' }).click();
 
@@ -54,11 +54,11 @@ test('Chasse : temps moyen estimé sans chrono, chrono inchangé au choix ; pas 
   await expect(sheet).toContainText('+40');
   await sheet.getByRole('switch', { name: /Ajouter aussi ce temps au chrono/ }).click();
   await sheet.getByRole('button', { name: 'Ajouter 40 œufs' }).click();
-  await expect(page.getByRole('button', { name: /^Ajouter 1 œuf$/ })).toContainText('40');
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 40' })).toContainText('40');
   await expect(page.getByRole('button', { name: 'Démarrer le chrono' })).toContainText('00:00');
 
   // Chaîne SOS : le compteur est la chaîne, pas d'ajout par durée.
   await page.getByRole('button', { name: /^Plumeline/ }).click();
-  await expect(page.getByRole('button', { name: /^Ajouter 1 chaîne/ })).toContainText('12');
+  await expect(page.getByRole('button', { name: 'Ajouter 1 appel, compteur à 12' })).toContainText('chaîne');
   await expect(page.getByRole('button', { name: /par durée$/ })).toHaveCount(0);
 });

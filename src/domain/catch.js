@@ -116,6 +116,7 @@ export function normalizeCatch(rec, key) {
     updatedAt: Number(rec.updatedAt) || timestamp
   };
   for (const f of CATCH_FIELDS) if (rec[f] != null && rec[f] !== '') out[f] = rec[f];
+  if (rec.phaseOf) out.phaseOf = String(rec.phaseOf);
   if (!out.odds) out.odds = Math.round(oddsAt({ game: out.game || 'other', method: out.method, opts: out.opts }));
   return out;
 }

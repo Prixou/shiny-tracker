@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useActions } from '../../state/StoreProvider.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { catchRatio, getLuckTier } from '../../domain/luck.js';
-import { fmtNumber, fmtOdds, formatDate, formatDuration } from '../../lib/format.js';
+import { countOf, fmtOdds, formatDate, formatDuration } from '../../lib/format.js';
 import { BallIcon } from '../../ui/index.js';
 import CaptureForm from './CaptureForm.jsx';
 
@@ -29,7 +29,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
           </span>
           <span className="block text-xs text-slate-500 truncate">
             {copy.nickname ? `${formatDate(copy.date)} · ` : ''}{game ? `${game.icon} ${game.short} · ` : ''}{METHOD_BY_ID[copy.method]?.name}
-            {copy.count ? ` · ${fmtNumber(copy.count)} renc.` : ''}
+            {copy.count ? ` · ${countOf(copy.count, unitOf(copy))}` : ''}
           </span>
         </span>
         <span className="text-lg" title={luck.name}>{luck.emoji}</span>
@@ -43,7 +43,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
               <div className="min-w-0">
                 <div className={`text-sm font-black ${luck.color}`}>{luck.name}</div>
                 <div className="text-xs text-slate-300">
-                  {fmtNumber(copy.count)} rencontres · {fmtOdds(copy.odds)}{copy.elapsedMs ? ` · ${formatDuration(copy.elapsedMs, { short: true })}` : ''}
+                  {countOf(copy.count, unitOf(copy))} · {fmtOdds(copy.odds)}{copy.elapsedMs ? ` · ${formatDuration(copy.elapsedMs, { short: true })}` : ''}
                 </div>
               </div>
             </div>

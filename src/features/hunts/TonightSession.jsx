@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
+import { METHOD_BY_ID, isDynamic, oddsContext, shortMethodName } from '../../data/methods.js';
 import { fmtNumber, fmtOdds, fmtPercent, formatDuration } from '../../lib/format.js';
 import { Sprite } from '../../ui/index.js';
 
@@ -21,7 +21,7 @@ export default function TonightSession({ session, hours, onHunt }) {
         <span className="text-2xl leading-none mt-0.5" aria-hidden="true">{game?.icon}</span>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-black text-white leading-snug">{title}</h3>
-          <p className="text-xs text-slate-400 truncate">{method?.icon} {method?.name} · {fmtOdds(best.option.odds)}</p>
+          <p className="text-xs text-slate-400 leading-snug">{method?.icon} {shortMethodName(best.option.cfg.method)} · {isDynamic(oddsContext(best.option.cfg)) ? 'jusqu\'à ' : ''}{fmtOdds(best.option.odds)}</p>
         </div>
         <div className="shrink-0 text-right">
           <div className="text-xl font-black font-mono text-amber-300 leading-none">{fmtPercent(best.chance, 0)}</div>

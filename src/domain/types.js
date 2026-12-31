@@ -32,6 +32,7 @@
  * @property {'' | 'm' | 'f'} gender
  * @property {string} notes
  * @property {string | null} huntId Chasse d'origine.
+ * @property {string} [phaseOf] Chasse pendant laquelle ce shiny est apparu (phase) : ses rencontres y sont déjà comptées.
  * @property {number} updatedAt
  * @property {string} [nature]
  * @property {string} [ability]
@@ -70,6 +71,8 @@
  * @property {Phase[]} phases
  * @property {number} elapsedMs Temps cumulé hors chrono en cours.
  * @property {number | null} startedAt Début du chrono en cours (null : en pause).
+ * @property {number} [offTimer] Rencontres faites sans chrono (compteur de départ, correction à la main) : exclues du rythme.
+ * @property {number} [idleMs] Chrono arrêté faute d'appui : temps passé sans rien compter, proposé au retrait.
  * @property {'active' | 'done'} status
  * @property {number} createdAt
  * @property {number} updatedAt

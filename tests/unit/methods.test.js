@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { oddsAt, cumulativeChance, encountersFor, luckRatio, migrateMethod, gameMethods, charmAvailable, isDynamic, oddsContext } from '../../src/data/methods.js';
+import {
+  activeOptions, averageEncounters, chainText, charmAvailable, cumulativeChance, encountersFor, gameMethods, isDynamic, luckRatio,
+  METHODS, migrateMethod, nextTier, oddsAt, oddsContext, shortMethodName, unitOf
+} from '../../src/data/methods.js';
 
 // Taux publiés (Serebii, Bulbapedia, Rotom Labs…). Les guides divisent souvent simplement (4096 / 5 = 819)
 // alors que l'app calcule la probabilité exacte (819,6) : on tolère ±1 sur le dénominateur.
@@ -105,6 +108,52 @@ describe('probabilités cumulées', () => {
   });
   it('ratio de chance de 1 au taux pile', () => {
     expect(luckRatio(1 - Math.exp(-1))).toBeCloseTo(1, 10);
+  });
+});
+
+describe('chaînes et libellés', () => {
+  const cfg = (game, method, opts = {}) => ({ game, method, opts, charm: false, customOdds: null });
+
+  it('nombre moyen de rencontres : l\'inverse du taux, plus la montée de la chaîne', () => {
+    expect(averageEncounters(cfg('sv', 'sv_wild'))).toBeCloseTo(4096, 6);
+    // Pêche à la chaîne : 1/100 à partir de 20, donc un peu plus de 100 en partant de 0.
+    const fishing = averageEncounters(cfg('xy', 'chain_fishing'));
+    expect(fishing).toBeGreaterThan(100);
+    expect(fishing).toBeLessThan(120);
+  });
+
+  it('ce qu\'on compte, selon la méthode', () => {
+    expect(unitOf(cfg('sv', 'sv_wild'))).toBe('rencontres');
+    expect(unitOf(cfg('sv', 'sv_wild', { outbreak: true }))).toBe('KO');
+    expect(unitOf(cfg('xy', 'masuda'))).toBe('œufs');
+    expect(unitOf({ method: 'inconnue' })).toBe('rencontres');
+    // Une unité se met au singulier en retirant son « s ».
+    for (const m of METHODS) expect(m.unit, m.id).toMatch(/s$|^KO$/);
+  });
+
+  it('chaîne en cours et prochain palier', () => {
+    expect(chainText(cfg('sv', 'sv_wild', { outbreak: true }), 12)).toBe('12 KO');
+    expect(chainText(cfg('letsgo', 'catch_combo'), 12)).toBe('combo 12');
+    expect(chainText(cfg('usum', 'sos'), 12)).toBe('chaîne 12');
+    expect([0, 11, 25, 31].map(n => nextTier(cfg('usum', 'sos'), n))).toEqual([11, 21, 31, null]);
+    expect([0, 30, 60].map(n => nextTier(cfg('sv', 'sv_wild', { outbreak: true }), n))).toEqual([30, 60, null]);
+    expect(nextTier(cfg('xy', 'radar'), 12)).toBe(40);
+    expect(nextTier(cfg('sv', 'sv_wild'), 12)).toBe(null);
+    // Les paliers annoncés améliorent vraiment le taux, et rien ne bouge entre deux.
+    for (const [game, method, opts] of [['usum', 'sos', {}], ['letsgo', 'catch_combo', {}], ['sv', 'sv_wild', { outbreak: true }]]) {
+      const c = cfg(game, method, opts);
+      const changes = Array.from({ length: 100 }, (_, i) => i + 1).filter(n => oddsAt(c, n) < oddsAt(c, n - 1));
+      const tiers = [];
+      for (let t = nextTier(c, 0); t; t = nextTier(c, t)) tiers.push(t);
+      expect(changes, method).toEqual(tiers);
+    }
+  });
+
+  it('options actives et nom court', () => {
+    expect(activeOptions(cfg('sv', 'sv_wild', { outbreak: true, sparkling: 3 }))).toEqual(expect.arrayContaining(['Apparition massive', 'Brillance Nv. 3']));
+    expect(activeOptions(cfg('sv', 'sv_wild'))).toEqual([]);
+    expect(shortMethodName('sv_wild')).not.toMatch(/\(ÉV\)/);
+    expect(shortMethodName('inconnue')).toBeTruthy();
   });
 });
 
