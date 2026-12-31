@@ -93,7 +93,7 @@ export default function App({ start }) {
         <ErrorBoundary onClose={() => { setPokemonKey(null); setNewHunt(null); setImportCode(null); }}>
           <Suspense fallback={null}>
             {pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}
-            {newHunt && <NewHuntSheet open initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
+            {newHunt && <NewHuntSheet initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
             {importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}
           </Suspense>
         </ErrorBoundary>

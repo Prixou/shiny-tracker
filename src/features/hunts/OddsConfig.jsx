@@ -4,8 +4,11 @@ import { gameMethods, METHOD_BY_ID, charmAvailable, oddsAt, oddsContext, isDynam
 import { fmtOdds } from '../../lib/format.js';
 import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
 
-/** Choix jeu + méthode + options + Charme, avec calcul du taux en direct. */
-export default function OddsConfig({ value, onChange, allowCustom = true, charmFor }) {
+/**
+ * Choix jeu + méthode + options + Charme, avec calcul du taux en direct. `methodFor(jeu, méthode)` : méthode à garder ou
+ * à proposer en changeant de jeu, quand on connaît le Pokémon chassé.
+ */
+export default function OddsConfig({ value, onChange, allowCustom = true, charmFor, methodFor }) {
   const game = GAME_BY_ID[value.game] || GAME_BY_ID.other;
   const methods = gameMethods(game.id);
   // Une méthode retirée de la liste du jeu reste affichée pour les chasses déjà créées avec.
@@ -18,7 +21,7 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
 
   const changeGame = id => {
     const ms = gameMethods(id);
-    const next = ms.some(m => m.id === value.method) ? value.method : ms[0].id;
+    const next = methodFor ? methodFor(id, value.method) : ms.some(m => m.id === value.method) ? value.method : ms[0].id;
     onChange({ game: id, method: next, opts: {}, step: METHOD_BY_ID[next]?.step || 1, ...(charmFor ? { charm: charmFor(id) } : {}) });
   };
 
@@ -49,7 +52,7 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
               <div className="flex gap-1.5">
                 {o.values.map(([v, label]) => (
                   <button key={v} type="button" onClick={() => setOpt(o.id, v)} aria-pressed={(opts[o.id] ?? o.default ?? 0) === v}
-                    className={`flex-1 min-h-10 rounded-xl border text-xs font-bold ${(opts[o.id] ?? o.default ?? 0) === v ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
+                    className={`flex-1 min-h-11 rounded-xl border text-xs font-bold ${(opts[o.id] ?? o.default ?? 0) === v ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
                     {label}
                   </button>
                 ))}
@@ -61,12 +64,12 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
 
       <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-950 border border-amber-500/30">
         <div className="shrink-0 text-center">
-          <div className="text-[10px] font-bold uppercase text-slate-500">{dynamic ? 'Départ' : 'Taux'}</div>
+          <div className="text-[10px] font-bold uppercase text-slate-400">{dynamic ? 'Départ' : 'Taux'}</div>
           <div className="text-lg font-black font-mono text-amber-400">{fmtOdds(oddsAt(value, 0))}</div>
         </div>
         {dynamic && (
           <div className="shrink-0 text-center">
-            <div className="text-[10px] font-bold uppercase text-slate-500">Max ({method.chain}+)</div>
+            <div className="text-[10px] font-bold uppercase text-slate-400">Max ({method.chain}+)</div>
             <div className="text-lg font-black font-mono text-emerald-400">{fmtOdds(oddsAt(value, method.chain))}</div>
           </div>
         )}

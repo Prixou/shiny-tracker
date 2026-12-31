@@ -1,0 +1,91 @@
+import { test, expect } from './fixtures.js';
+
+// « Nouvelle chasse » : meilleures options d'un appui, méthode toujours possible, retour au Pokémon précédent.
+
+const sheet = page => page.getByRole('dialog', { name: 'Nouvelle chasse' });
+const game = page => sheet(page).locator('select').first();
+const method = page => sheet(page).getByLabel('Méthode');
+const options = page => sheet(page).getByRole('region', { name: 'Meilleures options' }).getByRole('button');
+
+async function pick(page, name) {
+  await sheet(page).getByPlaceholder('Rechercher le Pokémon ciblé…').fill(name);
+  await sheet(page).getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+}
+
+test('Meilleures options : un appui remplit le jeu, la méthode et les réglages', async ({ page, seed }) => {
+  await seed({ settings: { defaultGame: 'xy', charmGames: { bdsp: true } } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Lancer une chasse' }).click();
+  await pick(page, 'Kangourex');
+  // Kangourex ne se pêche pas : le jeu principal propose une méthode qui marche.
+  await expect(game(page)).toHaveValue('xy');
+  await expect(method(page)).toHaveValue('radar');
+  await expect(options(page)).toHaveCount(3);
+
+  const bdsp = options(page).filter({ hasText: 'Diamant Étincelant' });
+  await expect(bdsp).toContainText('Charme Chroma');
+  await expect(bdsp).toHaveAttribute('aria-pressed', 'false');
+  await bdsp.click();
+  await expect(bdsp).toHaveAttribute('aria-pressed', 'true');
+  await expect(game(page)).toHaveValue('bdsp');
+  await expect(method(page)).toHaveValue('radar');
+  await expect(sheet(page).getByRole('switch', { name: /Charme Chroma/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet(page).getByText('n\'apparaît pas')).toHaveCount(0);
+
+  await sheet(page).getByRole('button', { name: 'Lancer la chasse' }).click();
+  await expect(page.getByRole('heading', { name: 'Kangourex', level: 2 })).toBeVisible();
+  await expect(page.locator('main')).toContainText('DEPS · 📡 Poké Radar');
+});
+
+test('Changer de jeu propose une méthode possible ; une méthode sans lieu connu est signalée', async ({ page }) => {
+  await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
+  await pick(page, 'Kangourex');
+  await game(page).selectOption('xy');
+  await expect(method(page)).toHaveValue('radar');
+  await method(page).selectOption('chain_fishing');
+  await expect(sheet(page).getByText('« Pêche à la chaîne » : aucun lieu connu pour Kangourex dans XY')).toBeVisible();
+  // Méthode présente et possible dans l'autre jeu : gardée.
+  await method(page).selectOption('masuda');
+  await expect(sheet(page).getByText('aucun lieu connu')).toHaveCount(0);
+  await game(page).selectOption('swsh');
+  await expect(method(page)).toHaveValue('masuda');
+});
+
+test('Méthode d\'un tuto qui ne convient pas au Pokémon choisi : une autre est proposée, et c\'est dit', async ({ page }) => {
+  await page.goto('/?tab=tools');
+  await page.getByRole('tab', { name: 'Tutos' }).click();
+  await page.getByRole('button', { name: /Pêche à la chaîne/ }).click();
+  await page.getByRole('dialog', { name: /Pêche à la chaîne/ }).getByRole('button', { name: 'Chasser avec cette méthode' }).click();
+  await pick(page, 'Kangourex');
+  await expect(method(page)).toHaveValue('radar');
+  await expect(sheet(page).getByText(/aucun lieu connu pour Kangourex dans XY.*Une autre méthode est proposée/)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Changer de Pokémon' }).click();
+  await pick(page, 'Magicarpe');
+  await expect(method(page)).toHaveValue('chain_fishing');
+  await expect(sheet(page).getByText('Une autre méthode')).toHaveCount(0);
+});
+
+test('« Changer de Pokémon » puis Retour : le choix précédent est intact', async ({ page }) => {
+  await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
+  await pick(page, 'Évoli');
+  await game(page).selectOption('swsh');
+  await sheet(page).getByLabel('Compteur de départ').fill('12');
+  const change = sheet(page).getByRole('button', { name: 'Changer de Pokémon' });
+  await change.click();
+  await expect(sheet(page).getByPlaceholder('Rechercher le Pokémon ciblé…')).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toContainText('Évoli');
+  await expect(game(page)).toHaveValue('swsh');
+  await expect(sheet(page).getByLabel('Compteur de départ')).toHaveValue('12');
+  // Même chose avec le bouton « Garder ».
+  await change.click();
+  await sheet(page).getByRole('button', { name: 'Garder Évoli' }).click();
+  await expect(game(page)).toHaveValue('swsh');
+  // Un autre Pokémon : le jeu choisi à la main reste s'il lui convient.
+  await change.click();
+  await pick(page, 'Pikachu');
+  await expect(sheet(page)).toContainText('Pikachu');
+  await expect(game(page)).toHaveValue('swsh');
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
