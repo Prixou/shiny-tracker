@@ -40,7 +40,7 @@ export default function EncountersSection({ pokemon }) {
               <span className="flex items-center gap-1 text-xs text-slate-400 shrink-0">{list.length} lieu{list.length > 1 ? 'x' : ''}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} /></span>
             </button>
             {open && list[0].chance > 0 && (
-              <p className="px-3 pb-2 text-[11px] text-slate-400">%&nbsp;: chance d'apparition au meilleur moment (heure, météo…).</p>
+              <p className="px-3 pb-2 text-[11px] text-slate-400">%&nbsp;: chance d'apparition au meilleur moment.</p>
             )}
             {open && (
               <ul className="border-t border-slate-800 divide-y divide-slate-800/70">
@@ -54,8 +54,12 @@ export default function EncountersSection({ pokemon }) {
                         {!canShine(g, r.mode, placeKey(pokemon)) && <span className="ml-1.5 text-rose-300">jamais shiny</span>}
                         {alwaysShiny(g, r.mode, placeKey(pokemon), r.name) && <span className="ml-1.5 text-amber-300">toujours shiny</span>}
                       </span>
-                      <span className="shrink-0 flex items-center gap-1 font-mono text-slate-400">
-                        {r.chance > 0 && `${r.chance}\u00a0%`}<ChevronRight className="w-4 h-4 text-slate-400" />
+                      <span className="shrink-0 flex items-center gap-1 text-slate-400">
+                        <span className="max-w-28 text-right text-[11px] leading-snug">
+                          {r.chance > 0 && <span className="block font-mono text-xs">{r.chance}&nbsp;%</span>}
+                          {r.when}
+                        </span>
+                        <ChevronRight className="w-4 h-4" />
                       </span>
                     </button>
                   </li>

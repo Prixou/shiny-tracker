@@ -82,11 +82,11 @@ export async function addPokeApiPlaces(places, list) {
       table: `${e.location_area.name}|${vd.version.name}|${d.method.name}`
     }));
   })));
-  const chances = new Map(); // table → chance de chaque Pokémon
+  const chances = new Map(); // table → chance de chaque Pokémon et son moment
   for (const [table, slots] of Map.groupBy(rows, r => r.table)) {
     if (hasTable(slots[0].game, slots[0].method)) chances.set(table, chancesOf(slots));
   }
   for (const { key, game, place, method, min, max, table, version } of rows) {
-    places.add(key, game, place, method, min, max, { chance: chances.get(table)?.get(key), version });
+    places.add(key, game, place, method, min, max, { ...chances.get(table)?.get(key), version });
   }
 }

@@ -10,6 +10,12 @@ import { RetryNotice, Sheet, Sprite } from '../../ui/index.js';
 // Ordre d'affichage : shiny manquants d'abord, puis déjà obtenus, puis ceux qui ne peuvent pas être shiny ici.
 const rank = (e, shinies, huntable) => (huntable && isMissingHere(e, shinies) ? 0 : shinies[e.p.key] ? 1 : 2);
 
+/** « Surf · Nv. 20–30 · 40 % (la nuit) · Épée » */
+const describe = e => [
+  ...e.methods, `Nv. ${e.minLevel === e.maxLevel ? e.minLevel : `${e.minLevel}–${e.maxLevel}`}`,
+  e.chance > 0 && `${e.chance}\u00a0%${e.when && ` (${e.when})`}`, e.versions?.join(', ')
+].filter(Boolean).join(' · ');
+
 /** Pokémon d'une zone d'un jeu : shiny manquants en premier, fiche et chasse pré-réglée d'un geste. */
 export default function ZoneSheet({ gameId, zoneName, onClose }) {
   const data = useEncounters();
@@ -45,9 +51,7 @@ export default function ZoneSheet({ gameId, zoneName, onClose }) {
                         : missing ? <span className="w-2 h-2 shrink-0 rounded-full bg-amber-400" aria-label="Shiny manquant" />
                           : huntable ? <Lock className="w-3.5 h-3.5 shrink-0 text-rose-400" aria-label="Jamais shiny ici" /> : null}
                     </span>
-                    <span className="block text-[11px] text-slate-400 truncate">
-                      {e.methods.join(' · ')} · Nv. {e.minLevel === e.maxLevel ? e.minLevel : `${e.minLevel}–${e.maxLevel}`}{e.chance ? ` · ${e.chance}\u00a0%` : ''}{e.versions ? ` · ${e.versions.join(', ')}` : ''}
-                    </span>
+                    <span className="block text-[11px] text-slate-400 truncate">{describe(e)}</span>
                   </span>
                 </button>
                 {missing && (

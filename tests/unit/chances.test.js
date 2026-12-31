@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { chancesOf } from '../../scripts/data/chances.mjs';
+import { conditionName } from '../../scripts/data/conditions.mjs';
 import { getPokemon } from '../../src/data/pokedex.js';
 import { placesOf } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
-const chance = (key, game, place, mode) => placesOf(data, getPokemon(key))[game].find(r => r.name === place && r.mode === mode).chance;
+const row = (key, game, place, mode) => placesOf(data, getPokemon(key))[game].find(r => r.name === place && r.mode === mode);
+const chance = (...where) => row(...where).chance;
 
 describe('chance d\'apparition', () => {
   it('jamais plus de 100 %', () => {
@@ -25,6 +27,15 @@ describe('chance d\'apparition', () => {
     expect(rods).toEqual([85, 40, 20]); // Magicarpe : chaque canne a la sienne
   });
 
+  it('dit quand la chance est vraie, sauf si c\'est tout le temps', () => {
+    expect(row('16', 'frlg', 'Route 1', 'walk').when).toBe(''); // Roucool
+    expect(row('19', 'gsc', 'Route 38', 'walk').when).toBe('la nuit'); // Rattata
+    expect(row('193', 'gsc', 'Route 35', 'walk').when).toBe('apparition massive'); // Yanma
+    expect(row('29', 'dpp', 'Route 201', 'walk').when).toBe('Poké Radar'); // Nidoran♀
+    expect(row('311', 'hgss', 'Route 29', 'walk').when).toBe('Son Hoenn'); // Posipi
+    expect(row('37', 'swsh', 'Plaine Verdoyante', 'overworld').when).toBe('plein soleil'); // Goupix
+  });
+
   it('rien pour une rencontre fixe, ni quand la source ne donne pas une vraie chance (Let\'s Go)', () => {
     expect(chance('100', 'gsc', 'Repaire Rocket d\'Acajou', 'static')).toBe(0); // Voltorbe
     expect(data.encounters['16'].filter(r => data.games[r[0]] === 'letsgo').map(r => r[5])).toEqual(expect.arrayContaining([0]));
@@ -37,7 +48,19 @@ describe('chance d\'apparition', () => {
       { key: '19', chance: 30, conditions: ['time-morning', 'time-day'] },
       { key: '163', chance: 90, conditions: ['time-night'] }
     ]);
-    expect(Object.fromEntries(chances)).toEqual({ 16: 70, 19: 30, 163: 90 });
+    expect(Object.fromEntries(chances)).toEqual({
+      16: { chance: 70, when: 'sauf la nuit' }, 19: { chance: 30, when: 'sauf la nuit' }, 163: { chance: 90, when: 'la nuit' }
+    });
+  });
+
+  it('une condition qui ne change rien n\'est pas citée', () => {
+    const slot = (key, chance, ...conditions) => ({ key, chance, conditions });
+    const swarm = [slot('19', 60, 'swarm-no'), slot('193', 60, 'swarm-yes')];
+    const chances = chancesOf([...swarm, slot('16', 40, 'time-day'), slot('163', 40, 'time-night')]);
+    expect(Object.fromEntries(chances)).toEqual({
+      19: { chance: 60, when: '' }, 193: { chance: 60, when: 'apparition massive' },
+      16: { chance: 40, when: 'en journée' }, 163: { chance: 40, when: 'la nuit' }
+    });
   });
 
   it('une table incomplète ne donne aucune chance', () => {
@@ -45,6 +68,19 @@ describe('chance d\'apparition', () => {
       { key: '16', chance: 100, conditions: ['season-spring'] },
       { key: '19', chance: 40, conditions: ['season-winter'] }
     ];
-    expect(Object.fromEntries(chancesOf(slots))).toEqual({ 16: 100 });
+    expect(Object.fromEntries(chancesOf(slots))).toEqual({ 16: { chance: 100, when: '' } });
+  });
+});
+
+describe('conditions en français', () => {
+  it('courtes, et rien pour la situation ordinaire', () => {
+    const times = ['time-morning', 'time-day', 'time-night'];
+    const weather = ['weather-normal', 'weather-raining', 'weather-snowing', 'weather-thunderstorm', 'weather-fog'];
+    expect(conditionName(times, times)).toBe('');
+    expect(conditionName(['swarm-no'], ['swarm-yes', 'swarm-no'])).toBe('');
+    expect(conditionName(['weather-normal', 'weather-raining'], weather)).toBe('');
+    expect(conditionName(['time-morning', 'time-day'], times)).toBe('sauf la nuit');
+    expect(conditionName(['weather-thunderstorm', 'weather-raining'], weather)).toBe('pluie ou orage');
+    expect(conditionName(['weather-thunderstorm', 'weather-raining', 'weather-fog'], weather)).toBe('selon la météo');
   });
 });

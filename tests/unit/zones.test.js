@@ -37,6 +37,12 @@ describe('explorateur par zones', () => {
     expect(ids).toEqual([...ids].sort((a, b) => a - b));
   });
 
+  it('la meilleure chance de la zone garde sa condition', () => {
+    const at = (game, name, key) => zone(game, name).encounters.find(e => e.p.key === key);
+    expect(at('hgss', 'Route 30', '129')).toMatchObject({ chance: 85, when: '' }); // Magicarpe, à la Canne
+    expect(at('gsc', 'Route 38', '19')).toMatchObject({ chance: 40, when: 'la nuit' }); // Rattata
+  });
+
   it('affiche la forme régionale dans les jeux qui la remplacent', () => {
     const usumKeys = zonesOf(data, 'usum').flatMap(keys);
     expect(usumKeys).toContain('19-alola'); // Rattata d'Alola dans Ultra-Soleil / Ultra-Lune
