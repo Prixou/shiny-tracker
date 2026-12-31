@@ -2,10 +2,12 @@
 /** @import { BestOption, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { femaleNote, femaleShare } from '../data/females.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { DEFAULT_PACE } from '../data/pace.js';
+import { getPokemon } from '../data/pokedex.js';
 import { frSpaces } from '../lib/format.js';
 import { ancestorsOf, evolutionPath } from './family.js';
 import { classicOptions } from './options/classic.js';
@@ -85,17 +87,20 @@ const VIA_MARGIN = 1.5;
 function viaOptions(p, own, optionsOf) {
   const out = [];
   const seen = new Set();
+  const females = femaleShare(p);
   const limit = game => Math.min(...own.filter(o => o.game === game).map(o => optionRank(o) / (isEgg(o) ? 1 : VIA_MARGIN)));
   for (const from of ancestorsOf(p)) {
+    const hunted = (females > 1 && getPokemon(`${from.key}-f`)) || from;
     for (const o of optionsOf(from)) {
       const path = isEgg(o) || isLockedIn(p, o.game) ? null : evolutionPath(from, p, o.game);
       // La pré-évolution la plus proche suffit : inutile de répéter la même méthode pour le stade d'avant.
       const id = `${o.game}|${o.cfg.method}|${Math.round(o.odds)}`;
-      if (!path?.wild || optionRank(o) * path.share > limit(o.game) || seen.has(id)) continue;
+      if (!path?.wild || optionRank(o) * path.share * females > limit(o.game) || seen.has(id)) continue;
       seen.add(id);
+      const share = path.share * females;
       const trade = path.trade ? 'Il évolue par échange : fais-le revenir ensuite, il garde ton ID.' : null;
-      const note = frSpaces([...path.notes, trade, o.note].filter(Boolean).join(' ')) || null;
-      out.push({ ...o, via: from.key, label: frSpaces(`${from.name} : ${o.label}, puis évolution`), note, ...(path.share > 1 ? { share: path.share } : {}) });
+      const note = frSpaces([...path.notes, trade, o.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ')) || null;
+      out.push({ ...o, via: hunted.key, label: frSpaces(`${hunted.name} : ${o.label}, puis évolution`), note, ...(share > 1 ? { share } : {}) });
     }
   }
   return out;

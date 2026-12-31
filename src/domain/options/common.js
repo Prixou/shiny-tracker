@@ -4,6 +4,7 @@
 /** @import { Pokemon } from '../../data/pokedex.js' */
 import { encounterMethodName, GIFT_MODES, isWildMode, RESET_MODES } from '../../data/encounterMethods.js';
 import { INCENSE_BABIES } from '../../data/evolutions.js';
+import { femaleVersions, isFemale } from '../../data/females.js';
 import { GUARANTEED, KEY_ITEMS, ODD_EGG } from '../../data/fixed.js';
 import { GAMES, GAME_BY_ID } from '../../data/games.js';
 import { eggOf, evolutionPath, needsEverstone } from '../family.js';
@@ -108,7 +109,7 @@ export function plainOptions(ctx) {
  * @returns {BestOption[]}
  */
 export function guaranteedOptions(p, data) {
-  const gifts = GUARANTEED.filter(x => x.key === placeKey(p));
+  const gifts = GUARANTEED.filter(x => x.key === placeKey(p) && !(isFemale(p) && femaleVersions(x.game, 'gift', p.baseId) === 0));
   if (!gifts.length) return [];
   const { add, options } = optionContext(p, data, {});
   for (const g of gifts) {

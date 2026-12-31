@@ -2,6 +2,7 @@
 /** @import { EncounterData } from './types.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { NO_SHINY_MODES } from '../data/encounterMethods.js';
+import { femaleVersions, isFemale } from '../data/females.js';
 import { neverShiny } from '../data/fixed.js';
 import { GAME_BY_ID } from '../data/games.js';
 
@@ -15,7 +16,7 @@ import { GAME_BY_ID } from '../data/games.js';
  * @property {number} versions Versions concernées (bits, dans l'ordre de `versions`), 0 : toutes.
  */
 
-/** Une forme régionale a ses propres lieux ; une variante (femelle, forme…) a ceux de son espèce. */
+/** Une forme régionale a ses propres lieux ; une variante (femelle, forme…) a ceux de son espèce, au genre près (placesOf). */
 export const placeKey = p => (p.isForm ? p.key : String(p.baseId));
 
 /** @type {WeakMap<EncounterData, Map<string, Record<string, Place[]>>>} */
@@ -30,12 +31,15 @@ export function placesOf(data, p) {
   if (!data?.encounters) return {};
   if (!known.has(data)) known.set(data, new Map());
   const cache = known.get(data);
-  const key = placeKey(p);
+  const key = isFemale(p) ? p.key : placeKey(p);
   if (!cache.has(key)) {
     /** @type {Record<string, Place[]>} */
     const byGame = {};
-    for (const [g, loc, m, min, max, chance, versions] of data.encounters[key] || []) {
-      (byGame[data.games[g]] ||= []).push({ name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, versions: versions || 0 });
+    for (const [g, loc, m, min, max, chance, versions] of data.encounters[placeKey(p)] || []) {
+      const [game, mode] = [data.games[g], data.methods[m]];
+      const females = isFemale(p) ? femaleVersions(game, mode, p.baseId) : undefined;
+      if (females === 0) continue; // toujours un mâle
+      (byGame[game] ||= []).push({ name: data.locations[loc], mode, min, max, chance: chance || 0, versions: females ?? versions ?? 0 });
     }
     cache.set(key, byGame);
   }
