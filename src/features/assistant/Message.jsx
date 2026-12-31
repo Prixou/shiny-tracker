@@ -1,10 +1,11 @@
 import { memo } from 'react';
 import { Sparkles, AlertTriangle, Globe, ExternalLink, RotateCcw, ArrowDown } from 'lucide-react';
+import { frSpaces } from '../../lib/format.js';
 import { describeUsage } from '../../services/ai/usage.js';
 import RichText from './RichText.jsx';
 import CaptureCard from './CaptureCard.jsx';
 import { ChangeCard, HuntCard } from './cards.jsx';
-import { frSpaces, safeUrl } from './markdown.js';
+import { safeUrl } from './markdown.js';
 
 // Ce qu'affiche la réponse pendant qu'un outil travaille.
 const TOOL_LABELS = {

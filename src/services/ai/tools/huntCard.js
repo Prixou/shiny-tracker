@@ -6,15 +6,13 @@
 import { gamesFor, isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID, oddsAt } from '../../../data/methods.js';
-import { bestOptionsPrefs, hasCharm } from '../../../domain/settings.js';
+import { canHuntWith } from '../../../domain/newHunt.js';
+import { hasCharm, huntPrefs } from '../../../domain/settings.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
 import { aboutForm, huntedSpecies, optionsIn, preEvolution } from './options.js';
 import { methodsText, resolveGame, resolveMethod } from './resolve.js';
-
-// Méthodes dont l'app connaît tous les Pokémon possibles : s'il n'y est pas, la chasse est impossible.
-const COMPLETE = new Set(['friend_safari', 'radar', 'chain_fishing', 'sos', 'masuda']);
 
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
 const NO_OPTIONS = { advised: [], known: [], elsewhere: [] };
@@ -53,8 +51,7 @@ export const proposerChasse = {
     const p = resolveOne(args.pokemon);
     const g = resolveGame(args.jeu);
     const method = args.methode ? resolveMethod(args.methode, g) : null;
-    // Pour préparer une chasse, le Charme Chroma ne compte que si l'utilisateur l'a.
-    const prefs = { ...bestOptionsPrefs(s.settings), charmFor: id => hasCharm(s.settings, id) };
+    const prefs = huntPrefs(s.settings);
     const data = await loadEncounters().catch(() => null);
     const species = huntedSpecies(p);
     const { advised, known, elsewhere } = data ? optionsIn(species, g.id, data, prefs) : NO_OPTIONS;
@@ -72,15 +69,17 @@ export const proposerChasse = {
     }
     const option = method ? known.find(o => o.cfg.method === method.id) : advised[0];
     if (!option && !method) throw new Error(whyNone(p, g, known, prefs.hidden) + others);
-    if (!option && method.eggs && !species.canBreed) throw new Error(`${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}.${others}`);
-    if (!option && data && COMPLETE.has(method.id)) {
-      throw new Error(`${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.${others}`);
+    // Même règle que « Nouvelle chasse » ; null : l'app ne connaît pas tous les Pokémon de cette méthode (cadeaux, évènements…).
+    const possibleHere = option ? true : canHuntWith(p, { game: g.id, method: method.id }, data);
+    if (possibleHere === false) {
+      throw new Error(method.eggs && !species.canBreed
+        ? `${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}.${others}`
+        : `${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.${others}`);
     }
 
     const cfg = option?.cfg || { game: g.id, method: method.id, opts: {}, charm: hasCharm(s.settings, g.id) };
     const shown = METHOD_BY_ID[cfg.method];
-    // Des œufs sans Masuda ne sont pas une option de l'app, mais tout Pokémon qui se reproduit en donne.
-    const confirmed = !!option || !!method.eggs;
+    const confirmed = !!possibleHere;
     const from = preEvolution(option);
     const target = from || p;
     onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, label: args.resume || null, confirmed });

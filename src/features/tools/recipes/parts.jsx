@@ -1,30 +1,10 @@
 import { BadgeCheck, Calculator, BookOpen } from 'lucide-react';
 import { TYPE_BY_ID } from '../../../data/constants.js';
+import { RECIPE_FROM, powerText } from '../../../domain/recipes.js';
 import { normalize } from '../../../lib/text.js';
-import { oddsAt } from '../../../data/methods.js';
-import { fmtOdds } from '../../../lib/format.js';
-
-const POWER_LABEL = {
-  rencontre: 'Rencontre', capture: 'Capture', geante: 'Géante', minuscule: 'Minuscule', raid: 'Raid',
-  experience: 'Expérience', echantillons: 'Échantillons', oeuf: 'Œuf', insigne: 'Insigne', brillance: 'Brillance'
-};
-const WHERE = {
-  sandwicherie: 'donnée par un homme dans une sandwicherie',
-  maman: 'donnée par ta mère, à la maison',
-  sushi: 'donnée par un amateur de sushis, au Lac Asrol'
-};
-
-/**
- * Taux en apparition massive d'ÉV après 60 KO, calculé par le moteur de l'app (jamais écrit à la main).
- * @param {{ charm?: boolean, sparkling?: number }} options
- */
-export const outbreakOdds = ({ charm = false, sparkling = 0 }) => fmtOdds(oddsAt({ game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling }, charm }, 60));
 
 /** Charme compté ou non dans le taux qui suit, d'après les Réglages. */
 export const charmNote = charm => (charm ? 'Avec ton Charme Chroma' : 'Sans Charme Chroma');
-
-/** « Rencontre Électrik Nv. 2 » */
-export const powerText = p => `${POWER_LABEL[p.power] || p.power}${p.type ? ` ${TYPE_BY_ID[p.type]?.name || p.type}` : ''} Nv. ${p.level}`;
 
 /** Une recette correspond-elle à la recherche (type ou ingrédient) ? */
 export const matches = (query, typeId, ...lists) => !query || normalize(TYPE_BY_ID[typeId]?.name || '').includes(query)
@@ -75,5 +55,5 @@ export function SourceBadge({ recipe }) {
 
 /** Nom et provenance d'une recette du jeu. */
 export const RecipeName = ({ recipe }) => (
-  <div className="text-xs text-slate-400">«&nbsp;{recipe.name}&nbsp;», {WHERE[recipe.where]}</div>
+  <div className="text-xs text-slate-400">«&nbsp;{recipe.name}&nbsp;», {RECIPE_FROM[recipe.where]}</div>
 );

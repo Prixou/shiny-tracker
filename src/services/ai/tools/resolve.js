@@ -158,9 +158,17 @@ export function resolveMethod(query, game, { other: withOther = false } = {}) {
 }
 
 /* ---------- Balls et consoles ---------- */
-const BALL_CHOICES = POKE_BALLS.map(b => ({ item: b, id: b.id, label: b.name, names: [b.id, b.name] }));
-/** @param {string} query */
-export const resolveBall = query => pick(query, BALL_CHOICES, { unknown: 'Ball inconnue', vague: 'Ball à préciser' });
+const BALL_CHOICES = POKE_BALLS.map(b => ({ item: b, id: b.id, label: b.name, names: [b.id, b.name, bare(b.name)] }));
+// Légendes Arceus a ses propres Balls (`hisui`), absentes des autres jeux : « Hyper Ball » y désigne la sienne.
+const ballsOf = game => BALL_CHOICES.filter(c => ('hisui' in c.item) === (game?.id === 'pla'));
+/**
+ * @param {string} query
+ * @param {Game} [game] Jeu de la capture : ses Balls passent d'abord.
+ */
+export function resolveBall(query, game) {
+  const own = ballsOf(game);
+  return pick(query, search(String(query ?? ''), own).length ? own : BALL_CHOICES, { unknown: 'Ball inconnue', vague: 'Ball à préciser' });
+}
 
 const PLATFORM_CHOICES = [
   { id: 'switch', label: 'Switch', names: ['Switch', 'Switch 2', 'Switch Lite'] },

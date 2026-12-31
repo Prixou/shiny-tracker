@@ -2,28 +2,24 @@ import { useState } from 'react';
 import { Vibrate, Volume2, Sun, PauseCircle, Palette, ShieldAlert, AlertTriangle, Sparkles, Trash2, Info, Layers, Film, ListPlus, Gamepad2, ChevronRight } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { MAIN_DEX, POKEDEX } from '../../data/pokedex.js';
+import EraseSheet from '../backup/EraseSheet.jsx';
 import ListsSheet from '../lists/ListsSheet.jsx';
 import AppVersion from './AppVersion.jsx';
 import MyGamesSheet from './MyGamesSheet.jsx';
 import HiddenMethodsField from './HiddenMethodsField.jsx';
 import { feedback } from '../../lib/feedback.js';
-import { Toggle, Field, Segmented, useConfirm, GameOptions } from '../../ui/index.js';
+import { Toggle, Field, Segmented, GameOptions } from '../../ui/index.js';
 
 export default function SettingsTool() {
   const settings = useAppState(s => s.settings);
-  const { setSettings, resetAll } = useActions();
-  const confirm = useConfirm();
+  const { setSettings } = useActions();
   const [showLists, setShowLists] = useState(false);
   const [showGames, setShowGames] = useState(false);
+  const [isErasing, setIsErasing] = useState(false);
   const myCount = settings.myGames?.length || 0;
   const charmCount = Object.values(settings.charmGames || {}).filter(Boolean).length;
   const wakeLockSupported = 'wakeLock' in navigator;
   const vibrateSupported = 'vibrate' in navigator;
-
-  const reset = async () => {
-    const ok = await confirm({ title: 'Tout effacer\u00a0?', message: 'Tous tes shiny, chasses, listes et réglages seront supprimés de cet appareil. Tu pourras annuler juste après, mais fais une sauvegarde avant si besoin.', confirmLabel: 'Tout effacer', danger: true });
-    if (ok) resetAll();
-  };
 
   return (
     <div className="space-y-4">
@@ -83,10 +79,11 @@ export default function SettingsTool() {
           Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company&nbsp;; application de fan non officielle.
         </p>
         <button className="btn-secondary w-full" onClick={() => setShowLists(true)}><ListPlus className="w-4 h-4" /> Gérer mes listes</button>
-        <button className="btn-secondary w-full text-rose-300" onClick={reset}><Trash2 className="w-4 h-4" /> Effacer toutes les données</button>
+        <button className="btn-secondary w-full text-rose-300" onClick={() => setIsErasing(true)}><Trash2 className="w-4 h-4" /> Effacer mes données</button>
       </section>
       <ListsSheet open={showLists} onClose={() => setShowLists(false)} />
       <MyGamesSheet open={showGames} onClose={() => setShowGames(false)} />
+      <EraseSheet open={isErasing} onClose={() => setIsErasing(false)} />
     </div>
   );
 }

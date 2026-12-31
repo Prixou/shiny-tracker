@@ -3,7 +3,8 @@ import { TYPE_BY_ID } from '../../../data/constants.js';
 import { ENCOUNTER_SANDWICHES, EGG_SANDWICHES } from '../../../data/sandwiches.js';
 import { hasCharm } from '../../../domain/settings.js';
 import { TypeBadge } from '../../../ui/index.js';
-import { Ingredients, Powers, RecipeName, SourceBadge, charmNote, matches, outbreakOdds } from './parts.jsx';
+import { outbreakOdds } from '../../../domain/recipes.js';
+import { Ingredients, Powers, RecipeName, SourceBadge, charmNote, matches } from './parts.jsx';
 
 /** Une recette (du jeu ou libre) avec sa provenance. */
 function Recipe({ recipe, title, target }) {

@@ -4,7 +4,7 @@
 /** @import { Settings } from './settings.js' */
 /** @import { Catch, OddsConfig } from './types.js' */
 import { EVENTS_UPDATED, EVENT_TYPES, eventEnd, eventStatus } from '../data/events.js';
-import { isLockedIn } from '../data/games.js';
+import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID, oddsAt } from '../data/methods.js';
 import { getPokemon } from '../data/pokedex.js';
 import { NBSP, daysUntil, todayIso } from '../lib/format.js';
@@ -57,6 +57,13 @@ export function eventBadge(e) {
   if (e.stars) return { label: `Raid ${e.stars}★`, shiny: false };
   return { label: e.home ? 'Cadeau HOME' : EVENT_TYPES[e.type].label, shiny: false };
 }
+
+/**
+ * Où ça se passe : un jeu, Pokémon HOME, ou plusieurs jeux à la fois.
+ * @param {GameEvent} e
+ * @returns {string}
+ */
+export const eventPlace = e => (e.game !== 'other' ? GAME_BY_ID[e.game].short : e.home ? 'Pokémon HOME' : 'Plusieurs jeux');
 
 const isDay = iso => iso.length === 10;
 // Une date sans heure est la même partout ; un instant s'affiche à l'heure du téléphone.

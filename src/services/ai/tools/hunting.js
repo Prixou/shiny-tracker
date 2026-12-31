@@ -8,7 +8,8 @@ import { gameMethods, oddsAt } from '../../../data/methods.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
-import { bankDaysLeft, bankPriorities, homeTransfer } from '../../../domain/bank.js';
+import { EXCLUSIVE_NOTES, bankDaysLeft, bankPriorities, homeTransfer } from '../../../domain/bank.js';
+import { whyNoHunt } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
@@ -49,11 +50,11 @@ function describeOption(o) {
  * @returns {string | undefined}
  */
 function aboutOptions(p, species, { mine, others }) {
-  if (p.isShinyLocked) return 'Shiny Lock dans tous les jeux : seule une distribution officielle peut le donner en shiny.';
+  if (p.isShinyLocked) return whyNoHunt(p);
   return [
     aboutForm(p, species),
     !mine.length && (others.length ? 'Aucune option dans ses jeux.'
-      : 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste un évènement, un échange ou l\'évolution d\'un autre shiny.')
+      : whyNoHunt(species) || 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste un évènement, un échange ou l\'évolution d\'un autre shiny.')
   ].filter(Boolean).join(' ') || undefined;
 }
 
@@ -145,7 +146,8 @@ export const prioritesBanque = {
       jeu_non_possede: e.notOwned || undefined,
       meilleur_switch: e.switchBest ? `${GAME_BY_ID[e.switchBest.game]?.short} · ${fmtOdds(e.switchBest.odds)}`
         : e.switchElsewhere ? `aucun dans ses jeux (possible dans ${GAME_BY_ID[e.switchElsewhere.game]?.short} · ${fmtOdds(e.switchElsewhere.odds)})` : 'aucun jeu Switch',
-      gain: Number.isFinite(e.gain) ? `×${Math.round(e.gain * 10) / 10}` : 'seul moyen'
+      gain: Number.isFinite(e.gain) ? `×${Math.round(e.gain * 10) / 10}` : e.switchElsewhere ? 'seul moyen dans ses jeux' : 'seul moyen',
+      remarque: (!e.switchBest && !e.switchElsewhere && EXCLUSIVE_NOTES[e.p.key]) || undefined
     });
     return {
       jours_restants: bankDaysLeft(),

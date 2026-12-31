@@ -5,12 +5,11 @@ import { BALL_BY_ID } from '../../data/constants.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { countOf, formatDate } from '../../lib/format.js';
+import { countOf, formatDate, frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { BallIcon, Sprite } from '../../ui/index.js';
 import { applyCard } from './cardStatus.js';
 import CardFooter from './CardFooter.jsx';
-import { frSpaces } from './markdown.js';
 
 /** Capture dictée à l'assistant : montre tout ce qui sera enregistré, et n'écrit rien avant « Enregistrer ». */
 export default function CaptureCard({ action, onChange }) {

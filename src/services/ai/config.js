@@ -8,7 +8,7 @@ export const PROVIDERS = {
     name: 'Gemini',
     badge: 'Gratuit',
     keyUrl: 'https://aistudio.google.com/apikey',
-    keyHint: 'Commence par « AIza » ou « AQ. »',
+    keyHint: 'Commence par «\u00a0AIza\u00a0» ou «\u00a0AQ.\u00a0»',
     // Modèle choisi par défaut si la liste des modèles n'a pas pu être lue.
     defaultModel: 'gemini-flash-lite-latest',
     note: 'Clé gratuite créée sur Google AI Studio avec ton compte Google, sans carte bancaire. Quota limité par jour (environ 500 requêtes en Flash-Lite, une vingtaine en Flash). Sur l\'offre gratuite, Google peut utiliser tes questions pour améliorer ses produits, et la recherche web n\'est pas disponible.'
@@ -18,7 +18,7 @@ export const PROVIDERS = {
     name: 'Claude',
     badge: 'Payant',
     keyUrl: 'https://console.anthropic.com/settings/keys',
-    keyHint: 'Commence par « sk-ant- »',
+    keyHint: 'Commence par «\u00a0sk-ant-\u00a0»',
     defaultModel: 'claude-opus-5-5',
     note: 'Clé API créée sur la console Anthropic, avec des crédits prépayés (séparés de l\'abonnement Claude). Tes questions ne servent pas à entraîner les modèles.'
   }

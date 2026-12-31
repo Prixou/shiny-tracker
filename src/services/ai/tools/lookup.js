@@ -4,6 +4,7 @@ import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGION_BY_ID, TYPE_BY_ID } from '../../../data/constants.js';
 import { huntTotal, huntOdds, huntChance, huntElapsed } from '../../../domain/hunt.js';
+import { searchPokemon } from '../../../domain/search.js';
 import { normalize } from '../../../lib/text.js';
 import { fmtOdds, formatDuration } from '../../../lib/format.js';
 
@@ -24,7 +25,7 @@ export function findPokemon(query, { all = false } = {}) {
   const n = normalize(q);
   const exact = pool.filter(p => normalize(p.name) === n || normalize(p.enName) === n);
   if (exact.length) return exact.slice(0, 5);
-  return pool.filter(p => p.search.includes(n)).slice(0, 5);
+  return searchPokemon(pool, q).slice(0, 5);
 }
 
 /** Un seul Pokémon, ou une erreur explicite pour le modèle. */

@@ -6,6 +6,7 @@ import { GAMES, GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { REGIONS } from '../../data/constants.js';
 import { EVENTS, EVENTS_UPDATED, eventStatus } from '../../data/events.js';
+import { eventBadge, eventPeriod, eventPlace } from '../../domain/agenda.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { hasCharm, myGamesSet } from '../../domain/settings.js';
 import { BANK_DEADLINE_TEXT } from '../../domain/bank.js';
@@ -32,7 +33,11 @@ Règles :
 /** @typedef {{ id: string, text: string }} StateLine Une information sur l'app ou son utilisateur. */
 
 const longDate = date => date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const shortDate = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Un évènement en une ligne : ce qu'on y gagne, où, jusqu'à quand, et ses codes. */
+const eventText = (e, status) => `${e.title} (${[
+  eventBadge(e).label, eventPlace(e), eventPeriod(e, status), e.codes && `codes ${e.codes.join(', ')}`, e.approx && 'à confirmer'
+].filter(Boolean).join(', ')})`;
 
 /**
  * État actuel de l'app, une ligne par sujet.
@@ -53,8 +58,8 @@ export function stateLines(s, profile, now = new Date()) {
   const owned = myGamesSet(s.settings);
   const mine = owned ? GAMES.filter(g => owned.has(g.id)) : [];
   const hidden = (s.settings.hiddenMethods || []).map(id => METHOD_BY_ID[id]?.name).filter(Boolean);
-  const agenda = EVENTS.filter(e => eventStatus(e) !== 'past')
-    .map(e => `${e.title} (${GAME_BY_ID[e.game]?.short || 'tous jeux'}, ${e.end ? `${shortDate(e.start)} → ${shortDate(e.end)}` : `depuis le ${shortDate(e.start)}`}${e.approx ? ', à confirmer' : ''})`).join(' ; ');
+  const agenda = EVENTS.map(e => ({ e, status: eventStatus(e, now.getTime()) })).filter(x => x.status !== 'past')
+    .map(x => eventText(x.e, x.status)).join(' ; ');
   return [
     { id: 'date', text: `Nous sommes le ${longDate(now)}.` },
     { id: 'collection', text: `Collection shiny : ${caught}/${MAIN_DEX.length} (espèces et formes régionales), ${s.catches.length} exemplaire(s) au total.` },

@@ -2,12 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-// Textes de la coquille, des composants communs, des chasses et des réglages. Un autre dossier s'ajoute ici une fois relu.
-const FOLDERS = ['src/app', 'src/ui', 'src/features/hunts', 'src/features/settings'];
-const FILES = [
-  ...FOLDERS.flatMap(dir => readdirSync(new URL(`../../${dir}`, import.meta.url)).filter(f => /\.jsx?$/.test(f)).map(f => `${dir}/${f}`)),
-  'src/domain/newHunt.js'
-];
+/**
+ * Textes écrits avec des espaces ordinaires : tables et options, passées ensuite par `frFields` ou `frSpaces` (texts.test.js
+ * les vérifie une fois calculées), et consignes données au modèle de l'assistant, jamais affichées.
+ */
+const ELSEWHERE = [/^src\/data\//, /^src\/domain\/(options\/|bestOptions\.js|tips\.js)/, /^src\/services\/ai\/(context\.js|tools\/)/];
+const FILES = readdirSync(new URL('../../src', import.meta.url), { recursive: true, withFileTypes: true })
+  .filter(f => f.isFile() && /\.jsx?$/.test(f.name))
+  .map(f => `${f.parentPath}/${f.name}`.replace(/^.*\/src\//, 'src/'))
+  .sort();
 const source = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
 /** Espace ordinaire devant « : ; ! ? % » » ou après « « » : le signe pourrait passer seul à la ligne. */
@@ -20,29 +23,36 @@ const texts = (code, pattern) => new Linter().verify(code, [{
   files: ['**/*.{js,jsx}'],
   languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   plugins: { local: { rules: { text: { create: context => {
-    const check = (node, value) => { if (pattern.test(value)) context.report({ node, message: value.trim() }); };
+    const check = (node, value) => { if (pattern.test(value) && !/^https?:/.test(value)) context.report({ node, message: value.trim() }); };
     return {
       JSXText: node => check(node, node.value),
-      // L'exemple d'un champ tient sur une ligne.
+      // L'exemple d'un champ (`placeholder`) tient sur une ligne : rien ne peut y passer à la suivante.
       Literal: node => { if (typeof node.value === 'string' && node.parent.name?.name !== 'placeholder') check(node, node.value); },
       TemplateElement: node => check(node, node.value.cooked)
     };
   } } } } },
   rules: { 'local/text': 'error' }
-}], { filename: 'ecran.jsx' }).filter(m => m.ruleId === 'local/text').map(m => m.message);
+}], { filename: 'ecran.jsx' }).filter(m => m.ruleId === 'local/text' || m.fatal).map(m => `l. ${m.line} : ${m.message}`);
 
 describe('textes des écrans', () => {
   it('le contrôle voit un texte mal écrit, pas le code autour', () => {
-    expect(texts('const A = n => <p title={`${n} % de chance`}>Prêt ? Oui</p>;', LOOSE)).toEqual(['% de chance', 'Prêt ? Oui']);
+    expect(texts('const A = n => <p title={`${n} % de chance`}>Prêt ? Oui</p>;', LOOSE)).toEqual(['l. 1 : % de chance', 'l. 1 : Prêt ? Oui']);
+    expect(texts('const A = n => <p>« {n}</p>;', LOOSE)).toHaveLength(1);
+    expect(texts('const t = n => `${n} : fini`;', LOOSE)).toHaveLength(1);
     expect(texts('const A = n => (n ? <p className="px-2 !p-2">Prêt&nbsp;? {n}&nbsp;%</p> : null);', LOOSE)).toEqual([]);
     expect(texts('const A = () => <p>Touchez pour continuer</p>;', POLITE)).toHaveLength(1);
     expect(texts('// Touchez\nconst A = () => <p>Assez de place chez toi</p>;', POLITE)).toEqual([]);
   });
 
+  it('tous les écrans sont contrôlés', () => {
+    expect(FILES.length).toBeGreaterThan(150);
+    expect(FILES).toEqual(expect.arrayContaining(['src/app/App.jsx', 'src/features/dex/DexView.jsx', 'src/ui/Sheet.jsx', 'src/domain/luck.js', 'src/lib/format.js']));
+  });
+
   it.each(FILES)('%s', file => {
-    expect(texts(source(file), LOOSE), 'signe qui peut passer seul à la ligne').toEqual([]);
-    expect(texts(source(file), POLITE), 'vouvoiement').toEqual([]);
-    // Dessin de remplacement d'une image (ui/pokemon.jsx) : ce n'est pas un texte à lire.
-    if (file !== 'src/ui/pokemon.jsx') expect(source(file).match(/\btext-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
+    const code = source(file);
+    if (!ELSEWHERE.some(path => path.test(file))) expect(texts(code, LOOSE), 'signe qui peut passer seul à la ligne').toEqual([]);
+    expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
+    expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
   });
 });

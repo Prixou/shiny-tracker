@@ -3,7 +3,6 @@ import { KeyRound, Eye, EyeOff, ExternalLink, CheckCircle2, Trash2, ShieldCheck,
 import { PROVIDERS } from '../../services/ai/config.js';
 import { Sheet, Segmented, Field } from '../../ui/index.js';
 import ModelPicker from './ModelPicker.jsx';
-import { frSpaces } from './markdown.js';
 import { useAiKey } from './useAiKey.js';
 
 const STEPS = {
@@ -37,7 +36,7 @@ export default function AiSettingsSheet({ open, onClose, cfg, onChange }) {
         <Segmented value={cfg.provider} onChange={id => onChange({ provider: id })}
           options={Object.values(PROVIDERS).map(p => ({ id: p.id, label: `${p.name} (${p.badge.toLowerCase()})` }))} />
 
-        <p className="text-sm text-slate-400 leading-relaxed">{frSpaces(provider.note)}</p>
+        <p className="text-sm text-slate-400 leading-relaxed">{provider.note}</p>
 
         <ol className="space-y-1.5 text-sm text-slate-300 list-decimal pl-5">
           {STEPS[cfg.provider].map(step => <li key={step}>{step}</li>)}
@@ -46,7 +45,7 @@ export default function AiSettingsSheet({ open, onClose, cfg, onChange }) {
           <ExternalLink className="w-4 h-4" /> {cfg.provider === 'gemini' ? 'Ouvrir Google AI Studio' : 'Ouvrir la console Anthropic'}
         </a>
 
-        <Field label="Clé API" hint={frSpaces(provider.keyHint)}>
+        <Field label="Clé API" hint={provider.keyHint}>
           <div className="flex gap-2">
             <input
               type={reveal ? 'text' : 'password'}

@@ -2,17 +2,12 @@ import { Copy, ExternalLink, Hourglass } from 'lucide-react';
 import { useNav } from '../../../state/nav.jsx';
 import { EVENT_TYPES } from '../../../data/events.js';
 import { GAME_BY_ID } from '../../../data/games.js';
-import { eventBadge, eventCountdown, eventPeriod } from '../../../domain/agenda.js';
+import { eventBadge, eventCountdown, eventPeriod, eventPlace } from '../../../domain/agenda.js';
 import { feedback } from '../../../lib/feedback.js';
 import { useToast } from '../../../ui/index.js';
 import EventPokemon from './EventPokemon.jsx';
 
-/** Où ça se passe : un jeu, Pokémon HOME, ou plusieurs jeux à la fois. */
-const placeOf = e => {
-  if (e.game === 'other') return e.home ? '🏠 Pokémon HOME' : 'Plusieurs jeux';
-  const game = GAME_BY_ID[e.game];
-  return `${game.icon} ${game.short}`;
-};
+const placeIcon = e => (e.game !== 'other' ? GAME_BY_ID[e.game].icon : e.home ? '🏠' : '');
 
 const siteOf = url => new URL(url).hostname.replace(/^www\./, '');
 
@@ -48,7 +43,7 @@ export default function EventCard({ event: e, status, now, onGift }) {
           <div className="flex flex-wrap items-center gap-1.5 mb-1.5 text-[11px] font-black">
             <span className={`px-2 py-0.5 rounded-full ${badge.shiny ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-200'}`}>{badge.label}</span>
             {e.approx && <span className="px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">À confirmer</span>}
-            <span className="uppercase tracking-wider text-slate-400">{placeOf(e)}</span>
+            <span className="uppercase tracking-wider text-slate-400">{placeIcon(e)} {eventPlace(e)}</span>
           </div>
           <h3 className="text-[15px] font-black text-white leading-snug">{e.title}</h3>
           <p className="flex flex-wrap gap-x-2 text-xs text-slate-400 mt-1">

@@ -3,7 +3,8 @@ import { useAppState } from '../../../state/StoreProvider.jsx';
 import { SPARKLING_SANDWICHES } from '../../../data/sandwiches.js';
 import { hasCharm } from '../../../domain/settings.js';
 import { TypeBadge } from '../../../ui/index.js';
-import { Powers, charmNote, matches, outbreakOdds } from './parts.jsx';
+import { outbreakOdds } from '../../../domain/recipes.js';
+import { Powers, charmNote, matches } from './parts.jsx';
 
 /** Brillance + Insigne + Rencontre Nv. 3 : 1 garniture + 2 Épices Secrètes, avec toutes les paires qui marchent. */
 export default function SparklingTab({ query }) {

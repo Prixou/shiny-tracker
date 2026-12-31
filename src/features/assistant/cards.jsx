@@ -5,12 +5,11 @@ import { useNav } from '../../state/nav.jsx';
 import { getPokemon } from '../../data/pokedex.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, oddsAt } from '../../data/methods.js';
-import { fmtOdds } from '../../lib/format.js';
+import { fmtOdds, frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite, useToast } from '../../ui/index.js';
 import { applyCard } from './cardStatus.js';
 import CardFooter from './CardFooter.jsx';
-import { frSpaces } from './markdown.js';
 
 /** Carte « Chasser » proposée par l'assistant. */
 export function HuntCard({ action }) {

@@ -260,7 +260,7 @@ describe('Claude : modèles proposés', () => {
     ], has_more: false, first_id: null, last_id: null }));
     const models = await listModels('sk-ant-test');
     expect(calls[0].url).toContain('/v1/models');
-    expect(calls[0].headers.get('x-api-key')).toBe('sk-ant-test');
+    expect(calls[0].headers.get('authorization')).toBe('Bearer sk-ant-test');
     expect(models).toEqual([
       { id: 'claude-opus-9-1', name: 'Nom claude-opus-9-1', line: 'opus' },
       { id: 'claude-opus-9', name: 'Nom claude-opus-9', line: 'opus' },

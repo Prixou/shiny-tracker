@@ -1,7 +1,7 @@
 // Connexion à Claude (API Anthropic) depuis le navigateur, avec la clé de l'utilisateur.
 /** @import { TurnOptions, TurnResult } from './types.js' */
 import Anthropic from '@anthropic-ai/sdk';
-import { AssistantError } from './errors.js';
+import { AssistantError, LOST_CONNECTION } from './errors.js';
 import { isBadToolJson } from './claudeErrors.js';
 import { userMessage } from './messages.js';
 import { claudeTools, isHaiku } from './toolset.js';
@@ -80,6 +80,8 @@ export async function runTurn({ apiKey, model, system, history, userText, note =
       } catch (err) {
         live = false;
         count(stream.currentMessage);
+        // Même erreur du SDK pour une connexion impossible et pour une réponse interrompue : seul son début les distingue.
+        if (stream.currentMessage && err instanceof Anthropic.APIConnectionError) throw new AssistantError(LOST_CONNECTION);
         if (!isBadToolJson(err) || attempt >= MAX_JSON_RETRIES) throw err;
         stream.abort();
         onRestart?.();
@@ -120,7 +122,7 @@ export async function runTurn({ apiKey, model, system, history, userText, note =
       if (!hasText(content)) return { history: messages, empty: true, ...progress() };
       return { history: [...messages, { role: 'assistant', content }], truncated: cut, ...progress() };
     }
-    if (cut) throw new AssistantError('Réponse coupée pendant une consultation de l\'app : réessaie avec une question plus simple.');
+    if (cut) throw new AssistantError('Réponse coupée pendant une consultation de l\'app\u00a0: réessaie avec une question plus simple.');
 
     messages.push({ role: 'assistant', content });
     const results = await Promise.all(calls.map(async call => {
@@ -134,7 +136,7 @@ export async function runTurn({ apiKey, model, system, history, userText, note =
     }));
     messages.push({ role: 'user', content: results });
   }
-  throw new AssistantError('Trop de recherches pour cette question : pose-la autrement, ou demande une réponse plus courte.');
+  throw new AssistantError('Trop de recherches pour cette question\u00a0: pose-la autrement, ou demande une réponse plus courte.');
 }
 
 /** Famille d'un modèle (« opus », « haiku »…) lue dans son identifiant, quand l'API ne la donne pas. */

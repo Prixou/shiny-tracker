@@ -1,4 +1,6 @@
-import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+import { test, expect, linked } from './fakeCloud.js';
+import { CLAUDE_KEY, fakeClaude } from './fakeClaude.js';
+import { sampleCatches, TODAY } from './fixtures.js';
 import { paleTexts, smallTargets } from './measure.js';
 
 // Chaque écran, au pouce et en plein jour : zones à toucher d'au moins 44 px, contraste suffisant (et, comme partout,
@@ -38,10 +40,31 @@ const density = async (page, name) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 };
 const loaded = (page, text) => expect(page.locator('main')).toContainText(text);
+const openAssistant = page => button(page, 'Assistant de chasse').click();
+const choose = (page, content) => page.getByLabel('Fichier de sauvegarde').setInputFiles({ name: 'sauvegarde.json', mimeType: 'text/plain', buffer: Buffer.from(content) });
+
+/** Conversation déjà commencée : une carte de chaque sorte, des sources, et une réponse interrompue. */
+const CHAT = {
+  provider: 'claude', model: 'claude-opus-5-5', webSearch: true, tools: '', system: '', sent: {}, native: [],
+  items: [
+    { role: 'user', text: 'Que chasser ce soir ?' },
+    { role: 'assistant', id: 'a', text: '**Ponchiot** en X / Y :\n\n1. Chaîne de 40 au `Poké Radar`\n2. Taux : 1/95\n\n| Jeu | Taux |\n|---|---|\n| XY | 1/95 |\n\nVoir https://www.pokepedia.fr', actions: [
+      { type: 'hunt', key: '64', evolveTo: '65', cfg: { game: 'xy', method: 'radar', opts: {}, charm: true }, confirmed: false, label: 'Chaîne de 40' },
+      { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', count: 312, date: '2026-10-08', timestamp: 1, nickname: 'Rex' }, warnings: ['Vérifie le jeu : Violet.'], label: null },
+      { type: 'capture', key: '1', extra: { game: 'sv', method: 'masuda', date: '', timestamp: 0 }, warnings: [], label: null, status: 'done' },
+      { type: 'change', kind: 'creer_liste', keys: ['1', '4', '7'], name: 'Starters', emoji: '🗼', label: 'Les trois premiers', status: 'undone' },
+      { type: 'change', kind: 'ajouter_objectifs', keys: ['151'], label: null, status: 'dismissed' }
+    ], sources: [{ url: 'https://www.pokepedia.fr/', title: 'Poképédia' }], usage: { input: 3000, cacheRead: 9000, output: 400, requests: 1, model: 'claude-opus-5-5' } },
+    { role: 'note', text: 'Nouvelle conversation : la précédente était trop longue' },
+    { role: 'user', text: 'Et demain ?' },
+    { role: 'assistant', id: 'b', text: 'Demain, ', end: 'stopped' }
+  ]
+};
 
 /**
  * L'onglet (ou la section d'Outils), puis ce qu'il faut faire pour arriver à l'écran. Sans `panel: false`, un panneau
- * est attendu quand il y a quelque chose à toucher.
+ * est attendu quand il y a quelque chose à toucher. `storage` : autre stockage local (assistant, compte cloud) ;
+ * `inCloud` : contenu du cloud ; `before` : à préparer avant d'ouvrir la page.
  */
 const SCREENS = {
   'Pokédex': { tab: 'dex', panel: false, open: page => loaded(page, /Banque\s: J-/) },
@@ -137,13 +160,56 @@ const SCREENS = {
     await button(page, 'Renommer Préférés').click();
   } },
   'mes jeux': { tool: 'settings', open: page => button(page, /Mes jeux et Charmes Chroma/).click() },
-  'confirmation avant d\'effacer': { tool: 'settings', open: page => button(page, 'Effacer toutes les données').click() }
+  'assistant à configurer': { tab: 'dex', open: openAssistant },
+  'assistant, questions proposées': { tab: 'dex', storage: CLAUDE_KEY, open: openAssistant },
+  'assistant, réponses et cartes': { tab: 'dex', storage: { ...CLAUDE_KEY, 'ai-chat': CHAT }, open: async page => {
+    await openAssistant(page);
+    await expect(button(dialog(page), 'Continuer la réponse')).toBeVisible();
+  } },
+  'assistant, effacer la conversation': { tab: 'dex', storage: { ...CLAUDE_KEY, 'ai-chat': CHAT }, open: async page => {
+    await openAssistant(page);
+    await button(page, 'Nouvelle conversation').click();
+  } },
+  'réglages de l\'assistant, Gemini': { tab: 'dex', open: async page => {
+    await openAssistant(page);
+    await button(page, 'Configurer l\'assistant').click();
+  } },
+  'réglages de l\'assistant, Claude': { tab: 'dex', storage: CLAUDE_KEY, before: fakeClaude, open: async page => {
+    await openAssistant(page);
+    await button(page, 'Réglages de l\'assistant').click();
+    await expect(dialog(page)).toContainText('Claude Opus 9');
+  } },
+  'données': { tool: 'data', panel: false, open: page => loaded(page, 'Transfert PC') },
+  'données, serveur': { tool: 'data', open: page => button(page, 'Configurer le serveur').click() },
+  'données, connexion': { tool: 'data', panel: false, storage: linked({ signedIn: false }), open: page => expect(page.getByLabel('Adresse e-mail')).toBeVisible() },
+  'données, compte connecté': { tool: 'data', panel: false, storage: linked(), open: page => loaded(page, /Synchronisé/) },
+  'données, à décider': { tool: 'data', storage: linked(), inCloud: { catches: sampleCatches([{ key: '7', id: 'pc1' }]) }, open: async page => {
+    await button(page, 'Décider').click();
+    await expect(dialog(page)).toContainText('Que veux-tu garder');
+  } },
+  'importer un fichier': { tool: 'data', open: page => choose(page, JSON.stringify({ catches: [...collection.catches, 'illisible'], settings: { myGames: ['za'] } })) },
+  'importer un fichier illisible': { tool: 'data', open: page => choose(page, 'pas une sauvegarde') },
+  'coller une sauvegarde': { tool: 'data', open: page => page.getByRole('button', { name: 'Coller', exact: true }).click() },
+  'QR code de transfert': { tool: 'data', open: page => page.getByRole('button', { name: 'Afficher', exact: true }).click() },
+  'points de restauration': { tool: 'data', open: async page => {
+    await button(page, 'Effacer mes données').click();
+    await button(page, /^Effacer cet appareil/).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await button(page, 'Revenir en arrière').click();
+  } },
+  'effacer mes données': { tool: 'settings', open: page => button(page, 'Effacer mes données').click() },
+  'effacer mes données, compte connecté': { tool: 'data', storage: linked(), open: async page => {
+    await loaded(page, /Synchronisé/);
+    await button(page, 'Effacer mes données').click();
+  } }
 };
 
-for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, panel = true, open }] of Object.entries(SCREENS)) {
-  test(`Zones de 44 px et textes lisibles : ${name}`, async ({ page, seed }) => {
+for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, storage, inCloud, before, panel = true, open }] of Object.entries(SCREENS)) {
+  test(`Zones de 44 px et textes lisibles : ${name}`, async ({ page, seed, cloud }) => {
     await page.clock.setFixedTime(TODAY);
-    await seed({ ...collection, catches, ui: { ...collection.ui, toolsSection: tool, ...ui } });
+    if (inCloud) cloud.put(inCloud);
+    await before?.(page);
+    await seed({ ...collection, catches, ui: { ...collection.ui, toolsSection: tool, ...ui }, ...storage });
     await page.goto(`/?tab=${tab}`);
     await open(page);
     if (panel) await expect(dialog(page)).toBeVisible();

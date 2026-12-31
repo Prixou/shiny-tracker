@@ -1,55 +1,43 @@
 // Recettes vérifiées : sandwichs d'Écarlate / Violet, et donuts de Légendes Z-A.
-/** @import { SandwichRecipe, SandwichIngredient, MealPower } from '../../../data/sandwiches.js' */
+/** @import { SandwichRecipe, SandwichIngredient } from '../../../data/sandwiches.js' */
 /** @import { Tool } from './types.js' */
 import { TYPE_BY_ID } from '../../../data/constants.js';
 import { oddsAt } from '../../../data/methods.js';
 import { EGG_SANDWICHES, ENCOUNTER_SANDWICHES, SPARKLING_SANDWICHES } from '../../../data/sandwiches.js';
+import { RECIPE_FROM, outbreakOdds, powerText } from '../../../domain/recipes.js';
 import { hasCharm } from '../../../domain/settings.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { resolveType } from './resolve.js';
 
-// Mêmes libellés que l'écran Recettes (features/tools/recipes/parts.jsx).
-const POWERS = {
-  rencontre: 'Rencontre', capture: 'Capture', geante: 'Géante', minuscule: 'Minuscule', raid: 'Raid',
-  experience: 'Expérience', echantillons: 'Échantillons', oeuf: 'Œuf', insigne: 'Insigne', brillance: 'Brillance'
-};
-const WHERE = {
-  sandwicherie: 'donnée par un homme dans une sandwicherie',
-  maman: 'donnée par la mère du joueur, à la maison',
-  sushi: 'donnée par un amateur de sushis, au Lac Asrol'
-};
 const SOURCE = { tested: 'testée en jeu', computed: 'calculée avec la formule du jeu' };
 
 const typeName = id => TYPE_BY_ID[id]?.name || id;
 /** @param {SandwichIngredient[]} items */
 const amounts = items => items.map(i => `${i.n} × ${i.name}`).join(', ');
-/** @param {MealPower[]} powers */
-const auras = powers => powers.map(p => `${POWERS[p.power] || p.power}${p.type ? ` ${typeName(p.type)}` : ''} Nv. ${p.level}`);
 /** @param {SandwichRecipe} r */
 const recipe = r => ({
-  ...(r.kind === 'official' ? { numero: r.number, nom: r.name, provenance: `recette du jeu, ${WHERE[r.where]}` } : { provenance: SOURCE[r.kind] }),
+  ...(r.kind === 'official' ? { numero: r.number, nom: r.name, provenance: `recette du jeu, ${RECIPE_FROM[r.where]}` } : { provenance: SOURCE[r.kind] }),
   garnitures: amounts(r.fillings),
   condiments: amounts(r.condiments),
-  auras: auras(r.powers)
+  auras: r.powers.map(powerText)
 });
-const outbreak = (sparkling, charm) => fmtOdds(oddsAt({ game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling }, charm }, 60));
 
 /** @type {Record<string, (types: (list: any[]) => any[], charm: (game: string) => boolean) => object>} */
 const TOPICS = {
   brillance: (types, charm) => ({
     sandwich: 'Aura Brillance Nv. 3 du type (Écarlate / Violet)',
     recettes: types(SPARKLING_SANDWICHES).map(r => ({
-      type: typeName(r.type), garnitures: amounts(r.fillings), epices_au_choix: r.pairs.map(pair => pair.join(' + ')), auras: auras(r.powers)
+      type: typeName(r.type), garnitures: amounts(r.fillings), epices_au_choix: r.pairs.map(pair => pair.join(' + ')), auras: r.powers.map(powerText)
     })),
     charme_chroma: charm('sv'),
-    taux_apparition_massive_60_ko: outbreak(3, charm('sv')),
+    taux_apparition_massive_60_ko: outbreakOdds({ sparkling: 3, charm: charm('sv') }),
     a_savoir: 'Pose tous les morceaux de la garniture, puis une seule des paires d\'Épices indiquées : les autres ne marchent pas. Les Épices Secrètes s\'obtiennent dans les raids 5★ et 6★.'
   }),
   rencontre: (types, charm) => ({
     sandwich: 'Aura Rencontre Nv. 2 du type, sans Épice Secrète (Écarlate / Violet)',
     recettes: types(ENCOUNTER_SANDWICHES).map(e => ({ type: typeName(e.type), recette_du_jeu: e.official ? recipe(e.official) : undefined, libre: recipe(e.free) })),
     charme_chroma: charm('sv'),
-    taux_apparition_massive_60_ko: outbreak(0, charm('sv')),
+    taux_apparition_massive_60_ko: outbreakOdds({ charm: charm('sv') }),
     a_savoir: 'Plus de Pokémon du type apparaissent, mais le taux shiny ne change pas. « libre » : pose toutes les garnitures en entier, sans recette.'
   }),
   oeuf: () => ({

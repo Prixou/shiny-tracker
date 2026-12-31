@@ -1,5 +1,6 @@
 // Texte d'une réponse → blocs à afficher (voir RichText.jsx). Seule une petite partie de Markdown est reconnue ; le
 // HTML reste du texte, et seules les adresses https:// deviennent des liens.
+import { frSpaces } from '../../lib/format.js';
 
 /**
  * @typedef {{ type: 'text' | 'code', text: string } | { type: 'bold' | 'italic', parts: Part[] } | { type: 'link', url: string, parts: Part[] }} Part
@@ -25,13 +26,6 @@ export function safeUrl(address) {
     return null;
   }
 }
-
-/**
- * Espaces insécables du français : un « : », un « ? » ou un guillemet ne passe jamais seul à la ligne.
- * @param {string} text
- * @returns {string}
- */
-export const frSpaces = text => text.replace(/ (?=[:;!?%»])/g, '\u00a0').replace(/« /g, '«\u00a0');
 
 /* ---------- Dans une ligne : gras, italique, code, liens ---------- */
 

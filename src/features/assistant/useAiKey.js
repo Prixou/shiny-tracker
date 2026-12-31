@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { loadProvider } from '../../services/ai/index.js';
 import { PROVIDERS } from '../../services/ai/config.js';
 import { feedback } from '../../lib/feedback.js';
+import { frSpaces } from '../../lib/format.js';
 import { useToast } from '../../ui/index.js';
-import { frSpaces } from './markdown.js';
 
 /** Où la liste des modèles d'un fournisseur est gardée dans les réglages. */
 const MODELS = { gemini: 'geminiModels', claude: 'claudeModels' };

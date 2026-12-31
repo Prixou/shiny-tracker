@@ -49,9 +49,9 @@ const MAX_ITEMS = 200;
 
 const RENEWED = {
   settings: t => `Nouvelle conversation avec ${PROVIDERS[t.provider].name}`,
-  tools: () => 'Nouvelle conversation : l\'assistant a été mis à jour',
-  stale: () => 'Nouvelle conversation : la précédente ne pouvait plus continuer',
-  long: () => 'Nouvelle conversation : la précédente était trop longue'
+  tools: () => 'Nouvelle conversation\u00a0: l\'assistant a été mis à jour',
+  stale: () => 'Nouvelle conversation\u00a0: la précédente ne pouvait plus continuer',
+  long: () => 'Nouvelle conversation\u00a0: la précédente était trop longue'
 };
 
 /**

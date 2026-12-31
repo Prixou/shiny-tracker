@@ -106,5 +106,5 @@ export async function runTurn({ apiKey, model, system, history, userText, note =
     }));
     contents.push({ role: 'user', parts: results });
   }
-  throw new AssistantError('Trop de recherches pour cette question : pose-la autrement, ou demande une réponse plus courte.');
+  throw new AssistantError('Trop de recherches pour cette question\u00a0: pose-la autrement, ou demande une réponse plus courte.');
 }

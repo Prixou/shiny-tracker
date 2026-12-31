@@ -1,74 +1,10 @@
+import { CLAUDE_KEY, claude, fakeClaude } from './fakeClaude.js';
 import { test, expect } from './fixtures.js';
+import { smallTargets } from './measure.js';
 
-const MODELS = [
-  { id: 'claude-opus-9', display_name: 'Claude Opus 9', created_at: '2026-12-01T00:00:00Z', type: 'model' },
-  { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', created_at: '2026-09-01T00:00:00Z', type: 'model' },
-  { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', created_at: '2026-09-01T00:00:00Z', type: 'model' }
-];
-
-/**
- * Claude simulé dans la page (page.route ne sait pas répondre au fil de l'eau) : chaque question ouvre un flux que le
- * test remplit avec `say`, `use` (outil), `finish` ou `drop` (coupure).
- */
-async function fakeClaude(page) {
-  await page.addInitScript(models => {
-    const real = window.fetch;
-    const encoder = new TextEncoder();
-    const calls = [];
-    const send = (call, type, data = {}) => call.stream.enqueue(encoder.encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`));
-    const last = () => calls.at(-1);
-    window.claude = {
-      calls,
-      say(text) {
-        const call = last();
-        if (!call.open) { call.open = true; send(call, 'content_block_start', { index: call.blocks, content_block: { type: 'text', text: '' } }); }
-        send(call, 'content_block_delta', { index: call.blocks, delta: { type: 'text_delta', text } });
-      },
-      close() {
-        const call = last();
-        if (call.open) { send(call, 'content_block_stop', { index: call.blocks++ }); call.open = false; }
-      },
-      use(name, input) {
-        this.close();
-        const call = last();
-        send(call, 'content_block_start', { index: call.blocks, content_block: { type: 'tool_use', id: `t${calls.length}`, name, input: {} } });
-        send(call, 'content_block_delta', { index: call.blocks, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
-        send(call, 'content_block_stop', { index: call.blocks++ });
-        this.finish('tool_use');
-      },
-      finish(stop_reason = 'end_turn') {
-        this.close();
-        const call = last();
-        send(call, 'message_delta', { delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 400 } });
-        send(call, 'message_stop');
-        call.stream.close();
-      },
-      drop() { last().stream.error(new TypeError('network error')); }
-    };
-    window.fetch = async (input, init) => {
-      const url = new URL(String(input?.url || input), window.location.href);
-      if (url.hostname !== 'api.anthropic.com') return real(input, init);
-      const headers = { 'content-type': 'application/json', 'x-should-retry': 'false' };
-      if (url.pathname === '/v1/models') return new Response(JSON.stringify({ data: models, has_more: false, first_id: null, last_id: null }), { headers });
-      const call = { body: JSON.parse(init.body), blocks: 0, open: false, stream: null };
-      const body = new ReadableStream({ start: c => { call.stream = c; } });
-      init.signal?.addEventListener('abort', () => { try { call.stream.error(new DOMException('Arrêt', 'AbortError')); } catch { /* déjà fermé */ } });
-      calls.push(call);
-      send(call, 'message_start', { message: { id: `m${calls.length}`, type: 'message', role: 'assistant', model: call.body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 3000, cache_read_input_tokens: 9000, output_tokens: 1 } } });
-      return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
-    };
-  }, MODELS);
-}
-
-const KEYS = { 'shp:ai': { provider: 'claude', keys: { claude: 'sk-ant-test' }, models: {}, webSearch: true } };
 const sheet = page => page.getByRole('dialog', { name: 'Assistant', exact: true });
 const open = page => page.getByRole('button', { name: 'Assistant de chasse' }).click();
 const field = page => page.getByLabel('Message pour l\'assistant');
-/** Fait parler Claude, une fois que la question n° `n` lui est arrivée. */
-async function claude(page, n, steps) {
-  await page.waitForFunction(count => window.claude.calls.length >= count, n);
-  await page.evaluate(list => list.forEach(([name, ...args]) => window.claude[name](...args)), steps);
-}
 async function ask(page, text) {
   await field(page).fill(text);
   await page.getByRole('button', { name: 'Envoyer' }).click();
@@ -76,17 +12,12 @@ async function ask(page, text) {
 /** Ce qui dépasse du panneau, à part les tableaux : eux défilent dans leur cadre. */
 const overflowing = page => page.evaluate(() => [...document.querySelectorAll('[aria-label="Assistant"] *')]
   .filter(el => !el.closest('.overflow-x-auto') && el.getBoundingClientRect().right > 412.5).map(el => el.tagName));
-/** Boutons, liens et champs de moins de 44 px (sans les composants communs : onglets, interrupteurs). */
-const tooSmall = root => root.evaluate(el => [...el.querySelectorAll('button, a[href], input, select, textarea')]
-  .filter(x => !x.closest('[role="tablist"], [role="switch"]'))
-  .map(x => ({ name: x.getAttribute('aria-label') || x.textContent.trim() || x.tagName, box: x.getBoundingClientRect() }))
-  .filter(({ box }) => box.width < 43.5 || box.height < 43.5).map(({ name }) => name));
 /** Ce que Claude a reçu à la question n° `n` : un texte par message. */
 const received = (page, n) => page.evaluate(i => window.claude.calls[i - 1].body.messages.map(m => `${m.role}: ${typeof m.content === 'string' ? m.content : m.content.map(b => b.text ?? b.type).join(' + ')}`), n);
 
 test.beforeEach(async ({ page, seed }) => {
   await fakeClaude(page);
-  await seed(KEYS);
+  await seed(CLAUDE_KEY);
   await page.goto('/');
 });
 
@@ -228,7 +159,7 @@ test('Réponse mise en forme : listes, tableau et liens tiennent dans l\'écran'
   expect(await overflowing(page)).toEqual([]);
 });
 
-test('Cartes, sources, longue erreur et réglages : rien ne dépasse, tout se touche au pouce (44 px)', async ({ page }) => {
+test('Cartes, sources et longue erreur : rien ne dépasse, tout se touche au pouce (44 px)', async ({ page }) => {
   const long = 'x'.repeat(150);
   const cards = [
     { type: 'hunt', key: '25', cfg: { game: 'xy', method: 'radar', opts: {}, charm: true }, confirmed: false, label: `Une phrase courte ${long}` },
@@ -248,9 +179,7 @@ test('Cartes, sources, longue erreur et réglages : rien ne dépasse, tout se to
   await expect(sheet(page).getByRole('link')).toHaveCount(2);
   await expect(sheet(page).getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(1);
   expect(await overflowing(page)).toEqual([]);
-  expect(await tooSmall(sheet(page))).toEqual([]);
-  await page.getByRole('button', { name: 'Réglages de l\'assistant' }).click();
-  expect(await tooSmall(page.getByRole('dialog', { name: 'Réglages de l\'assistant' }))).toEqual([]);
+  expect(await smallTargets(page)).toEqual([]);
 });
 
 test('Modèles Claude : lus avec la clé, sans changer le choix de l\'utilisateur', async ({ page }) => {
