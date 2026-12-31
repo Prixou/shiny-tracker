@@ -1,0 +1,58 @@
+import { registerSW } from 'virtual:pwa-register';
+import { getRemoteState } from '../lib/mediaRemote.js';
+
+// Mises à jour de l'app. Une nouvelle version s'installe en arrière-plan et remplace les fichiers de l'ancienne.
+// On ne recharge jamais la page sous les doigts : un message le propose, et le rechargement se fait tout seul
+// quand l'app passe en arrière-plan, sauf panneau ouvert (saisie en cours) ou compteur aux écouteurs actif.
+
+const RELOADED_KEY = 'shp:reloaded-at';
+/** Deux rechargements automatiques de suite : le fichier manque vraiment, on laisse l'écran d'erreur s'afficher. */
+const RETRY_AFTER = 20_000;
+
+let ready = false;
+const listeners = new Set();
+
+const isBusy = () => document.documentElement.classList.contains('sheet-open') || getRemoteState().active;
+
+export const reloadApp = () => window.location.reload();
+
+/**
+ * Prévient quand une nouvelle version est prête (tout de suite si elle l'est déjà).
+ * @param {() => void} fn
+ * @returns {() => void} Désabonnement.
+ */
+export function onUpdateReady(fn) {
+  listeners.add(fn);
+  if (ready) fn();
+  return () => { listeners.delete(fn); };
+}
+
+function updateInstalled() {
+  if (ready) return;
+  ready = true;
+  if (document.visibilityState === 'hidden' && !isBusy()) { reloadApp(); return; }
+  listeners.forEach(fn => fn());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && !isBusy()) reloadApp();
+  });
+}
+
+/**
+ * Un écran chargé à la demande a disparu du serveur (nouvelle version publiée pendant que l'app est ouverte) :
+ * on recharge une fois pour prendre la nouvelle version. Hors ligne, recharger n'aiderait pas.
+ * @param {Event} e
+ */
+function onMissingFile(e) {
+  if (!navigator.onLine) return;
+  const last = Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
+  if (Date.now() - last < RETRY_AFTER) return;
+  sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+  e.preventDefault();
+  reloadApp();
+}
+
+/** À appeler une fois au démarrage : service worker et fichiers manquants. */
+export function startUpdates() {
+  window.addEventListener('vite:preloadError', onMissingFile);
+  registerSW({ immediate: true, onNeedReload: updateInstalled });
+}

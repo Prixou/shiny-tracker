@@ -60,6 +60,19 @@ export const countActive = f => f.regions.length + f.types.length + f.categories
   Number(f.game !== 'all') + Number(f.method !== 'all') + Number(!!f.hunt && f.hunt !== 'all') + Number(f.ball !== 'all');
 
 /**
+ * Filtres encore valables : une liste supprimée ou « mes jeux » vidé dans les réglages n'a plus d'effet (sans
+ * cela, le Pokédex resterait vide ou garderait un filtre fantôme).
+ * @param {DexFilters} filters
+ * @param {{ lists: PokemonList[], myGames?: string[] }} context
+ * @returns {DexFilters}
+ */
+export function usableFilters(filters, { lists, myGames }) {
+  const kept = filters.lists.filter(id => lists.some(l => l.id === id));
+  const game = filters.game === 'mine' && !myGames?.length ? 'all' : filters.game;
+  return kept.length === filters.lists.length && game === filters.game ? filters : { ...filters, lists: kept, game };
+}
+
+/**
  * Pokémon affichés pour des filtres, une recherche et l'état de la collection.
  * `huntKeys` : Pokémon de la méthode choisie dans `filters.hunt` (vide tant que les lieux ne sont pas chargés).
  * @param {{ filters: DexFilters, query?: string, shinies: Record<string, Catch>, catchesByKey: Record<string, Catch[]>, wishlist: Wishlist, lists: PokemonList[], hideLocked?: boolean, showVariants?: boolean, myGames?: string[], huntKeys?: Set<string> | null }} input

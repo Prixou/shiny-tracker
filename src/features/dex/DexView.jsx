@@ -3,7 +3,7 @@ import { Search, SlidersHorizontal, X, Star, ArrowUpDown, Sparkles } from 'lucid
 import { useActions, useAppState, useCatchesByKey, useShinies, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { isLockedIn } from '../../data/games.js';
-import { DEFAULT_FILTERS, countActive, filterPokedex, singleGame } from '../../domain/dexFilter.js';
+import { DEFAULT_FILTERS, countActive, filterPokedex, singleGame, usableFilters } from '../../domain/dexFilter.js';
 import { quickAddFields } from '../../domain/catch.js';
 import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
 import { feedback } from '../../lib/feedback.js';
@@ -32,7 +32,8 @@ export default function DexView() {
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 120);
-  const [filters, setFiltersState] = useState(() => ({ ...DEFAULT_FILTERS, ...(store.getState().ui.dexFilters || {}) }));
+  const [savedFilters, setFiltersState] = useState(() => ({ ...DEFAULT_FILTERS, ...(store.getState().ui.dexFilters || {}) }));
+  const filters = useMemo(() => usableFilters(savedFilters, { lists, myGames: settings.myGames }), [savedFilters, lists, settings.myGames]);
   const [showFilters, setShowFilters] = useState(false);
   const [showSort, setShowSort] = useState(false);
 
@@ -91,7 +92,7 @@ export default function DexView() {
               spellCheck="false"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Nom (FR/EN) ou numéro…"
+              placeholder="Nom ou numéro…"
               className="input pl-11 pr-10"
               aria-label="Rechercher un Pokémon"
             />

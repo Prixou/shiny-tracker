@@ -4,9 +4,9 @@ import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { huntElapsed, huntTotal } from '../../domain/hunt.js';
 import { countForDuration, secondsPerUnit } from '../../domain/pace.js';
-import { fmtNumber, formatDuration } from '../../lib/format.js';
+import { countOf, fmtNumber, formatDuration, unitFor } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
-import { Sheet, Field, Toggle } from '../../ui/index.js';
+import { Sheet, Field, NumberInput, Toggle } from '../../ui/index.js';
 
 const MIN = 60000;
 const PRESETS = [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']];
@@ -31,7 +31,6 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
 
   const method = METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other;
   const unit = method.unit || 'rencontres';
-  const one = unit.replace(/s$/, '');
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const ms = (form.hours * 60 + form.minutes) * MIN;
   const count = countForDuration(ms, decimal(form.seconds));
@@ -42,11 +41,10 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
     estimate: `Estimation pour ${method.name} : ajuste-la à ton rythme (elle deviendra celle de la chasse).`
   }[form.source];
   const submit = () => {
-    addHuntTime(hunt.id, { count, ms: form.timer ? ms : 0 }, `+${fmtNumber(count)} ${count > 1 ? unit : one} (${short(ms)})`);
+    addHuntTime(hunt.id, { count, ms: form.timer ? ms : 0 }, `+${countOf(count, unit)} (${short(ms)})`);
     feedback.tap();
     onClose();
   };
-  const int = (key, max) => e => set({ [key]: Math.min(max, Math.max(0, parseInt(e.target.value, 10) || 0)) });
 
   return (
     <Sheet open={open} onClose={onClose} title="Ajouter du temps" subtitle="Chassé sans compter ? Indique la durée."
@@ -54,7 +52,7 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
       footer={(
         <div className="flex gap-3">
           <button className="btn-secondary flex-1" onClick={onClose}>Annuler</button>
-          <button className="btn-primary flex-1" disabled={!count} onClick={submit}>Ajouter {fmtNumber(count)} {count > 1 ? unit : one}</button>
+          <button className="btn-primary flex-1" disabled={!count} onClick={submit}>Ajouter {countOf(count, unit)}</button>
         </div>
       )}>
       <div className="space-y-4">
@@ -67,16 +65,16 @@ export default function AddTimeSheet({ open, onClose, hunt }) {
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Heures"><input type="number" inputMode="numeric" className="input font-mono" value={form.hours} onChange={int('hours', 99)} /></Field>
-          <Field label="Minutes"><input type="number" inputMode="numeric" className="input font-mono" value={form.minutes} onChange={int('minutes', 59)} /></Field>
+          <Field label="Heures"><NumberInput max={99} value={form.hours} onChange={hours => set({ hours })} /></Field>
+          <Field label="Minutes"><NumberInput max={59} value={form.minutes} onChange={minutes => set({ minutes })} /></Field>
         </div>
-        <Field label={`Temps moyen par ${one} (secondes)`} hint={sourceHint}>
+        <Field label={`Temps moyen par ${unitFor(1, unit)} (secondes)`} hint={sourceHint}>
           <input type="text" inputMode="decimal" className="input font-mono" value={form.seconds} onChange={e => set({ seconds: e.target.value.replace(/[^\d.,]/g, '') })} />
         </Field>
         <div className="card p-4 text-center" aria-live="polite">
           <div className="text-3xl font-black font-mono text-amber-300">+{fmtNumber(count)}</div>
           <div className="text-xs text-slate-400 mt-1">
-            {count > 1 ? unit : one} en {short(ms)} · compteur {fmtNumber(hunt.count)} → {fmtNumber(hunt.count + count)}
+            {unitFor(count, unit)} en {short(ms)} · compteur {fmtNumber(hunt.count)} → {fmtNumber(hunt.count + count)}
           </div>
         </div>
         <div className="card px-4">

@@ -28,7 +28,7 @@ export default function PokemonPicker({ onPick, autoFocus = true, placeholder = 
       <div className="relative">
         <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
         <input type="search" enterKeyHint="search" autoFocus={autoFocus} autoComplete="off" autoCorrect="off" spellCheck="false"
-          value={query} onChange={e => setQuery(e.target.value)} placeholder={placeholder} className="input pl-11" />
+          value={query} onChange={e => setQuery(e.target.value)} placeholder={placeholder} aria-label="Rechercher un Pokémon" className="input pl-11" />
       </div>
       <div className="label-caps">{results.title}</div>
       <div className="grid grid-cols-1 gap-1.5">

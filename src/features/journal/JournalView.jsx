@@ -4,6 +4,7 @@ import { useAppState } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { formatDate, fmtNumber, formatDuration, todayIso } from '../../lib/format.js';
 import { downloadFile } from '../../lib/share.js';
+import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
 import { JOURNAL_SORTS, journalCounts, journalCsv, journalEntries, journalGroups, journalList } from '../../domain/journal.js';
 import { EmptyState } from '../../ui/index.js';
 import DateFixSheet, { useSuspiciousDays } from './DateFixSheet.jsx';
@@ -20,6 +21,16 @@ const FILTERS = [
 
 const EMPTY_TEXT = { review: 'Plus rien à vérifier ✨', undated: 'Aucun shiny sans date.' };
 
+/** Groupes à afficher pour les `limit` premières lignes, avec le nombre de lignes montrées (`shown`) de chacun. */
+function shownGroups(groups, limit) {
+  let room = limit;
+  return groups.flatMap(g => {
+    const shown = Math.min(room, g.items.length);
+    room -= shown;
+    return shown > 0 ? [{ ...g, shown }] : [];
+  });
+}
+
 export default function JournalView() {
   const catches = useAppState(s => s.catches);
   const { openPokemon, goTo } = useNav();
@@ -33,8 +44,10 @@ export default function JournalView() {
 
   const entries = useMemo(() => journalEntries(catches), [catches]);
   const counts = useMemo(() => journalCounts(catches), [catches]);
-  const list = useMemo(() => journalList(entries, { query, filter, sort }), [entries, query, filter, sort]);
+  const search = useDebouncedValue(query, 120);
+  const list = useMemo(() => journalList(entries, { query: search, filter, sort }), [entries, search, filter, sort]);
   const groups = useMemo(() => journalGroups(list, sort), [list, sort]);
+  const [limit, sentinel] = useProgressiveList({ page: 60, resetKey: `${sort}|${filter}|${search}` });
   const totals = useMemo(() => entries.reduce((acc, e) => {
     acc.count += e.rec.count || 0;
     acc.time += e.rec.elapsedMs || 0;
@@ -118,7 +131,7 @@ export default function JournalView() {
         </p>
       )}
 
-      {groups.map(g => {
+      {shownGroups(groups, limit).map(g => {
         const ids = g.items.map(e => e.id);
         const all = sel.active && ids.every(id => sel.ids.has(id));
         const label = g.label || (sel.active ? 'Résultats' : null);
@@ -138,13 +151,14 @@ export default function JournalView() {
               </div>
             )}
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              {g.items.map(e => (
+              {g.items.slice(0, g.shown).map(e => (
                 <JournalEntry key={e.id} entry={e} selecting={sel.active} selected={sel.ids.has(e.id)} onOpen={open} onToggle={sel.toggle} />
               ))}
             </div>
           </section>
         );
       })}
+      {list.length > limit && <div ref={sentinel} className="h-10" />}
       {list.length === 0 && (
         <p className="text-center text-sm text-slate-500 py-10">{query ? `Aucun résultat pour « ${query} ».` : EMPTY_TEXT[filter] || 'Aucun résultat.'}</p>
       )}

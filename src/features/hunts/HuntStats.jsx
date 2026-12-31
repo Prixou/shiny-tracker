@@ -1,6 +1,6 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
-import { METHOD_BY_ID, encountersFor, oddsContext, isDynamic, luckRatio, oddsAt } from '../../data/methods.js';
-import { huntTotal, huntChance } from '../../domain/hunt.js';
+import { METHOD_BY_ID, oddsContext, isDynamic, luckRatio, oddsAt } from '../../data/methods.js';
+import { huntTotal, huntChance, huntLeft } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
 
@@ -14,7 +14,7 @@ export default function HuntStats({ hunt, elapsed }) {
   const luck = getLuckTier(total > 0 ? ratio : null);
   const hours = elapsed / 3600000;
   const rate = hours > 0.01 ? total / hours : 0;
-  const need90 = encountersFor(hunt, 0.9);
+  const left = huntLeft(hunt, 0.9);
 
   return (
     <>
@@ -37,9 +37,9 @@ export default function HuntStats({ hunt, elapsed }) {
         <div className="grid grid-cols-2 gap-2">
           <MiniStat icon={<Target className="w-4 h-4" />} label="Chance cumulée" value={fmtPercent(chance)} />
           <MiniStat icon={<TrendingUp className="w-4 h-4" />} label="Rythme" value={rate ? `${fmtNumber(rate)}/h` : '—'} />
-          <MiniStat icon={<Zap className="w-4 h-4" />} label="Pour 90 %" value={fmtNumber(Math.max(0, need90 - hunt.count))} sub="restantes" />
+          <MiniStat icon={<Zap className="w-4 h-4" />} label="Pour 90 %" value={fmtNumber(left)} sub={left > 1 ? 'restantes' : 'restante'} />
           <MiniStat icon={<Clock className="w-4 h-4" />} label="Temps estimé (90 %)"
-            value={rate && hunt.count < need90 ? formatDuration(((need90 - hunt.count) / rate) * 3600000, { short: true }) : '—'} />
+            value={rate && left ? formatDuration((left / rate) * 3600000, { short: true }) : '—'} />
         </div>
         {dynamic && (
           <p className="text-xs text-slate-400">

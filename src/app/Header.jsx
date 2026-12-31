@@ -1,4 +1,4 @@
-import { Sparkles, WifiOff, Undo2 } from 'lucide-react';
+import { Sparkles, WifiOff, Undo2, Redo2 } from 'lucide-react';
 import { useAppState } from '../state/StoreProvider.jsx';
 import { selectCaughtCount } from '../state/store.js';
 import { MAIN_DEX } from '../data/pokedex.js';
@@ -6,9 +6,10 @@ import { useOnline } from '../lib/hooks.js';
 import { NAV } from './navigation.js';
 
 /** En-tête : logo, onglets (grand écran), hors ligne, annulation et progression du Pokédex. */
-export default function Header({ tab, goTo, onUndo }) {
+export default function Header({ tab, goTo, onUndo, onRedo }) {
   const caught = useAppState(selectCaughtCount);
   const undoLabel = useAppState(s => s.undoStack.at(-1)?.label);
+  const redoLabel = useAppState(s => s.redoStack.at(-1)?.label);
   const online = useOnline();
   const pct = MAIN_DEX.length ? (caught / MAIN_DEX.length) * 100 : 0;
 
@@ -40,8 +41,13 @@ export default function Header({ tab, goTo, onUndo }) {
         <div className="ml-auto md:ml-0 flex items-center gap-2">
           {!online && <WifiOff className="w-4 h-4 text-slate-500" aria-label="Hors ligne" />}
           {undoLabel && (
-            <button onClick={onUndo} className="icon-btn w-10 h-10 bg-slate-900 border border-slate-800" aria-label={`Annuler : ${undoLabel}`} title="Annuler (Ctrl+Z)">
+            <button onClick={onUndo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Annuler : ${undoLabel}`} title="Annuler (Ctrl+Z)">
               <Undo2 className="w-4 h-4" />
+            </button>
+          )}
+          {redoLabel && (
+            <button onClick={onRedo} className="icon-btn bg-slate-900 border border-slate-800" aria-label={`Rétablir : ${redoLabel}`} title="Rétablir (Ctrl+Maj+Z)">
+              <Redo2 className="w-4 h-4" />
             </button>
           )}
           <button onClick={() => goTo('stats')} className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-2xl pl-2 pr-3 py-1.5" aria-label="Progression">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterPokedex, DEFAULT_FILTERS, countActive, singleGame } from '../../src/domain/dexFilter.js';
+import { filterPokedex, DEFAULT_FILTERS, countActive, singleGame, usableFilters } from '../../src/domain/dexFilter.js';
 import { computeStats, monthlyCatches } from '../../src/domain/stats.js';
 import { journalCsv } from '../../src/domain/journal.js';
 import { getLuckTier, catchRatio, LUCK_TIERS, NO_LUCK } from '../../src/domain/luck.js';
@@ -105,8 +105,40 @@ describe('journal CSV', () => {
     expect(head.split(';')[1]).toBe('"Pokémon"');
     expect(row).toContain('"Pika ""Pikachu"""');
     expect(row).toContain('"Écarlate / Violet"');
-    expect(row).toContain('"1/512"');
+    // Taux en nombre : « 1/4096 » deviendrait une date (janvier 4096) dans un tableur.
+    expect(head).toContain('"Taux (1/x)"');
+    expect(row).toContain('"300";"512"');
     expect(row).toContain('"♀"');
+  });
+});
+
+describe('journal CSV dans un tableur', () => {
+  it('un surnom ou une note qui ressemble à une formule reste du texte', () => {
+    const rec = createCatch('25', { nickname: '=)', notes: '- capturé en Luxe Ball' });
+    const row = journalCsv([{ p: getPokemon('25'), rec }]).split('\n')[1];
+    expect(row).toContain('"\'=)"');
+    expect(row).toContain('"\'- capturé en Luxe Ball"');
+  });
+});
+
+describe('recherche sans ponctuation', () => {
+  const find = query => filterPokedex(ctx({ query })).map(p => p.name);
+  it.each([
+    ['type 0', 'Type:0'], ['ho oh', 'Ho-Oh'], ['hooh', 'Ho-Oh'], ['porygon z', 'Porygon-Z'], ['porygonz', 'Porygon-Z'],
+    ['mr mime', 'M. Mime'], ['m mime', 'M. Mime'], ['farfetchd', 'Canarticho'], ['jangmo o', 'Bébécaille'], ['#25', 'Pikachu'], ['0025', 'Pikachu']
+  ])('« %s » trouve %s', (query, name) => {
+    expect(find(query)).toContain(name);
+  });
+});
+
+describe('filtres du Pokédex devenus sans objet', () => {
+  it('liste supprimée et « mes jeux » vidé : le filtre disparaît au lieu de vider le Pokédex', () => {
+    const filters = { ...DEFAULT_FILTERS, lists: ['supprimee', 'l1'], game: 'mine', regions: ['kanto'] };
+    const lists = [createList({ name: 'Une liste' })];
+    lists[0].id = 'l1';
+    expect(usableFilters(filters, { lists, myGames: [] })).toEqual({ ...filters, lists: ['l1'], game: 'all' });
+    const ok = { ...filters, lists: ['l1'] };
+    expect(usableFilters(ok, { lists, myGames: ['sv'] })).toBe(ok); // rien à changer : même objet (pas de nouveau rendu)
   });
 });
 

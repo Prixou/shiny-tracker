@@ -7,7 +7,7 @@ import { guideForMethod } from '../../data/guides.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, oddsContext, isDynamic } from '../../data/methods.js';
 import { huntElapsed, huntTotal, huntOdds } from '../../domain/hunt.js';
-import { fmtNumber, fmtOdds, formatDuration } from '../../lib/format.js';
+import { fmtNumber, fmtOdds, formatDuration, unitFor } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite } from '../../ui/index.js';
 import PhaseList from './PhaseList.jsx';
@@ -102,7 +102,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       <button
         onClick={plus}
         className="relative w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-2xl shadow-amber-500/25 active:scale-[0.985] transition-transform select-none min-h-[36dvh] flex flex-col items-center justify-center gap-1"
-        aria-label={`Ajouter ${hunt.step} ${unit}`}
+        aria-label={`Ajouter ${hunt.step} ${unitFor(hunt.step, unit)}`}
       >
         {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest text-slate-900/60">Phase {hunt.phases.length + 1}</span>}
         <span key={bump} className="text-[clamp(4.5rem,24vw,9rem)] leading-none font-black font-mono tabular-nums animate-bump">{fmtNumber(hunt.count)}</span>

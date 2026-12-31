@@ -89,3 +89,89 @@ describe('sauvegarde automatique du store', () => {
     }
   });
 });
+
+describe('app ouverte à deux endroits (app installée et onglet du navigateur)', () => {
+  // Deux instances de l'app sur le même stockage, comme deux onglets.
+  const open = () => {
+    const store = createAppStore(loadState());
+    const { flush, refresh, detach } = attachPersistence(store, { delay: 250 });
+    return { get: store.getState, a: store.getState().actions, flush, refresh, detach };
+  };
+  const stored = key => JSON.parse(localStorage.getItem(`shp:${key}`));
+
+  it('les captures faites dans l\'autre onglet sont reprises, puis conservées à l\'écriture suivante', () => {
+    const app = open();
+    const browser = open();
+    app.a.addCatch('25');
+    app.flush();
+    browser.refresh(); // évènement « storage » ou retour au premier plan
+    expect(browser.get().catches.map(c => c.key)).toEqual(['25']);
+    browser.a.addCatch('133');
+    browser.flush();
+    app.refresh();
+    expect(app.get().catches.map(c => c.key).sort()).toEqual(['133', '25']);
+    expect(stored('catches')).toHaveLength(2);
+    // Rien de reçu n'est réécrit ni annulable : l'annulation ne porte que sur les actions faites ici.
+    expect(app.get().undoStack.map(u => u.label)).toEqual(['Capture ajoutée']);
+  });
+
+  it('même sans avoir été prévenu, un onglet n\'écrase jamais ce que l\'autre a enregistré', () => {
+    const app = open();
+    const h1 = app.a.createHunt({ targetId: '1', count: 10 });
+    const h2 = app.a.createHunt({ targetId: '4', count: 20 });
+    const c1 = app.a.addCatch('150');
+    app.a.addCatch('151');
+    app.flush();
+    const browser = open();
+    // Dans l'app : +5 sur une chasse, un shiny de plus, un autre supprimé, une option changée.
+    for (let i = 0; i < 5; i++) app.a.increment(h1, 1);
+    app.a.addCatch('25');
+    app.a.removeCatch(c1);
+    app.a.setSettings({ haptics: false });
+    app.flush();
+    // Dans le navigateur, sans relire : une autre chasse, un autre shiny, une autre option.
+    browser.a.increment(h2, 1);
+    browser.a.addCatch('133');
+    browser.a.setSettings({ sound: true });
+    browser.flush();
+    expect(Object.fromEntries(stored('hunts').map(h => [h.targetId, h.count]))).toEqual({ 1: 15, 4: 21 });
+    expect(stored('catches').map(c => c.key).sort()).toEqual(['133', '151', '25']);
+    expect(stored('settings')).toMatchObject({ haptics: false, sound: true });
+    expect(browser.get().catches).toHaveLength(3);
+  });
+
+  it('un stockage vidé ou illisible n\'efface pas les données en mémoire', () => {
+    const app = open();
+    app.a.addCatch('25');
+    app.flush();
+    localStorage.removeItem('shp:catches');
+    app.refresh();
+    expect(app.get().catches).toHaveLength(1);
+    localStorage.setItem('shp:catches', '[{"id":');
+    app.refresh();
+    expect(app.get().catches).toHaveLength(1);
+    app.a.addCatch('133');
+    app.flush();
+    expect(stored('catches')).toHaveLength(2);
+  });
+});
+
+describe('écriture impossible', () => {
+  it('signalée, puis retentée : rien n\'est perdu quand la place revient', () => {
+    const store = createAppStore(loadState());
+    const { flush } = attachPersistence(store, { delay: 250 });
+    const { addCatch, setUiValue } = store.getState().actions;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('plein', 'QuotaExceededError'); });
+    addCatch('25');
+    flush();
+    expect(store.getState().saveFailed).toBe(true);
+    setItem.mockRestore();
+    error.mockRestore();
+    // Un simple changement d'onglet suffit : l'écriture ratée repart avec lui.
+    setUiValue('tab', 'stats');
+    flush();
+    expect(store.getState().saveFailed).toBe(false);
+    expect(JSON.parse(localStorage.getItem('shp:catches')).map(c => c.key)).toEqual(['25']);
+  });
+});

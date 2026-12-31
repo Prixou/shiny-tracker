@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { gameMethods, METHOD_BY_ID, charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/methods.js';
 import { fmtOdds } from '../../lib/format.js';
-import { Field, Toggle, GameOptions } from '../../ui/index.js';
+import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
 
 /** Choix jeu + méthode + options + Charme, avec calcul du taux en direct. */
 export default function OddsConfig({ value, onChange, allowCustom = true, charmFor }) {
@@ -75,8 +75,7 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
 
       {allowCustom && (
         <Field label="Taux personnalisé (facultatif)" hint="Remplace le calcul automatique, par exemple pour un évènement.">
-          <input type="number" inputMode="numeric" min="1" className="input font-mono" value={value.customOdds || ''} placeholder="Automatique"
-            onChange={e => onChange({ customOdds: Math.max(0, parseInt(e.target.value, 10) || 0) || null })} />
+          <NumberInput value={value.customOdds} blankZero placeholder="Automatique" onChange={v => onChange({ customOdds: v || null })} />
         </Field>
       )}
     </div>

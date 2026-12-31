@@ -176,20 +176,34 @@ export function cumulativeChance(cfg, segments) {
   return 1 - Math.exp(lm);
 }
 
-/** Nombre de tentatives (en une seule chaîne) pour atteindre une probabilité cible. */
-export function encountersFor(cfg, target) {
+/**
+ * Tentatives à faire encore pour que la probabilité cumulée atteigne `target`, après des segments déjà faits
+ * (phases, puis chaîne en cours, qui continue).
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number[]} segments
+ * @param {number} target
+ * @returns {number}
+ */
+export function encountersLeft(cfg, segments, target) {
   const ctx = oddsContext(cfg);
-  const p0 = probAt(ctx, 0);
-  if (p0 >= 1) return 1;
-  const goal = Math.log1p(-target);
-  if (!isDynamic(ctx)) return Math.ceil(goal / Math.log1p(-p0));
-  let sum = 0;
-  for (let c = 0; c < STABLE; c++) {
-    sum += Math.log1p(-probAt(ctx, c));
-    if (sum <= goal) return c + 1;
+  if (probAt(ctx, 0) >= 1) return segments.some(n => n > 0) ? 0 : 1;
+  const chain = segments.at(-1) || 0;
+  // Reste à parcourir, en logarithme (négatif) de la probabilité de n'avoir encore rien eu.
+  let goal = Math.log1p(-target) - segments.reduce((s, n) => s + logMiss(ctx, n), 0);
+  if (goal >= 0) return 0;
+  let done = 0;
+  if (isDynamic(ctx)) {
+    for (let c = chain; c < STABLE; c++) {
+      goal -= Math.log1p(-probAt(ctx, c));
+      done++;
+      if (goal >= 0) return done;
+    }
   }
-  return STABLE + Math.ceil((goal - sum) / Math.log1p(-probAt(ctx, STABLE)));
+  return done + Math.ceil(goal / Math.log1p(-probAt(ctx, chain + done)));
 }
+
+/** Nombre de tentatives (en une seule chaîne) pour atteindre une probabilité cible. */
+export const encountersFor = (cfg, target) => encountersLeft(cfg, [0], target);
 
 /** « Ratio de chance » équivalent à rencontres / taux, valable aussi pour les taux dynamiques. */
 export const luckRatio = chance => (chance >= 1 ? 10 : -Math.log(1 - chance));

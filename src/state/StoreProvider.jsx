@@ -14,7 +14,7 @@ export function StoreProvider({ children, store: provided = null }) {
   const [store] = useState(() => provided || createAppStore(loadState(), { onReset: clearAll }));
 
   useEffect(() => {
-    const { flush, detach } = attachPersistence(store);
+    const { flush, refresh, detach } = attachPersistence(store);
     const applyFeedback = ({ settings }) => {
       feedback.enabledHaptics = settings.haptics;
       feedback.enabledSound = settings.sound;
@@ -22,17 +22,25 @@ export function StoreProvider({ children, store: provided = null }) {
     applyFeedback(store.getState());
     const unsubscribe = store.subscribe((s, prev) => { if (s.settings !== prev.settings) applyFeedback(s); });
     // Application en arrière-plan : pause des chronos (si réglé, et sauf compteur aux écouteurs, qui
-    // continue écran verrouillé), puis écriture immédiate.
-    const onHidden = () => {
-      if (document.visibilityState !== 'hidden') return;
-      const { settings, actions } = store.getState();
-      if (settings.autoPause && !getRemoteState().active) actions.pauseAll();
+    // continue écran verrouillé), puis écriture immédiate. Au retour, on reprend ce que l'app ouverte
+    // ailleurs (onglet Chrome à côté de l'app installée) a enregistré, et on retente une écriture ratée.
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        const { settings, actions } = store.getState();
+        if (settings.autoPause && !getRemoteState().active) actions.pauseAll();
+      } else {
+        refresh();
+      }
       flush();
     };
-    document.addEventListener('visibilitychange', onHidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('storage', refresh);
     window.addEventListener('pagehide', flush);
     return () => {
-      document.removeEventListener('visibilitychange', onHidden);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('storage', refresh);
       window.removeEventListener('pagehide', flush);
       unsubscribe();
       detach();

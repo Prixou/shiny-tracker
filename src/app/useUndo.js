@@ -4,20 +4,26 @@ import { useToast } from '../ui/index.js';
 import { feedback } from '../lib/feedback.js';
 
 /**
- * Annulation : chaque action annulable affiche un toast « Annuler » ; Ctrl/Cmd+Z annule aussi.
- * Renvoie la fonction d'annulation (bouton ↶ de l'en-tête).
+ * Annulation : chaque action annulable affiche un toast « Annuler » ; une annulation propose « Rétablir ».
+ * Clavier : Ctrl/Cmd+Z annule, Ctrl/Cmd+Maj+Z ou Ctrl+Y rétablit.
+ * Renvoie les fonctions des boutons ↶ et ↷ de l'en-tête.
  */
 export function useUndo() {
   const store = useStoreApi();
-  const { undo } = useActions();
+  const { undo, redo } = useActions();
   const toast = useToast();
+
+  // Le toast d'une action rétablie vient de l'abonnement ci-dessous, comme pour une nouvelle action.
+  const doRedo = useCallback(() => {
+    if (redo()) feedback.tap();
+  }, [redo]);
 
   const doUndo = useCallback(() => {
     const entry = undo();
     if (!entry) return;
     feedback.undo();
-    toast(`Annulé : ${entry.label}`, { type: 'info' });
-  }, [undo, toast]);
+    toast(`Annulé : ${entry.label}`, { type: 'info', action: { label: 'Rétablir', onClick: doRedo }, duration: 6000 });
+  }, [undo, toast, doRedo]);
 
   // Nouvelle entrée d'annulation → toast, affiché après les éventuels messages de l'action elle-même.
   useEffect(() => store.subscribe((s, prev) => {
@@ -28,14 +34,16 @@ export function useUndo() {
 
   useEffect(() => {
     const onKey = e => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
-        e.preventDefault();
-        doUndo();
-      }
+      if (!(e.ctrlKey || e.metaKey) || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      const key = e.key.toLowerCase();
+      const run = key === 'z' ? (e.shiftKey ? doRedo : doUndo) : key === 'y' ? doRedo : null;
+      if (!run) return;
+      e.preventDefault();
+      run();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doUndo]);
+  }, [doUndo, doRedo]);
 
-  return doUndo;
+  return { undo: doUndo, redo: doRedo };
 }

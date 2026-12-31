@@ -6,11 +6,11 @@ import { useNav } from '../../state/nav.jsx';
 import { getPokemon, isAvailableIn } from '../../data/pokedex.js';
 import { isLockedIn, GAME_BY_ID } from '../../data/games.js';
 import { encountersFor, METHOD_BY_ID } from '../../data/methods.js';
-import { fmtNumber } from '../../lib/format.js';
+import { countOf } from '../../lib/format.js';
 import { hasCharm } from '../../domain/settings.js';
 import PokemonPicker from '../pokemon/PokemonPicker.jsx';
 import OddsConfig from './OddsConfig.jsx';
-import { Sheet, Field, Sprite, TypeBadge } from '../../ui/index.js';
+import { Sheet, Field, NumberInput, Sprite, TypeBadge } from '../../ui/index.js';
 
 export default function NewHuntSheet({ open, initialTarget, preset, onClose }) {
   const settings = useAppState(s => s.settings);
@@ -84,19 +84,17 @@ export default function NewHuntSheet({ open, initialTarget, preset, onClose }) {
           <OddsConfig charmFor={id => hasCharm(settings, id)} value={form} onChange={update} />
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label={`Pas (+x ${unit})`}>
-              <input type="number" inputMode="numeric" min="1" max="100" className="input font-mono" value={form.step}
-                onChange={e => update({ step: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)) })} />
+            <Field label="Pas (+x par appui)">
+              <NumberInput min={1} max={100} value={form.step} onChange={step => update({ step })} />
             </Field>
             <Field label="Compteur de départ">
-              <input type="number" inputMode="numeric" min="0" className="input font-mono" value={form.count}
-                onChange={e => update({ count: Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+              <NumberInput value={form.count} onChange={count => update({ count })} />
             </Field>
           </div>
 
           <p className="text-xs text-slate-400 leading-relaxed">
-            50 % de chances d'avoir le shiny après <strong className="text-slate-200">{fmtNumber(encountersFor(form, 0.5))}</strong> {unit},
-            90 % après <strong className="text-slate-200">{fmtNumber(encountersFor(form, 0.9))}</strong>.
+            50 % de chances d'avoir le shiny après <strong className="text-slate-200">{countOf(encountersFor(form, 0.5), unit)}</strong>,
+            90 % après <strong className="text-slate-200">{countOf(encountersFor(form, 0.9), unit)}</strong>.
           </p>
         </div>
       )}

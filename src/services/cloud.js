@@ -1,4 +1,6 @@
-import { mergeData } from '../domain/backup.js';
+/** @import { AppData } from '../domain/types.js' */
+/** @import { SyncBase } from '../domain/backup.js' */
+import { mergeData, syncBase } from '../domain/backup.js';
 import { normalizeCatches } from '../domain/catch.js';
 import { normalizeHunts } from '../domain/hunt.js';
 import { normalizeLists } from '../domain/lists.js';
@@ -52,54 +54,69 @@ export async function pullRemote(client, userId) {
   return data;
 }
 
-export async function pushRemote(client, userId, doc) {
-  const stamp = Date.now();
-  const { error } = await client.from(TABLE).upsert({ user_id: userId, doc, client_stamp: stamp, updated_at: new Date(stamp).toISOString() });
+/**
+ * Envoie le document. `known` : version distante sur laquelle il s'appuie ; si un autre appareil l'a remplacée
+ * entre-temps, rien n'est écrit et la fonction renvoie null (null : première écriture, ou remplacement voulu).
+ * @param {any} client
+ * @param {string} userId
+ * @param {object} doc
+ * @param {number | null} [known]
+ * @returns {Promise<number | null>}
+ */
+export async function pushRemote(client, userId, doc, known = null) {
+  // Toujours plus grand que la version remplacée, même si l'horloge de cet appareil retarde.
+  const stamp = Math.max(Date.now(), Number(known || 0) + 1);
+  const row = { user_id: userId, doc, client_stamp: stamp, updated_at: new Date(stamp).toISOString() };
+  const table = client.from(TABLE);
+  const { data, error } = await (known == null
+    ? table.upsert(row)
+    : table.update(row).eq('user_id', userId).eq('client_stamp', known).select('client_stamp'));
   if (error) throw error;
-  return stamp;
+  return known != null && !data?.length ? null : stamp;
 }
+
+/** Essais successifs quand un autre appareil écrit en même temps. */
+const MAX_TRIES = 4;
 
 /**
  * Un cycle de synchronisation.
  * - local : données actuelles ; dirty : modifications locales non envoyées.
- * - meta.remoteStamp : dernière version distante connue ; meta.userId : compte lié à cet appareil.
- * Renvoie { action, doc?, stamp? } :
+ * - meta.remoteStamp : dernière version distante connue ; meta.userId : compte lié à cet appareil ;
+ *   meta.base : dernière version commune (pour reconnaître les suppressions).
+ * Renvoie { action, doc?, stamp?, base? } :
  *   'conflict' (premier lien avec des données des deux côtés), 'apply' (remplacer localement),
  *   'push' (envoyé), 'merge' (fusionné, envoyé et à appliquer), 'none'.
+ * @param {{ client: any, userId: string, local: AppData, dirty: boolean, meta: { userId?: string, remoteStamp?: number, base?: SyncBase | null }, force?: 'local' | 'cloud' | 'merge' | null }} input
+ * @param {number} [tries]
+ * @returns {Promise<{ action: 'conflict' | 'apply' | 'push' | 'merge' | 'none', doc?: AppData, stamp?: number, base?: SyncBase, remote?: AppData }>}
  */
-export async function syncCycle({ client, userId, local, dirty, meta, force = null }) {
+export async function syncCycle(input, tries = MAX_TRIES) {
+  const { client, userId, local, dirty, meta, force = null } = input;
   const row = await pullRemote(client, userId);
   const remote = row ? fromDoc(row.doc) : null;
-  const firstLink = meta.userId !== userId;
+  const known = row ? Number(row.client_stamp) : null;
 
-  if (force === 'local' || !row) {
-    const stamp = await pushRemote(client, userId, toDoc(local));
-    return { action: 'push', stamp };
-  }
-  if (force === 'cloud') return { action: 'apply', doc: remote, stamp: row.client_stamp };
-  if (force === 'merge') {
-    const merged = mergeData(local, remote);
-    const stamp = await pushRemote(client, userId, toDoc(merged));
-    return { action: 'merge', doc: merged, stamp };
-  }
-  if (firstLink) {
-    if (isEmptyDoc(local)) return { action: 'apply', doc: remote, stamp: row.client_stamp };
-    if (isEmptyDoc(remote)) {
-      const stamp = await pushRemote(client, userId, toDoc(local));
-      return { action: 'push', stamp };
+  const push = async (doc, action, replace = false) => {
+    const stamp = await pushRemote(client, userId, toDoc(doc), replace ? null : known);
+    // Un autre appareil vient d'écrire : on repart de sa version plutôt que de l'écraser.
+    if (stamp == null) {
+      if (tries <= 1) throw new Error('Synchronisation occupée par un autre appareil, réessaie dans un instant');
+      return syncCycle(input, tries - 1);
     }
-    return { action: 'conflict', remote, stamp: row.client_stamp };
+    return { action, stamp, base: syncBase(doc), ...(action === 'merge' ? { doc } : {}) };
+  };
+  const apply = () => ({ action: /** @type {const} */ ('apply'), doc: remote, stamp: known, base: syncBase(remote) });
+
+  if (force === 'local' || !row) return push(local, 'push', true);
+  if (force === 'cloud') return apply();
+  if (force === 'merge') return push(mergeData(local, remote), 'merge');
+  if (meta.userId !== userId) {
+    if (isEmptyDoc(local)) return apply();
+    if (isEmptyDoc(remote)) return push(local, 'push');
+    return { action: 'conflict', remote, stamp: known };
   }
-  const remoteChanged = Number(row.client_stamp) > Number(meta.remoteStamp || 0);
-  if (remoteChanged && dirty) {
-    const merged = mergeData(local, remote);
-    const stamp = await pushRemote(client, userId, toDoc(merged));
-    return { action: 'merge', doc: merged, stamp };
-  }
-  if (remoteChanged) return { action: 'apply', doc: remote, stamp: row.client_stamp };
-  if (dirty) {
-    const stamp = await pushRemote(client, userId, toDoc(local));
-    return { action: 'push', stamp };
-  }
-  return { action: 'none', stamp: row.client_stamp };
+  // Différent, et pas seulement plus récent : les horloges des appareils ne sont pas à la même heure.
+  const remoteChanged = known !== Number(meta.remoteStamp || 0);
+  if (remoteChanged) return dirty ? push(mergeData(local, remote, meta.base), 'merge') : apply();
+  return dirty ? push(local, 'push') : { action: 'none', stamp: known };
 }

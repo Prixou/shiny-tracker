@@ -5,7 +5,7 @@ import { gameMethods, METHOD_BY_ID } from '../../data/methods.js';
 import { BANK_DEADLINE_SHORT, viaBank } from '../../domain/bank.js';
 import { timestampFromIso, todayIso } from '../../lib/format.js';
 import { UNKNOWN_DATE } from '../../domain/catch.js';
-import { Field, BallPicker, Toggle, GameOptions } from '../../ui/index.js';
+import { Field, NumberInput, BallPicker, Toggle, GameOptions } from '../../ui/index.js';
 
 export default function CaptureForm({ value, onChange, showCounts = true, showProvisional = true }) {
   const [more, setMore] = useState(() => !!(value.nature || value.ability || value.level || value.alpha || value.mark || value.teraType));
@@ -77,10 +77,10 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
       {showCounts && (
         <div className="grid grid-cols-2 gap-3">
           <Field label="Rencontres">
-            <input type="number" inputMode="numeric" min="0" className="input font-mono" value={value.count || ''} placeholder="0" onChange={e => onChange({ count: Math.max(0, parseInt(e.target.value, 10) || 0), luck: null })} />
+            <NumberInput value={value.count} blankZero placeholder="0" onChange={count => onChange({ count, luck: null })} />
           </Field>
           <Field label="Taux (1/x)">
-            <input type="number" inputMode="numeric" min="1" className="input font-mono" value={value.odds || ''} placeholder="4096" onChange={e => onChange({ odds: Math.max(0, parseInt(e.target.value, 10) || 0), luck: null })} />
+            <NumberInput value={value.odds} blankZero placeholder="4096" onChange={odds => onChange({ odds, luck: null })} />
           </Field>
         </div>
       )}
@@ -103,7 +103,7 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
               </select>
             </Field>
             <Field label="Niveau">
-              <input type="number" inputMode="numeric" min="1" max="100" className="input font-mono" value={value.level || ''} placeholder="—" onChange={e => onChange({ level: Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0)) || '' })} />
+              <NumberInput value={value.level} max={100} blankZero placeholder="—" onChange={level => onChange({ level: level || '' })} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">

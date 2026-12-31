@@ -122,8 +122,9 @@ export function journalGroups(list, sort) {
   return [...map].map(([key, items]) => ({ key, label: labelOf(key), items }));
 }
 
-const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Marque', 'Notes'];
-const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux (1/x)', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Marque', 'Notes'];
+// Une note ou un surnom qui commence par « = », « + », « - » ou « @ » serait lu comme une formule par le tableur.
+const esc = v => `"${String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
 
 /**
  * `entries` : [{ p (Pokémon), rec (capture) }]. Commence par un BOM pour qu'Excel lise l'UTF-8.
@@ -135,7 +136,7 @@ export function journalCsv(entries) {
   const rows = [HEADER];
   for (const { p, rec } of entries) {
     rows.push([p.id, p.name, rec.nickname, rec.date, GAME_BY_ID[rec.game]?.name, METHOD_BY_ID[rec.method]?.name, BALL_BY_ID[rec.ball]?.name,
-      rec.count, rec.odds ? `1/${rec.odds}` : '', rec.elapsedMs ? formatDuration(rec.elapsedMs) : '', rec.gender === 'm' ? '♂' : rec.gender === 'f' ? '♀' : '',
+      rec.count, rec.odds || '', rec.elapsedMs ? formatDuration(rec.elapsedMs) : '', rec.gender === 'm' ? '♂' : rec.gender === 'f' ? '♀' : '',
       rec.nature, rec.ability, rec.level, rec.alpha ? 'Oui' : '', rec.mark, rec.notes]);
   }
   return '﻿' + rows.map(r => r.map(esc).join(';')).join('\n');

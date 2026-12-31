@@ -23,7 +23,7 @@ const NONE = [];
 export default function PokemonSheet({ pokemonKey, onClose }) {
   const p = pokemonKey ? getPokemon(pokemonKey) : null;
   return (
-    <Sheet open={!!p} onClose={onClose} wide>
+    <Sheet open={!!p} onClose={onClose} label={p?.name} wide>
       {p && <PokemonDetails key={p.key} p={p} onClose={onClose} />}
     </Sheet>
   );

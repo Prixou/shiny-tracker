@@ -54,6 +54,11 @@ export default function ImportSheet({ code, onClose }) {
             Actuellement sur cet appareil : <strong>{catchCount}</strong> shiny et <strong>{huntCount}</strong> chasses.
             La <strong>fusion</strong> garde la version la plus récente de chaque entrée ; le <strong>remplacement</strong> efface les données actuelles.
           </p>
+          {d.partial && (
+            <p className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3">
+              Un QR code ou un lien ne contient ni les notes ni les détails (nature, talent, sexe, rangement HOME…). La fusion garde ceux de cet appareil, le remplacement les perd.
+            </p>
+          )}
         </div>
       )}
     </Sheet>

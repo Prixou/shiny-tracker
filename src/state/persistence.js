@@ -1,10 +1,12 @@
 // Lecture et écriture du stockage local (localStorage), migration des anciennes clés comprise.
 /** @import { AppData } from '../domain/types.js' */
 /** @import { Settings } from '../domain/settings.js' */
+import { APP_ID } from '../domain/backup.js';
 import { normalizeCatches } from '../domain/catch.js';
 import { normalizeHunts } from '../domain/hunt.js';
 import { normalizeLists } from '../domain/lists.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
+import { applyChange, applyListChange } from '../lib/merge.js';
 
 export const KEYS = {
   catches: 'shp:catches',
@@ -20,19 +22,29 @@ const LEGACY = { shinies: 'shp:shinies', v1Shinies: 'shiny_tracker_data_v2', v1H
 // Conversation de l'assistant (sa clé API, elle, n'est jamais effacée ni exportée).
 const AI_CHAT_KEY = 'shp:ai-chat';
 
-const read = key => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw == null ? undefined : JSON.parse(raw);
-  } catch {
-    return undefined;
-  }
+/** Remise au format actuel de chaque tranche lue. */
+const PARSE = {
+  catches: normalizeCatches,
+  hunts: normalizeHunts,
+  wishlist: v => v || {},
+  lists: normalizeLists,
+  settings: v => ({ ...DEFAULT_SETTINGS, ...(v || {}) }),
+  ui: v => v || {},
+  stamp: v => Number(v) || 0
 };
 
-/** Écrit une tranche de l'état (`key` : nom de tranche ou clé brute). */
-export const persist = (key, value) => {
+const readRaw = key => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const parseRaw = raw => {
+  try { return raw == null ? undefined : JSON.parse(raw); } catch { return undefined; }
+};
+const read = key => parseRaw(readRaw(key));
+
+/** Écrit un texte ; faux si le stockage est plein ou bloqué. */
+const writeRaw = (key, raw) => {
   try {
-    localStorage.setItem(KEYS[key] || key, JSON.stringify(value));
+    localStorage.setItem(key, raw);
     return true;
   } catch (e) {
     console.error('Sauvegarde impossible', e);
@@ -57,19 +69,28 @@ export function loadState() {
   hunts = normalizeHunts(hunts === undefined ? read(LEGACY.v1Hunts) : hunts);
   // Les anciennes clés sont conservées comme copie de secours ; le nouveau format est écrit tout de suite.
   if (migrated && catches.length) {
-    persist('catches', catches);
-    persist('hunts', hunts);
+    writeRaw(KEYS.catches, JSON.stringify(catches));
+    writeRaw(KEYS.hunts, JSON.stringify(hunts));
   }
   return {
     catches,
     hunts,
-    wishlist: read(KEYS.wishlist) || {},
-    lists: normalizeLists(read(KEYS.lists)),
-    settings: { ...DEFAULT_SETTINGS, ...(read(KEYS.settings) || {}) },
-    ui: read(KEYS.ui) || {},
-    stamp: Number(read(KEYS.stamp)) || 0
+    wishlist: PARSE.wishlist(read(KEYS.wishlist)),
+    lists: PARSE.lists(read(KEYS.lists)),
+    settings: PARSE.settings(read(KEYS.settings)),
+    ui: PARSE.ui(read(KEYS.ui)),
+    stamp: PARSE.stamp(read(KEYS.stamp))
   };
 }
+
+/**
+ * Sauvegarde (JSON) lue directement dans le stockage : reste possible quand l'affichage est en panne.
+ * @returns {string}
+ */
+export const storedBackup = () => JSON.stringify({
+  app: APP_ID, version: 3, exportedAt: new Date().toISOString(),
+  catches: read(KEYS.catches) || [], hunts: read(KEYS.hunts) || [], wishlist: read(KEYS.wishlist) || {}, lists: read(KEYS.lists) || [], settings: read(KEYS.settings) || {}
+}, null, 1);
 
 export const clearAll = () => {
   Object.values(KEYS).forEach(k => localStorage.removeItem(k));
@@ -80,26 +101,69 @@ export const clearAll = () => {
 // Tranches enregistrées, chacune sous sa propre clé.
 const SAVED = ['catches', 'hunts', 'wishlist', 'lists', 'settings', 'ui', 'stamp'];
 
+/** Changements faits ici (`base` → `mine`) reportés sur la version enregistrée par un autre onglet. */
+const rebase = (theirs, base, mine) => (Array.isArray(mine) ? applyListChange(theirs, base, mine)
+  : mine && typeof mine === 'object' ? applyChange(theirs, base, mine)
+    : Math.max(theirs, mine));
+
 /**
- * Enregistre automatiquement les tranches modifiées du store (regroupées par `delay` ms).
- * Renvoie { flush, detach } : `flush` écrit tout de suite ce qui est en attente.
+ * Enregistre automatiquement les tranches modifiées du store (regroupées par `delay` ms) et reprend celles
+ * qu'un autre onglet a enregistrées entre-temps (app installée et onglet Chrome partagent le même stockage) :
+ * sans cela, le dernier à écrire effacerait les captures de l'autre.
+ * `flush` écrit tout de suite ce qui est en attente ; `refresh` relit le stockage. Si l'écriture échoue
+ * (stockage plein ou bloqué), `saveFailed` passe à vrai dans le store et l'écriture est retentée plus tard.
  * @param {import('zustand/vanilla').StoreApi<any>} store
  * @param {{ delay?: number }} [options]
  */
 export function attachPersistence(store, { delay = 250 } = {}) {
   const timers = new Map();
+  const failed = new Set();
+  // Dernière version commune avec le stockage, par tranche : le texte (repère une écriture d'ailleurs) et la valeur.
+  const raws = new Map(SAVED.map(key => [key, readRaw(KEYS[key])]));
+  const bases = new Map(SAVED.map(key => [key, store.getState()[key]]));
+  let adopting = false;
+
+  const adopt = key => {
+    const raw = readRaw(KEYS[key]);
+    if (raw == null || raw === raws.get(key)) return;
+    raws.set(key, raw);
+    const read = parseRaw(raw);
+    if (read === undefined) return;
+    const theirs = PARSE[key](read);
+    const mine = store.getState()[key];
+    const base = bases.get(key);
+    bases.set(key, theirs);
+    adopting = true;
+    store.setState({ [key]: mine === base ? theirs : rebase(theirs, base, mine) });
+    adopting = false;
+  };
+
   const write = key => {
     clearTimeout(timers.get(key));
     timers.delete(key);
-    persist(key, store.getState()[key]);
+    adopt(key);
+    const value = store.getState()[key];
+    const raw = JSON.stringify(value);
+    if (writeRaw(KEYS[key], raw)) {
+      raws.set(key, raw);
+      bases.set(key, value);
+      failed.delete(key);
+    } else {
+      failed.add(key);
+    }
+    if (store.getState().saveFailed !== failed.size > 0) store.setState({ saveFailed: failed.size > 0 });
   };
+
   const unsubscribe = store.subscribe((state, prev) => {
+    if (adopting) return;
     for (const key of SAVED) {
       if (state[key] === prev[key]) continue;
       clearTimeout(timers.get(key));
       timers.set(key, setTimeout(() => write(key), delay));
     }
   });
-  const flush = () => [...timers.keys()].forEach(write);
-  return { flush, detach: () => { unsubscribe(); flush(); } };
+
+  const flush = () => [...new Set([...timers.keys(), ...failed])].forEach(write);
+  const refresh = () => SAVED.forEach(adopt);
+  return { flush, refresh, detach: () => { unsubscribe(); flush(); } };
 }

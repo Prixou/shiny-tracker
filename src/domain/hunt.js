@@ -1,7 +1,7 @@
 // Chasses : création, migration des anciennes sauvegardes et calculs (compteur, chrono, chance).
 /** @import { Hunt } from './types.js' */
 import { GAME_BY_ID, gameIdFrom } from '../data/games.js';
-import { cumulativeChance, migrateMethod, oddsAt, oddsContext, probAt } from '../data/methods.js';
+import { cumulativeChance, encountersLeft, migrateMethod, oddsAt, oddsContext, probAt } from '../data/methods.js';
 import { uid } from '../lib/id.js';
 import { getPokemon, spriteUrl } from '../data/pokedex.js';
 import { fmtNumber, fmtOdds, fmtPercent } from '../lib/format.js';
@@ -31,6 +31,13 @@ export const huntSegments = h => [...h.phases.map(p => p.count || 0), h.count];
  * @returns {number}
  */
 export const huntChance = h => cumulativeChance(h, huntSegments(h));
+/**
+ * Rencontres à faire encore pour que la chance cumulée atteigne `target`, phases et chaîne en cours comprises.
+ * @param {Hunt} h
+ * @param {number} [target]
+ * @returns {number}
+ */
+export const huntLeft = (h, target = 0.9) => encountersLeft(h, huntSegments(h), target);
 /**
  * Taux actuel (1/x), chaîne en cours comprise.
  * @param {Hunt} h

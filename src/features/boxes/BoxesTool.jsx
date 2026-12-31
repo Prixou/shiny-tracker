@@ -6,7 +6,7 @@ import { MAIN_DEX } from '../../data/pokedex.js';
 import { boxOrder, boxesOf, boxedKeys, boxSummary, keysToStore } from '../../domain/boxes.js';
 import { fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
-import { Field, Segmented } from '../../ui/index.js';
+import { Field, NumberInput, Segmented } from '../../ui/index.js';
 import BoxGrid from './BoxGrid.jsx';
 
 /**
@@ -99,8 +99,7 @@ export default function BoxesTool() {
       <section className="card p-4 space-y-4">
         <h3 className="label-caps">Réglages des boîtes</h3>
         <Field label="Première boîte du living dex dans HOME" hint="Si tes premières boîtes servent à autre chose.">
-          <input type="number" inputMode="numeric" min="1" max="200" className="input font-mono" value={boxFirst}
-            onChange={e => setSettings({ boxFirst: Math.min(200, Math.max(1, parseInt(e.target.value, 10) || 1)) })} />
+          <NumberInput min={1} max={200} value={boxFirst} onChange={v => setSettings({ boxFirst: v })} />
         </Field>
         <Field group label="Formes régionales (Alola, Galar, Hisui, Paldea)">
           <Segmented value={boxForms === 'end' ? 'end' : 'after'} onChange={v => setSettings({ boxForms: v })}

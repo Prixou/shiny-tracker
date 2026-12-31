@@ -35,6 +35,34 @@ describe('sauvegarde et restauration', () => {
   });
 });
 
+describe('QR code ou lien importé sur un appareil déjà rempli', () => {
+  const T = 1_700_000_000_000;
+  const phone = {
+    catches: [{ ...catches[0], date: '2023-11-14', notes: 'Au bord du lac', nature: 'Timide', updatedAt: T - 3600_000 }],
+    hunts: [{ ...hunts[0], count: 50, startedAt: null, notes: 'Zone 3', updatedAt: T, createdAt: 1, phases: [{ count: 80, at: T - 60_000, key: '25', note: 'fui' }] }],
+    wishlist: {}, lists: [{ id: 'l1', name: 'Nouveau nom', emoji: '⏳', keys: {}, updatedAt: T }]
+  };
+  const scan = other => mergeData(phone, parseImport(encodeCompact(other)));
+
+  it('données plus anciennes : rien ne change, ni les notes ni les détails', () => {
+    const old = { ...phone, hunts: [{ ...phone.hunts[0], count: 12, phases: [], updatedAt: T - 60_000 }], lists: [{ ...phone.lists[0], name: 'Ancien nom', updatedAt: T - 60_000 }] };
+    expect(scan(old)).toEqual(phone);
+  });
+
+  it('chasse plus avancée ailleurs : compteur et phases repris, notes gardées', () => {
+    const pc = { ...phone, hunts: [{ ...phone.hunts[0], count: 7, notes: '', updatedAt: T + 60_000, phases: [{ ...phone.hunts[0].phases[0], note: '' }, { count: 90, at: T, key: '', note: '' }] }] };
+    const [h] = scan(pc).hunts;
+    expect(h).toMatchObject({ count: 7, notes: 'Zone 3', createdAt: 1 });
+    expect(h.phases).toEqual([phone.hunts[0].phases[0], { count: 90, at: T, key: '', note: '' }]);
+  });
+
+  it('ancien lien, sans date de modification : la chasse de l\'appareil est gardée', () => {
+    const link = parseImport(encodeCompact({ ...phone, hunts: [{ ...phone.hunts[0], count: 1, updatedAt: 0 }] }));
+    expect(mergeData(phone, link).hunts[0].count).toBe(50);
+    expect(mergeData({ ...phone, hunts: [] }, link).hunts[0].count).toBe(1); // absente d'ici : ajoutée
+  });
+});
+
 describe('fusion de deux appareils', () => {
   it('la version modifiée le plus récemment gagne, sans doublon', () => {
     const current = { catches, hunts, wishlist: { 448: true }, lists: [] };

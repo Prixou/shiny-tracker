@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { artworkUrl } from '../../data/pokedex.js';
 import { fmtNumber } from '../../lib/format.js';
@@ -10,11 +10,14 @@ const COLORS = ['#fbbf24', '#fde68a', '#f59e0b', '#ffffff', '#38bdf8', '#f472b6'
 
 export default function Celebration({ data, onClose }) {
   const place = useBoxPlace(data?.pokemon?.key);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Se ferme seule, sans repartir de zéro à chaque rendu (chrono d'une autre chasse en cours).
   useEffect(() => {
     if (!data) return;
-    const t = setTimeout(onClose, 4500);
+    const t = setTimeout(() => onCloseRef.current(), 4500);
     return () => clearTimeout(t);
-  }, [data, onClose]);
+  }, [data]);
 
   const particles = useMemo(() => Array.from({ length: 36 }, (_, i) => {
     const angle = (i / 36) * Math.PI * 2 + Math.random() * 0.3;

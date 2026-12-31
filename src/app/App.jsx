@@ -4,7 +4,12 @@ import { useActions, useStoreApi } from '../state/StoreProvider.jsx';
 import { NavContext } from '../state/nav.jsx';
 import { initialTab } from './navigation.js';
 import { useUndo } from './useUndo.js';
+import { onUpdateReady, reloadApp } from './updates.js';
+import { useBackClose } from '../lib/hooks.js';
+import { useToast } from '../ui/index.js';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import Header from './Header.jsx';
+import SaveAlert from './SaveAlert.jsx';
 import BottomNav from './BottomNav.jsx';
 import DexView from '../features/dex/DexView.jsx';
 import HeadsetRemote from '../features/hunts/HeadsetRemote.jsx';
@@ -20,6 +25,9 @@ const ToolsView = lazy(() => import('../features/tools/ToolsView.jsx'));
 const AssistantSheet = lazy(() => import('../features/assistant/AssistantSheet.jsx'));
 const BankPlanSheet = lazy(() => import('../features/bank/BankPlanSheet.jsx'));
 
+/** Onglet d'accueil : le bouton retour y ramène depuis les autres onglets. */
+const HOME = 'dex';
+
 const Loading = () => <div className="py-20 flex justify-center"><Sparkles className="w-8 h-8 text-amber-400 animate-spin" /></div>;
 
 // Lien d'import ouvert depuis un QR code ou un message : #import=…
@@ -28,7 +36,8 @@ const importFromHash = () => window.location.hash.match(/#import=(.+)$/)?.[1] ||
 export default function App() {
   const store = useStoreApi();
   const { setUiValue } = useActions();
-  const doUndo = useUndo();
+  const { undo, redo } = useUndo();
+  const toast = useToast();
   const [tab, setTab] = useState(() => initialTab(store.getState().ui));
   const [pokemonKey, setPokemonKey] = useState(null);
   const [newHunt, setNewHunt] = useState(null);
@@ -46,6 +55,12 @@ export default function App() {
     setUiValue('tab', next);
     window.scrollTo({ top: 0 });
   }, [setUiValue]);
+  // Bouton retour d'Android : d'abord le Pokédex, puis seulement la sortie de l'app.
+  useBackClose(tab !== HOME, () => goTo(HOME));
+
+  useEffect(() => onUpdateReady(() => {
+    toast('Nouvelle version prête', { type: 'info', duration: 10_000, action: { label: 'Recharger', onClick: reloadApp } });
+  }), [toast]);
 
   const nav = useMemo(() => {
     const show = id => { setMounted(m => ({ ...m, [id]: true })); setOpen(o => ({ ...o, [id]: true })); };
@@ -68,16 +83,20 @@ export default function App() {
           <div className="absolute top-1/2 -right-40 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
         </div>
 
-        <Header tab={tab} goTo={goTo} onUndo={doUndo} />
+        <Header tab={tab} goTo={goTo} onUndo={undo} onRedo={redo} />
 
-        <main className="relative max-w-6xl mx-auto px-4 pt-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] md:pb-10">
-          {tab === 'dex' && <DexView />}
-          <Suspense fallback={<Loading />}>
-            {tab === 'hunts' && <HuntsView />}
-            {tab === 'journal' && <JournalView />}
-            {tab === 'stats' && <StatsView />}
-            {tab === 'tools' && <ToolsView />}
-          </Suspense>
+        {/* Marge basse : la fin de page se dégage du bouton flottant de l'assistant (absent des chasses). */}
+        <main className={`relative max-w-6xl mx-auto px-4 pt-4 md:pb-24 ${tab === 'hunts' ? 'pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)]' : 'pb-[calc(var(--nav-h)+var(--safe-bottom)+88px)]'}`}>
+          <SaveAlert />
+          <ErrorBoundary resetKey={tab}>
+            {tab === 'dex' && <DexView />}
+            <Suspense fallback={<Loading />}>
+              {tab === 'hunts' && <HuntsView />}
+              {tab === 'journal' && <JournalView />}
+              {tab === 'stats' && <StatsView />}
+              {tab === 'tools' && <ToolsView />}
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
         <BottomNav tab={tab} goTo={goTo} />
@@ -90,16 +109,20 @@ export default function App() {
             <Sparkles className="w-3.5 h-3.5 absolute top-2.5 right-2.5" />
           </button>
         )}
-        <Suspense fallback={null}>
-          {mounted.bank && <BankPlanSheet open={open.bank} onClose={() => hide('bank')} />}
-          {mounted.assistant && <AssistantSheet open={open.assistant} onClose={() => hide('assistant')} />}
-        </Suspense>
+        <ErrorBoundary onClose={() => { setOpen({ assistant: false, bank: false }); setMounted({ assistant: false, bank: false }); }}>
+          <Suspense fallback={null}>
+            {mounted.bank && <BankPlanSheet open={open.bank} onClose={() => hide('bank')} />}
+            {mounted.assistant && <AssistantSheet open={open.assistant} onClose={() => hide('assistant')} />}
+          </Suspense>
+        </ErrorBoundary>
 
-        <Suspense fallback={null}>
-          {pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}
-          {newHunt && <NewHuntSheet open initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
-          {importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}
-        </Suspense>
+        <ErrorBoundary onClose={() => { setPokemonKey(null); setNewHunt(null); setImportCode(null); }}>
+          <Suspense fallback={null}>
+            {pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}
+            {newHunt && <NewHuntSheet open initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
+            {importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </NavContext.Provider>
   );

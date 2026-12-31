@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { defaultMethodFor } from '../../domain/hunt.js';
 import { cumulativeChance, encountersFor, oddsAt, METHOD_BY_ID } from '../../data/methods.js';
-import { fmtNumber, fmtOdds, fmtPercent, fmtRatio } from '../../lib/format.js';
+import { countOf, fmtNumber, fmtOdds, fmtPercent, fmtRatio, isLengthUnit } from '../../lib/format.js';
 import OddsConfig from '../hunts/OddsConfig.jsx';
 import { hasCharm } from '../../domain/settings.js';
-import { Field } from '../../ui/index.js';
+import { Field, NumberInput } from '../../ui/index.js';
 
 const TARGETS = [0.5, 0.75, 0.9, 0.95, 0.99];
 
@@ -21,28 +21,29 @@ export default function OddsTool() {
   const p = cumulativeChance(cfg, [n]);
   const odds = oddsAt(cfg, n);
   const unit = METHOD_BY_ID[cfg.method]?.unit || 'rencontres';
+  const countLabel = isLengthUnit(unit) ? `Longueur ${unit === 'combo' ? 'du combo' : 'de la chaîne'}` : `Nombre de ${unit}`;
   const maxN = Math.max(encountersFor(cfg, 0.99), n, 10);
 
   return (
     <div className="space-y-4">
       <div className="card p-4 space-y-4">
         <OddsConfig value={cfg} onChange={update} charmFor={id => hasCharm(settings, id)} />
-        <Field label={`Nombre de ${unit}`}>
-          <input type="number" inputMode="numeric" min="0" className="input font-mono" value={n} onChange={e => setN(Math.max(0, parseInt(e.target.value, 10) || 0))} />
+        <Field label={countLabel}>
+          <NumberInput max={1_000_000} value={n} onChange={setN} />
         </Field>
-        <input type="range" min="0" max={maxN} value={Math.min(n, maxN)} onChange={e => setN(Number(e.target.value))} className="w-full accent-amber-500 h-8" aria-label={`Nombre de ${unit}`} />
+        <input type="range" min="0" max={maxN} value={Math.min(n, maxN)} onChange={e => setN(Number(e.target.value))} className="w-full accent-amber-500 h-8" aria-label={countLabel} />
       </div>
 
       <div className="card p-5 text-center space-y-1">
         <div className="label-caps">Chance d'avoir au moins 1 shiny</div>
         <div className="text-5xl font-black font-mono text-amber-400">{fmtPercent(p, 2)}</div>
-        <div className="text-sm text-slate-400">après {fmtNumber(n)} {unit} · taux actuel {fmtOdds(odds)} · {fmtRatio(-Math.log(1 - Math.min(p, 0.999999)))} le taux</div>
+        <div className="text-sm text-slate-400">après {countOf(n, unit)} · taux actuel {fmtOdds(odds)} · {fmtRatio(-Math.log(1 - Math.min(p, 0.999999)))} le taux</div>
       </div>
 
       <Curve cfg={cfg} n={n} maxN={maxN} onPick={setN} />
 
       <div className="card p-4 space-y-2">
-        <div className="label-caps">{unit.charAt(0).toUpperCase() + unit.slice(1)} nécessaires</div>
+        <div className="label-caps">Il en faut, pour atteindre…</div>
         <div className="grid grid-cols-5 gap-1.5 text-center">
           {TARGETS.map(t => (
             <button key={t} onClick={() => setN(encountersFor(cfg, t))} className="p-2 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800">

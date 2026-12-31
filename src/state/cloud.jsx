@@ -50,18 +50,21 @@ export function CloudProvider({ children }) {
     setStatus('syncing');
     setError(null);
     try {
+      meta.current = loadMeta(); // peut-être mise à jour par l'app ouverte dans un autre onglet
       const { catches, hunts, wishlist, lists, stamp: startStamp, actions } = store.getState();
+      const local = { catches, hunts, wishlist, lists };
       const dirty = startStamp > (meta.current.pushedStamp || 0);
-      const res = await syncCycle({ client, userId: user.id, local: { catches, hunts, wishlist, lists }, dirty, meta: meta.current, force });
+      const res = await syncCycle({ client, userId: user.id, local, dirty, meta: meta.current, force });
       if (res.action === 'conflict') {
         setConflict({ remote: res.remote });
         setStatus('idle');
         return;
       }
-      // Données distantes appliquées : la modification locale qui en résulte n'est pas renvoyée.
-      const applied = res.doc && (res.action === 'apply' || res.action === 'merge') ? actions.replaceData(res.doc) : null;
+      // Données distantes appliquées : la modification locale qui en résulte n'est pas renvoyée, sauf ce qui a
+      // changé ici pendant l'échange (rencontres comptées…), envoyé au cycle suivant.
+      const applied = res.doc ? actions.replaceData(res.doc, local) : null;
       const now = Date.now();
-      writeMeta({ userId: user.id, remoteStamp: res.stamp, pushedStamp: applied ?? startStamp, lastSync: now });
+      writeMeta({ userId: user.id, remoteStamp: res.stamp, pushedStamp: applied ?? startStamp, lastSync: now, ...(res.base ? { base: res.base } : {}) });
       setLastSync(now);
       setConflict(null);
       setStatus('idle');
@@ -128,7 +131,7 @@ export function CloudProvider({ children }) {
     },
     async signOut() {
       await client?.auth.signOut();
-      writeMeta({ userId: null, remoteStamp: 0, pushedStamp: 0 });
+      writeMeta({ userId: null, remoteStamp: 0, pushedStamp: 0, base: null });
       setUser(null);
     },
     syncNow: () => run(),

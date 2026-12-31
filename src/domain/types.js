@@ -134,11 +134,13 @@
  */
 
 /**
- * Entrée de la pile d'annulation : état « avant » des seuls éléments touchés.
+ * Entrée des piles d'annulation et de rétablissement : tranches changées par l'action, avant et après elle
+ * (voir domain/history.js).
  * @typedef {object} UndoEntry
  * @property {string} id
  * @property {string} label Texte du toast « Annuler ».
  * @property {Record<string, any>} before
+ * @property {Record<string, any>} after
  * @property {number} at
  */
 

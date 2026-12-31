@@ -22,7 +22,10 @@ export function useWakeLock(enabled) {
     const acquire = async () => {
       if (document.visibilityState !== 'visible' || cancelled) return;
       try {
-        lock = await navigator.wakeLock.request('screen');
+        const got = await navigator.wakeLock.request('screen');
+        // Chasse quittée pendant la demande : on rend le verrou, sinon l'écran resterait allumé.
+        if (cancelled) { got.release().catch(() => {}); return; }
+        lock = got;
         setActive(true);
         lock.addEventListener('release', () => setActive(false));
       } catch {

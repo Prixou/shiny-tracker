@@ -34,6 +34,11 @@ import { normalize } from '../lib/text.js';
 /** @type {Map<number, RawSpecies>} */
 const speciesById = new Map(raw.species.map(s => [s.id, s]));
 
+const PUNCTUATED = /[-.:'’]/;
+/** Nom, nom anglais et numéro ; les noms à ponctuation se cherchent aussi d'un bloc (« hooh », « porygonz »). */
+const searchText = p => normalize([p.name, p.enName, p.baseId].join(' ')) +
+  [p.name, p.enName].filter(n => PUNCTUATED.test(n)).map(n => ` ${normalize(n).replace(/ /g, '')}`).join('');
+
 /** @returns {Pokemon} */
 const build = (base, extra) => {
   const p = {
@@ -45,7 +50,7 @@ const build = (base, extra) => {
     canBreed: !extra.ne && !extra.l && !extra.m,
     isShinyLocked: SHINY_LOCKED_IDS.has(base.baseId)
   };
-  p.search = normalize(`${p.name} ${p.enName} ${p.baseId}`);
+  p.search = searchText(p);
   return p;
 };
 
