@@ -3,6 +3,7 @@ import { REGIONAL_FORMS } from '../../src/data/forms.js';
 import { chancesOf, hasTable } from './chances.mjs';
 import { apiPath, fr, getJson, nameIn, pool } from './net.mjs';
 import { placeName } from './placeNames.mjs';
+import { fixRows } from './pokeapi-fixes.mjs';
 
 // Version PokéAPI → jeu de l'application et rang de la version (ordre de `versions` dans data/games.js).
 const VERSIONS = {
@@ -15,15 +16,6 @@ const VERSIONS = {
   sword: ['swsh', 0], shield: ['swsh', 1], 'the-isle-of-armor-sword': ['swsh', 0], 'the-isle-of-armor-shield': ['swsh', 1],
   'the-crown-tundra-sword': ['swsh', 0], 'the-crown-tundra-shield': ['swsh', 1]
 };
-
-// Zones mal nommées à la source, par jeu.
-const AREA_FIXES = {
-  // Boréas (Noir) et Fulguris (Blanc) parcourent Unys ; la zone indiquée par PokéAPI est un lieu de Kalos.
-  'team-flare-secret-hq-area|bw': { place: 'Unys (errant)', method: 'roaming-grass' },
-  'unova-route-23-area|b2w2': { place: 'Route 23' }
-};
-// Rencontres rangées par erreur dans un autre jeu (New Lavandia est à Hoenn), ou jamais distribuées (Grotte Métamo de RFVF).
-const WRONG_ROWS = new Set(['sm|New Lavandia', ...[...'BCDEFGHI'].map(zone => `frlg|Grotte Métamo (${zone})`)]);
 
 // Alola : ces espèces n'y existent que dans leur forme régionale, parfois rangée à la source sous l'espèce de base.
 const ALOLA_GAMES = new Set(['sm', 'usum']);
@@ -69,24 +61,23 @@ export async function addPokeApiPlaces(places, list) {
     return [u, placeName(base || fr(l?.names, nameIn(l?.names, 'en') || a.name), sub)];
   }));
 
-  const rows = used.flatMap((encounters, i) => encounters.flatMap(e => e.version_details.flatMap(vd => {
+  const rows = fixRows(used.flatMap((encounters, i) => encounters.flatMap(e => e.version_details.flatMap(vd => {
     const [game, version] = VERSIONS[vd.version.name] || [];
     const place = nameByArea.get(e.location_area.url);
-    if (!game || !place || WRONG_ROWS.has(`${game}|${place}`)) return [];
-    const fix = AREA_FIXES[`${e.location_area.name}|${game}`];
+    if (!game || !place) return [];
     const key = keyIn(list[i].key, game);
     return vd.encounter_details.map(d => ({
-      key, game, version, place: fix?.place || place, method: modeOf(fix?.method || d.method.name, key, game, place),
+      key, game, version, area: e.location_area.name, edition: vd.version.name, place, method: modeOf(d.method.name, key, game, place),
       min: d.min_level, max: d.max_level, chance: d.chance,
-      conditions: [...d.condition_values.map(c => c.name), ...(ALOLA_GAMES.has(game) && ALOLA_HOURS[key] ? [ALOLA_HOURS[key]] : [])],
-      table: `${e.location_area.name}|${vd.version.name}|${d.method.name}`
+      conditions: [...d.condition_values.map(c => c.name), ...(ALOLA_GAMES.has(game) && ALOLA_HOURS[key] ? [ALOLA_HOURS[key]] : [])]
     }));
-  })));
+  }))));
+  const tableOf = r => `${r.area}|${r.edition}|${r.method}`;
   const chances = new Map(); // table → chance de chaque Pokémon et son moment
-  for (const [table, slots] of Map.groupBy(rows, r => r.table)) {
+  for (const [table, slots] of Map.groupBy(rows, tableOf)) {
     if (hasTable(slots[0].game, slots[0].method)) chances.set(table, chancesOf(slots));
   }
-  for (const { key, game, place, method, min, max, table, version } of rows) {
-    places.add(key, game, place, method, min, max, { ...chances.get(table)?.get(key), version });
+  for (const row of rows) {
+    places.add(row.key, row.game, row.place, row.method, row.min, row.max, { ...chances.get(tableOf(row))?.get(row.key), version: row.version });
   }
 }
