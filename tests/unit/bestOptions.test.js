@@ -49,6 +49,17 @@ describe('meilleures options shiny', () => {
     expect(option('906', 'sv')?.cfg.method).toBe('masuda'); // Poussacha : Masuda
   });
 
+  it('Poké Radar : partout où il y a de hautes herbes (la Forge Fuego en a), jamais dans une grotte', () => {
+    const radar = (key, game) => huntOptions(getPokemon(key), data, {}, { all: true }).find(o => o.game === game && o.cfg.method === 'radar' && !o.via);
+    expect(radar('304', 'dpp')).toMatchObject({ versions: ['Diamant', 'Platine'], locations: ['Forge Fuego'] }); // Galekid
+    expect(radar('304', 'bdsp')).toMatchObject({ versions: ['Diamant Étincelant'], locations: ['Forge Fuego'] });
+    for (const game of ['dpp', 'bdsp']) {
+      expect(radar('81', game).versions, game).toBeUndefined(); // Magnéti : dans toutes les versions, grâce à elle
+      expect(radar('81', game).locations, game).toContain('Forge Fuego');
+      expect(radar('41', game).locations.join(), game).not.toContain('Chemin Rocheux'); // Nosferapti : une grotte
+    }
+  });
+
   it('gardent les fossiles des Grands Souterrains (Diamant Étincelant / Perle Scintillante)', () => {
     // Une Masuda va plus vite, mais demande un parent étranger : le fossile reste proposé à côté.
     for (const key of ['138', '140', '142', '345', '347']) {
