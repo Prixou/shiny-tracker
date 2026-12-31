@@ -21,6 +21,7 @@ export const POKEMON_TYPES = [
   { id: 'fairy', name: 'Fée', color: '#D685AD' }
 ];
 export const TYPE_BY_ID = Object.fromEntries(POKEMON_TYPES.map(t => [t.id, t]));
+export const typeIcon = id => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${id}.svg`;
 
 
 // `id` = clé de sauvegarde (compatibilité v1), `item` = sprite PokéAPI, `hisui` : Balls de Légendes Pokémon : Arceus,

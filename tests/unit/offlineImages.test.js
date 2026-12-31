@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { downloadImages, missingImages, offlineImages } from '../../src/services/offlineImages.js';
 import { POKE_BALLS, POKEMON_TYPES } from '../../src/data/constants.js';
-import { POKEDEX, artworkUrl, spriteUrl } from '../../src/data/pokedex.js';
+import { POKEDEX, spriteUrl } from '../../src/data/pokedex.js';
 
 const ALL = offlineImages();
 let kept;
@@ -41,10 +41,7 @@ describe('images du mode hors ligne', () => {
   it('toutes celles des listes et des fiches : Pokémon, variantes, femelles, Balls et types, sans doublon', () => {
     const all = new Set(ALL);
     expect(all.size).toBe(ALL.length);
-    // Chaque Pokémon a la sienne ; à ces deux adresses, il n'y a pas de petit sprite : l'illustration le remplace.
-    const isAbsent = url => /\/pokemon\/shiny\/female\/(902|916)\.png$/.test(url);
-    expect(ALL.filter(isAbsent)).toEqual([]);
-    expect(POKEDEX.filter(p => !all.has(isAbsent(spriteUrl(p)) ? artworkUrl(p) : spriteUrl(p))).map(p => p.key)).toEqual([]);
+    expect(POKEDEX.filter(p => !all.has(spriteUrl(p))).map(p => p.key)).toEqual([]);
     expect(ALL.filter(u => u.includes('pokemon-type-svg-icons'))).toHaveLength(18);
     expect(POKEMON_TYPES).toHaveLength(18);
     expect(ALL.filter(u => u.includes('/items/')).length).toBeGreaterThan(POKE_BALLS.length / 2);

@@ -1,6 +1,5 @@
 import { memo, useRef } from 'react';
 import { Check, Lock } from 'lucide-react';
-import { normalSpriteUrl } from '../../data/pokedex.js';
 import { slotStatus } from '../../domain/boxes.js';
 import { Sprite } from '../../ui/index.js';
 
@@ -18,7 +17,7 @@ const Slot = memo(function Slot({ p, status, onTap }) {
   return (
     <button onClick={() => onTap(p, status)} aria-label={`${p.name} · ${STATUS_LABEL[status]}`}
       className={`relative aspect-square rounded-xl border flex items-center justify-center active:scale-95 transition ${STATUS_CLASS[status]}`}>
-      <Sprite pokemon={p} src={empty ? normalSpriteUrl(p) : undefined} alt="" className={`w-full h-full ${empty ? 'opacity-20 grayscale' : ''}`} />
+      <Sprite pokemon={p} alt="" className={`w-full h-full ${empty ? 'opacity-20 grayscale' : ''}`} />
       {status === 'stored' && (
         <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center"><Check className="w-3 h-3" strokeWidth={3} /></span>
       )}

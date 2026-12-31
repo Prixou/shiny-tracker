@@ -39,7 +39,7 @@ npm run test:e2e # tests Playwright sur écran de téléphone 412 × 915 (doiven
 - Toute correction de bug ou nouvelle fonctionnalité s'accompagne d'un test : unitaire dans `tests/unit` pour la logique (taux, meilleures options, Banque, stockage…), de bout en bout dans `tests/e2e` pour un parcours d'écran.
 - Les tests e2e tournent sans réseau extérieur (APIs d'IA simulées avec `page.route`) et vérifient qu'il n'y a ni erreur JavaScript ni défilement horizontal. Figer l'horloge (`page.clock.setFixedTime(TODAY)`) pour tout ce qui dépend de la date (Banque, agenda).
 - Navigateur déjà installé (environnement sans téléchargement) : `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npm run test:e2e` (le dossier change selon l'environnement : `ls /opt/pw-browsers`, par exemple `chromium-1243/chrome-linux64/chrome`).
-- **Nouvel écran ou panneau : l'ajouter à `SCREENS` dans `tests/e2e/screens.spec.js`**, qui mesure les zones de 44 px et le contraste (`tests/e2e/measure.js`). Cloud simulé : `fakeCloud.js` ; Claude simulé : `fakeClaude.js`.
+- **Nouvel écran ou panneau : l'ajouter à `SCREENS` dans `tests/e2e/screens.spec.js`**, qui mesure les zones de 44 px et le contraste (`tests/e2e/measure.js`). Cloud simulé : `fakeCloud.js` ; Claude simulé : `fakeClaude.js` ; bouton Retour d'Android : `goBack` (`back.js`). Plusieurs appareils et un cloud simulés en unitaire : `tests/unit/cloudLab.js`.
 - L'enregistrement sur l'appareil est différé : en e2e, lire `localStorage` avec `expect.poll`.
 - Ne jamais affaiblir ou supprimer un test pour le faire passer : corriger le code ou, si le comportement attendu a changé, mettre à jour l'attente.
 
@@ -82,7 +82,7 @@ Règles :
 - L'élevage avec un parent shiny (Gen 2) n'est plus proposé : la méthode reste dans la table pour afficher les anciennes chasses.
 
 **Collection**
-- Clés de Pokémon : `src/domain/keys.js` ; une clé abandonnée est remplacée à la lecture (`currentKey`, `src/data/pokedex.js`).
+- Clés de Pokémon : `readKey` (`src/domain/keys.js`) est le seul endroit qui relit une clé venue de l'extérieur ; une clé abandonnée y est remplacée (`currentKey`, `src/data/pokedex.js`).
 - Recherche : `src/domain/search.js` (`pokemonSearch`, `searchPokemon`) et `SearchField` ; ne jamais en recoder une.
 - Taux d'une capture : `src/domain/catchOrigin.js` (corriger le jeu ou la méthode recalcule le taux et la chance ; `customOdds` : taux saisi à la main, gardé). `hasDetails` (`src/domain/catch.js`) : la capture contient-elle des détails à ne pas perdre ?
 - « Il a évolué » : `evolveCatch` et `src/domain/spares.js` (doublons qui comblent un manque). Exemplaires provisoires : `src/domain/provisional.js`.

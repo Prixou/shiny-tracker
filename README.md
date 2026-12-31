@@ -61,10 +61,10 @@ Tracker de Pokémon chromatiques pensé **d'abord pour le mobile** : Pokédex sh
 - **Réglages** : vibrations, sons, écran allumé, pause auto, affichage, jeu/méthode/charme par défaut, date des shiny cochés d'un geste (**« Sans date »** pour saisir son historique), version de l'app et recherche d'une mise à jour.
 
 ### 💾 Données et synchronisation
-- **Sauvegarde** en fichier ou par le partage du téléphone, avec un rappel de la dernière copie (en orange au-delà de 30 jours) ; restauration par fusion ou remplacement, réglages compris.
+- **Sauvegarde** en fichier ou par le partage du téléphone, avec un rappel de la dernière copie (en orange au-delà de 30 jours) ; restauration par fusion ou remplacement, réglages compris. « Partager » envoie un fichier .txt (Chrome sur Android refuse les .json) ; l'import accepte les deux.
 - **Points de restauration** sur l'appareil : dix copies au plus, une par jour de changement et une avant chaque effacement, import ou remplacement.
 - **Transfert PC ⇄ mobile par QR code** généré localement, scanner intégré (Chrome Android), ou par lien.
-- **Synchronisation cloud** (optionnelle) : compte par e-mail, données à jour en direct entre téléphone et PC. Une même chasse avancée sur deux appareils additionne ses rencontres ; une suppression reste une suppression ; un appareil vidé ne peut pas écraser le cloud sans ton accord.
+- **Synchronisation cloud** (optionnelle) : compte par e-mail, données à jour en direct entre téléphone et PC. Une même chasse avancée sur deux appareils additionne ses rencontres ; une suppression reste une suppression ; un appareil vidé ne peut pas écraser le cloud sans ton accord. Une panne qui dure ou une session perdue est signalée en haut de tous les écrans.
 - **Effacer ses données** : cet appareil seulement, ou partout, avec une seconde confirmation.
 - **Images hors ligne** : l'app compte celles qui sont vraiment gardées et ne redemande que celles qui manquent. En attendant, une image introuvable est remplacée par un autre visuel du même Pokémon.
 
@@ -142,14 +142,14 @@ Dans **Settings → Pages**, choisir la source **GitHub Actions**. L'app sera di
 ## Synchronisation cloud (Supabase, optionnel)
 
 1. Créer un projet gratuit sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, exécuter [`supabase/schema.sql`](supabase/schema.sql) (table `shiny_data` protégée par RLS + temps réel). Il peut être relancé sans risque : les données déjà là sont gardées.
+2. Dans **SQL Editor**, exécuter [`supabase/schema.sql`](supabase/schema.sql) (table `shiny_data` protégée par RLS + temps réel). Il peut être relancé sans risque : les données déjà là sont gardées. Si l'app affiche « Accès refusé par le cloud », relance-le : Supabase n'ouvre plus d'office les nouvelles tables aux applications, et le script donne maintenant ces droits.
 3. Dans **Authentication → URL Configuration**, ajouter l'URL du site (ex. `https://<utilisateur>.github.io/shiny-tracker/`).
 4. Pour se connecter depuis l'app installée, ajouter le code au modèle d'e-mail **Magic Link** (`{{ .Token }}`), sinon utiliser le lien.
-5. Renseigner l'URL du projet et la clé publique `anon` :
+5. Renseigner l'URL du projet et sa clé publique (« publishable », ou « anon » sur un projet plus ancien) :
    - soit dans l'app (**Outils → Données → Synchronisation cloud → Configurer**),
    - soit au build via les secrets GitHub `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (utilisés par le workflow de déploiement).
 
-Chaque utilisateur ne peut lire et modifier que sa propre ligne. En cas de modifications simultanées sur deux appareils, les données sont fusionnées.
+Chaque utilisateur ne peut lire et modifier que sa propre ligne. En cas de modifications simultanées sur deux appareils, les données sont fusionnées. Un projet Supabase gratuit est mis en pause après 7 jours sans activité : l'app signale alors la panne en haut de l'écran, et il suffit de relancer le projet sur supabase.com.
 
 ## Sources des données
 

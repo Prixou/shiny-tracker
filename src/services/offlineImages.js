@@ -1,25 +1,18 @@
 // Images gardées pour le mode hors ligne : leur liste, celles qui sont déjà là, et le téléchargement des autres. Elles
 // vont dans le cache « images » du service worker (voir vite.config.js), que l'app consulte toujours en premier.
-import { POKE_BALLS, POKEMON_TYPES, ballSprite } from '../data/constants.js';
-import { POKEDEX, artworkUrl, spriteUrl } from '../data/pokedex.js';
+import { POKE_BALLS, POKEMON_TYPES, ballSprite, typeIcon } from '../data/constants.js';
+import { POKEDEX, spriteUrl } from '../data/pokedex.js';
 
 const CACHE = 'images';
 const AT_ONCE = 8;
 /** Refus à la suite au bout desquels on n'insiste plus : réseau trop faible, serveur d'images chargé, téléphone plein. */
 const GIVE_UP = 24;
 
-/** Petits sprites qui n'existent pas à cette adresse (Paragruel ♀ et Fragroin ♀) : l'app montre leur illustration. */
-const NO_SPRITE = /\/pokemon\/shiny\/female\/(902|916)\.png$/;
-const imageOf = p => (NO_SPRITE.test(spriteUrl(p)) ? artworkUrl(p) : spriteUrl(p));
-
-/** Même adresse que `TypeIcon` (ui/pokemon.jsx). */
-const typeIcon = type => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${type}.svg`;
-
 /**
  * Toutes les images des listes et des fiches : Pokémon, variantes et femelles, Balls, icônes de type.
  * @returns {string[]}
  */
-export const offlineImages = () => [...new Set([...POKEDEX.map(imageOf), ...POKE_BALLS.map(b => ballSprite(b.id)), ...POKEMON_TYPES.map(t => typeIcon(t.id))])];
+export const offlineImages = () => [...new Set([...POKEDEX.map(spriteUrl), ...POKE_BALLS.map(b => ballSprite(b.id)), ...POKEMON_TYPES.map(t => typeIcon(t.id))])];
 
 /**
  * Parmi ces images, celles qui manquent sur l'appareil.

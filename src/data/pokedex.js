@@ -9,7 +9,7 @@ import { normalize } from '../lib/text.js';
 /**
  * Pokémon de l'application : espèce, forme régionale ou variante.
  * @typedef {object} Pokemon
- * @property {string} key Clé de sauvegarde (« 25 », « 37-alola », « 6-mega-x »…), à ne jamais changer.
+ * @property {string} key Clé de sauvegarde (« 25 », « 37-alola », « v-charizard-mega-x »…), à ne jamais changer.
  * @property {number} id Numéro du Pokédex national.
  * @property {number} baseId Numéro de l'espèce de base.
  * @property {number} pokeId Identifiant PokéAPI (sprites, artworks).

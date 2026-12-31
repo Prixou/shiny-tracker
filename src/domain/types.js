@@ -16,7 +16,7 @@
  * Exemplaire shiny capturé.
  * @typedef {object} Catch
  * @property {string} id
- * @property {string} key Clé du Pokémon (« 25 », « 37-alola », « 6-mega-x »…).
+ * @property {string} key Clé du Pokémon (« 25 », « 37-alola », « v-charizard-mega-x »…).
  * @property {string} date Date locale « AAAA-MM-JJ » ('' si inconnue).
  * @property {number} timestamp
  * @property {string} method

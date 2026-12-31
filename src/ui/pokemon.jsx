@@ -1,5 +1,5 @@
 // Visuels Pokémon : sprites, types, Poké Balls, régions.
-import { TYPE_BY_ID, ballSprite, BALL_BY_ID } from '../data/constants.js';
+import { TYPE_BY_ID, ballSprite, BALL_BY_ID, typeIcon } from '../data/constants.js';
 import { spriteUrl } from '../data/pokedex.js';
 import { prefersDarkText } from '../lib/contrast.js';
 import { imageSources, isIllustration, useRemoteImage } from './useRemoteImage.js';
@@ -56,10 +56,8 @@ export function BallIcon({ id, className = 'w-6 h-6' }) {
   return <img {...img} alt={name || 'Poké Ball'} title={name} loading="lazy" className={`${className} object-contain pixelated`} />;
 }
 
-const TYPE_ICON_URL = id => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${id}.svg`;
-
 export function TypeIcon({ type, className = 'w-3.5 h-3.5' }) {
-  const { failed, img } = useRemoteImage(TYPE_ICON_URL(type));
+  const { failed, img } = useRemoteImage(typeIcon(type));
   if (failed) return <span className={`${className} rounded-full bg-white/70 inline-block`} />;
   return <img {...img} alt="" className={`${className} object-contain`} loading="lazy" />;
 }
