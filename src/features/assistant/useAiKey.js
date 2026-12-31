@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadProvider } from '../../services/ai/index.js';
-import { PROVIDERS } from '../../services/ai/config.js';
+import { PROVIDERS, readApiKey } from '../../services/ai/config.js';
 import { feedback } from '../../lib/feedback.js';
 import { frSpaces } from '../../lib/format.js';
 import { useToast } from '../../ui/index.js';
@@ -38,8 +38,11 @@ export function useAiKey(cfg, onChange, open) {
   }, [open, provider, savedKey, onChange]);
 
   const verify = async draft => {
-    const key = draft.trim();
-    if (!key) return;
+    const { key, odd } = readApiKey(draft);
+    if (odd) {
+      toast(`Caractère inattendu dans la clé («\u00a0${odd}\u00a0»)\u00a0: copie-la de nouveau en entier.`, { type: 'error', duration: 6000 });
+      return;
+    }
     setChecking(true);
     let mod;
     try {

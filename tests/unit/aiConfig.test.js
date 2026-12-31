@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { claudeChoices, CLAUDE_MODELS, modelName, PROVIDERS } from '../../src/services/ai/config.js';
+import { claudeChoices, CLAUDE_MODELS, modelName, PROVIDERS, readApiKey } from '../../src/services/ai/config.js';
 import { claudeUsage, describeUsage } from '../../src/services/ai/usage.js';
 
 const cfg = (patch = {}) => ({ provider: 'claude', keys: {}, models: {}, ...patch });
@@ -37,6 +37,18 @@ describe('assistant : modèles Claude proposés', () => {
 
   it('clés Gemini : les deux débuts possibles', () => {
     expect(PROVIDERS.gemini.keyHint).toMatch(/AIza.*AQ\./);
+  });
+});
+
+describe('assistant : clé collée', () => {
+  it('espaces et caractères invisibles retirés', () => {
+    for (const text of ['sk-ant-abc', ' sk-ant-abc\n', 'sk-ant-abc\u200b', '\ufeffsk-ant\u00a0-abc', 'sk-ant-\r\nabc\u2060']) expect(readApiKey(text)).toEqual({ key: 'sk-ant-abc', odd: undefined });
+    expect(readApiKey(' \u200b ').key).toBe('');
+  });
+
+  it('caractère qu\'une clé ne contient jamais : cité', () => {
+    for (const [text, odd] of [['sk-ant-api03-abc…xyz', '…'], ['’sk-ant-abc’', '’'], ['AIzaSyé', 'é'], ['sk-ant-🔑', '🔑']]) expect(readApiKey(text).odd).toBe(odd);
+    expect(readApiKey('AQ.Ab8_x-Y/+=').odd).toBeUndefined();
   });
 });
 

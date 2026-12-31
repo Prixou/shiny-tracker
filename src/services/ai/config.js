@@ -66,6 +66,17 @@ export function saveAiConfig(cfg) {
   }
 }
 
+/**
+ * Clé collée, sans les espaces ni les caractères invisibles souvent copiés avec elle. `odd` : un caractère qu'une clé ne
+ * contient jamais (« … », apostrophe courbe) ; elle ne pourrait même pas être envoyée.
+ * @param {string} text
+ * @returns {{ key: string, odd?: string }}
+ */
+export function readApiKey(text) {
+  const key = text.replace(/[\s\p{Cc}\p{Cf}]/gu, '');
+  return { key, odd: key.match(/[^!-~]/u)?.[0] };
+}
+
 export const activeModel = cfg => cfg.models[cfg.provider] || PROVIDERS[cfg.provider].defaultModel;
 
 // Familles de modèles Claude, dans l'ordre d'affichage.
