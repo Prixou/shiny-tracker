@@ -68,6 +68,15 @@ describe('réponses de l\'assistant : liens', () => {
     expect(inner('**[Pokébip](https://www.pokebip.com)**')).toBe('<p><strong><a href="https://www.pokebip.com/" target="_blank" rel="noopener noreferrer">Pokébip</a></strong></p>');
     expect(inner('Adresse abîmée : https://')).toBe('<p>Adresse abîmée : https://</p>');
   });
+
+  it('adresse accentuée : lisible, et le lien garde la vraie adresse', () => {
+    for (const address of ['https://www.pokepedia.fr/Évoli', 'https://www.pokepedia.fr/%C3%89voli']) {
+      expect(inner(`Voir ${address}.`)).toBe('<p>Voir <a href="https://www.pokepedia.fr/%C3%89voli" target="_blank" rel="noopener noreferrer">www.pokepedia.fr/Évoli</a>.</p>');
+    }
+    // Code invalide, ou caractère qui retournerait le texte : l'adresse reste encodée.
+    for (const path of ['Pok%E9mon', '%E2%80%AEfr.live', 'a%00b']) expect(inner(`https://a.fr/${path}`)).toContain(`>a.fr/${path}</a>`);
+    expect(inner('https://a.fr/x%2Fy%3Fz')).toContain('>a.fr/x%2Fy%3Fz</a>');
+  });
 });
 
 describe('réponses de l\'assistant : reste du texte', () => {
@@ -99,6 +108,8 @@ describe('réponses de l\'assistant : reste du texte', () => {
     const text = '| Jeu | Taux |\n|:---|---:|\n| X / Y | **1/100** |\n| ÉV | 1/512 |';
     expect(html(text)).toBe('<div><div><table><thead><tr><th>Jeu</th><th>Taux</th></tr></thead><tbody><tr><td>X / Y</td><td><strong>1/100</strong></td></tr><tr><td>ÉV</td><td>1/512</td></tr></tbody></table></div></div>');
     expect(renderToStaticMarkup(<RichText text={text} />)).toMatch(/<div class="[^"]*overflow-x-auto[^"]*"><table/);
+    // Une ligne de séparation d'un seul tiret suffit.
+    for (const rule of ['| - | - |', '|:-|-:|', '- | -']) expect(html(text.replace('|:---|---:|', rule)), rule).toBe(html(text));
     // Une barre dans une phrase n'est pas un tableau.
     expect(inner('Soit A | B')).toBe('<p>Soit A | B</p>');
   });
