@@ -5,7 +5,7 @@ import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
 import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
-import { withoutKey } from '../domain/lists.js';
+import { setKeys, withoutKey } from '../domain/lists.js';
 
 /**
  * @param {() => AppState} get
@@ -130,20 +130,26 @@ export function createHuntActions(get, commit, now) {
       }, settings, t);
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],
-        hunts: s.hunts.map(x => (x.id === id ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t } : x)),
+        hunts: s.hunts.map(x => (x.id === id
+          ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t, ...(s.wishlist[h.targetId] ? { wished: true } : {}) } : x)),
         wishlist: withoutKey(s.wishlist, h.targetId)
       }));
       return c;
     },
     /**
-     * Rouvre une chasse terminée. `dropCatch` : ce n'était pas le bon shiny, sa capture quitte la collection.
+     * Rouvre une chasse terminée ; son Pokémon redevient un objectif s'il l'était. `dropCatch` : ce n'était pas le bon
+     * shiny, sa capture quitte la collection.
      * @param {string} id
      * @param {{ dropCatch?: boolean }} [options]
      */
     resumeHunt(id, { dropCatch = false } = {}) {
+      const found = get().hunts.find(h => h.id === id);
+      if (!found) return;
+      const { wished, ...hunt } = found;
       commit('Chasse reprise', s => ({
-        ...mapHunt(id, () => ({ status: 'active', finishedAt: null }))(s),
+        hunts: s.hunts.map(h => (h.id === id ? { ...hunt, status: 'active', finishedAt: null, updatedAt: now() } : h)),
         ...(dropCatch ? { catches: s.catches.filter(c => c.huntId !== id) } : {}),
+        ...(wished ? { wishlist: setKeys(s.wishlist, [hunt.targetId], true) } : {}),
         ui: { ...s.ui, activeHuntId: id }
       }));
     },

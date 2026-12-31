@@ -172,8 +172,9 @@ export function normalizeHunt(h) {
   };
   if (asCount(h.offTimer)) out.offTimer = asCount(h.offTimer);
   if (asCount(h.idleMs)) out.idleMs = asCount(h.idleMs);
+  if (h.wished === true) out.wished = true;
   if (Object.keys(later).length) Object.assign(out, { later });
-  return { ...unknownFields(h, out, ['offTimer', 'idleMs', 'later', 'odds', 'baseOdds', 'elapsedSeconds', 'isRunning']), ...out };
+  return { ...unknownFields(h, out, ['offTimer', 'idleMs', 'wished', 'later', 'odds', 'baseOdds', 'elapsedSeconds', 'isRunning']), ...out };
 }
 /**
  * @param {unknown} arr

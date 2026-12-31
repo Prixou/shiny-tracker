@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/selectors.js';
 import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { huntTotal } from '../../src/domain/hunt.js';
+import { huntTotal, normalizeHunt } from '../../src/domain/hunt.js';
 
 // Horloge contrôlée : chaque appel avance d'une seconde (horodatages distincts et prévisibles).
 const clock = (start = Date.parse('2026-10-08T10:00:00Z')) => {
@@ -190,6 +190,30 @@ describe('store : chasses', () => {
     expect(get().catches).toEqual([]);
     expect(get().hunts[0]).toMatchObject({ count: 40, phases: [] });
     expect(get().wishlist['25']).toBe(true);
+  });
+
+  it('reprendre une chasse terminée par erreur remet le Pokémon dans les objectifs, s\'il y était', () => {
+    const { a, get, store } = setup({ wishlist: { 133: true, 25: true } });
+    const id = a.createHunt({ targetId: '133', count: 40 });
+    a.finishHunt(id);
+    expect(get().wishlist).toEqual({ 25: true });
+    // Relue plus tard, ou sur un autre appareil : la chasse s'en souvient.
+    store.setState({ hunts: get().hunts.map(h => normalizeHunt(JSON.parse(JSON.stringify(h)))) });
+    a.resumeHunt(id, { dropCatch: true });
+    expect(get().wishlist).toEqual({ 25: true, 133: true });
+    a.undo();
+    expect(get().wishlist).toEqual({ 25: true });
+    // Objectif retiré à la main avant de la terminer de nouveau : il ne revient plus.
+    a.resumeHunt(id, { dropCatch: true });
+    a.toggleWish('133');
+    a.finishHunt(id);
+    a.resumeHunt(id, { dropCatch: true });
+    expect(get().wishlist).toEqual({ 25: true });
+    // Capture déjà supprimée du Journal avant la reprise : pareil.
+    a.toggleWish('133');
+    a.removeCatch(a.finishHunt(id).id);
+    a.resumeHunt(id);
+    expect(get().wishlist).toEqual({ 25: true, 133: true });
   });
 
   it('reprendre une chasse terminée : la capture est retirée, ou une nouvelle chasse part de 0', () => {
