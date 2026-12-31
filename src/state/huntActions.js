@@ -105,9 +105,10 @@ export function createHuntActions(get, commit, now) {
     /**
      * @param {string} id
      * @param {number} index
+     * @param {string} [label]
      */
-    removePhase(id, index) {
-      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), 'Phase supprimée');
+    removePhase(id, index, label = 'Phase supprimée') {
+      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), label);
     },
     /**
      * Termine la chasse et enregistre la capture ; renvoie la capture.

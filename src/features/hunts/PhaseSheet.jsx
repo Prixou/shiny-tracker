@@ -21,8 +21,8 @@ export default function PhaseSheet({ open, onClose, hunt, dynamic }) {
     onClose();
   };
   return (
-    <Sheet open={open} onClose={onClose} title={dynamic ? 'Chaîne rompue / phase' : 'Nouvelle phase'}
-      subtitle={dynamic ? 'Le compteur (et la chaîne) repart à 0, le total est conservé.' : 'Un autre shiny est apparu\u00a0? Le compteur repart à 0, le total est conservé.'}
+    <Sheet open={open} onClose={onClose} title={dynamic ? 'Nouvelle chaîne' : 'Nouvelle phase'}
+      subtitle={`${dynamic ? 'Chaîne rompue, ou un' : 'Un'} autre shiny est apparu\u00a0? Le compteur repart à 0, le total est conservé.`}
       icon={<GitBranch className="w-5 h-5" />} full
       footer={<button className="btn-secondary w-full" onClick={() => done(null)}>{dynamic ? 'Chaîne rompue (sans shiny)' : 'Enregistrer sans préciser le Pokémon'}</button>}>
       <div className="space-y-4">

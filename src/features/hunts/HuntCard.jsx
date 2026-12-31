@@ -33,7 +33,7 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
           <div className="text-xs text-slate-400 leading-snug mt-0.5">{game?.icon} {game?.short} · {(METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other).icon} {shortMethodName(hunt.method)}</div>
           <div className="text-sm font-mono font-bold text-amber-400 leading-snug mt-0.5">
             {fmtOdds(huntOdds(hunt))}
-            {isDynamic(ctx) && <span className="text-xs font-sans font-semibold text-slate-400"> · {chainText(hunt, hunt.count)}{tier ? ` · ${tier === ctx.method.chain ? 'maximum' : 'bonus'} à ${tier}` : ' · au maximum'}</span>}
+            {isDynamic(ctx) && <span className="text-xs font-sans font-semibold text-slate-400"> · {chainText(hunt, hunt.count)}{tier ? ` · ${tier === ctx.method.chain ? 'maximum' : 'bonus'}\u00a0à\u00a0${tier}` : ' · au\u00a0maximum'}</span>}
           </div>
         </div>
         <button onClick={onSettings} className="icon-btn bg-slate-950 border border-slate-800" aria-label="Paramètres de la chasse">

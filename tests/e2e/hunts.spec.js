@@ -90,11 +90,11 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await sheet.getByLabel('Compteur').click();
   await page.keyboard.type('250');
   await expect(sheet.getByLabel('Compteur')).toHaveValue('250');
-  await sheet.getByLabel('Pas', { exact: true }).click();
+  await sheet.getByLabel('Œufs par appui').click();
   await page.keyboard.press('Backspace');
-  await expect(sheet.getByLabel('Pas', { exact: true })).toHaveValue('');
+  await expect(sheet.getByLabel('Œufs par appui')).toHaveValue('');
   await page.keyboard.type('5');
-  await expect(sheet.getByLabel('Pas', { exact: true })).toHaveValue('5');
+  await expect(sheet.getByLabel('Œufs par appui')).toHaveValue('5');
   await sheet.getByLabel('Minutes').click();
   await page.keyboard.type('75');
   await expect(sheet.getByLabel('Minutes')).toHaveValue('59');

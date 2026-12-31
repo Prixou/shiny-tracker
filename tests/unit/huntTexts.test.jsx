@@ -4,6 +4,7 @@ import { getPokemon } from '../../src/data/pokedex.js';
 import { createHunt } from '../../src/domain/hunt.js';
 import HuntCard from '../../src/features/hunts/HuntCard.jsx';
 import HuntStats from '../../src/features/hunts/HuntStats.jsx';
+import PhaseList from '../../src/features/hunts/PhaseList.jsx';
 import TonightSession from '../../src/features/hunts/TonightSession.jsx';
 import { NavContext } from '../../src/state/nav.jsx';
 import { StoreProvider } from '../../src/state/StoreProvider.jsx';
@@ -22,6 +23,15 @@ describe('textes des chasses', () => {
     expect(card('usum', 'sos', 21)).toContain('chaîne 21 · maximum à 31');
     expect(card('xy', 'radar', 12)).toContain('chaîne 12 · maximum à 40'); // le taux monte à chaque maillon
     expect(card('xy', 'radar', 40)).toContain('chaîne 40 · au maximum');
+  });
+
+  it('phases d\'une chasse : « Chaîne » pour une méthode à chaîne, « Phase » sinon', () => {
+    const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
+    const list = (dynamic, n = 2) => text(inApp(<PhaseList hunt={{ id: 'h1', phases: phases.slice(0, n) }} dynamic={dynamic} />));
+    expect(list(false)).toMatch(/^ Phases \(2\).* Phase 1 .* Phase 2 /);
+    expect(list(false, 1)).toMatch(/^ Phase \(1\)/);
+    expect(list(true)).toMatch(/^ Chaînes \(2\).* Chaîne 1 .* Chaîne 2 /);
+    expect(list(true)).not.toContain('hase');
   });
 
   it('au-delà du taux : dit en français, et sans faute d\'accord pour des œufs', () => {

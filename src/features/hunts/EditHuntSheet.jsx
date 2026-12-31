@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Settings2, RotateCcw, Trash2 } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
+import { unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { changesOdds, huntTotal } from '../../domain/hunt.js';
 import { huntMethodIn } from '../../domain/newHunt.js';
 import { hasCharm } from '../../domain/settings.js';
-import { fmtNumber } from '../../lib/format.js';
+import { capitalize, fmtNumber } from '../../lib/format.js';
 import { Sheet, Field, NumberInput, useConfirm } from '../../ui/index.js';
 import OddsConfig from './OddsConfig.jsx';
 
@@ -58,7 +59,7 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
           note={changesOdds(hunt, form) && 'Ce taux vaut pour toute la chasse, rencontres déjà faites comprises.'}
           methodFor={target && ((id, current) => huntMethodIn(target, id, { data: places?.error ? null : places, settings, current }))} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Pas"><NumberInput min={1} max={100} value={form.step} onChange={step => set({ step })} /></Field>
+          <Field label={`${capitalize(unitOf(form))} par appui`}><NumberInput min={1} max={100} value={form.step} onChange={step => set({ step })} /></Field>
           <Field label="Compteur"><NumberInput value={form.count} onChange={count => set({ count })} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">

@@ -40,6 +40,8 @@ export const fmtNumber = n => new Intl.NumberFormat('fr-FR').format(Math.round(n
 /** Unité accordée : « 1 reset », « 96 resets ». */
 export const unitFor = (n, unit = 'rencontres') => (n > 1 ? unit : unit.replace(/s$/, ''));
 export const countOf = (n, unit = 'rencontres') => `${fmtNumber(n)} ${unitFor(n, unit)}`;
+/** Première lettre en majuscule : « œufs » → « Œufs ». */
+export const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
 /** « de » devant une unité, élidé s'il le faut : « de resets », « d'œufs ». */
 export const ofUnit = unit => (/^[aàâæeéèêiîoôœu]/i.test(unit) ? `d'${unit}` : `de ${unit}`);
 
@@ -96,6 +98,5 @@ export const formatDate = iso => {
 
 export const monthLabel = key => {
   const [y, m] = key.split('-').map(Number);
-  const label = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return capitalize(new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
 };
