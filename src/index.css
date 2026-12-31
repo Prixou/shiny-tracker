@@ -9,6 +9,8 @@
   --animate-toast-in: toast-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2);
   --animate-bump: bump 0.18s ease-out;
   --animate-float: float 3s ease-in-out infinite;
+  /* Par paliers : deux images par cycle, sinon l'écran serait redessiné 60 fois par seconde pendant toute la chasse. */
+  --animate-blink: blink 2s steps(2, jump-none) infinite;
 }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -16,6 +18,7 @@
 @keyframes pop-in { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes toast-in { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes blink { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes sparkle-burst {
   0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }

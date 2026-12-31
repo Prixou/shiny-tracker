@@ -7,6 +7,7 @@ import { METHOD_BY_ID, isDynamic, nextTier, oddsContext, unitOf } from '../../da
 import { huntElapsed, huntTotal } from '../../domain/hunt.js';
 import { countOf, fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
+import { keyboardTarget } from '../../lib/keyboard.js';
 import PhaseList from './PhaseList.jsx';
 import FoundSheet from './FoundSheet.jsx';
 import PhaseSheet from './PhaseSheet.jsx';
@@ -25,7 +26,7 @@ export const EGGS_PER_BOX = 30;
 const boxesText = n => {
   const boxes = Math.floor(n / EGGS_PER_BOX);
   const rest = n % EGGS_PER_BOX;
-  return `${boxes} boîte${boxes > 1 ? 's' : ''}${rest ? ` + ${countOf(rest, 'œufs')}` : ''}`;
+  return `${countOf(boxes, 'boîtes')}${rest ? ` + ${countOf(rest, 'œufs')}` : ''}`;
 };
 
 /** Chasse affichée : gros bouton +1, chrono, chance cumulée et réglages. */
@@ -42,6 +43,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
   const elapsed = huntElapsed(hunt, now);
   const quickSteps = method.eggs ? [5, EGGS_PER_BOX] : [5, 10];
   const tier = nextTier(hunt, hunt.count);
+  const count = fmtNumber(hunt.count);
 
   const add = useCallback((n, label = null) => {
     increment(hunt.id, n, label);
@@ -64,6 +66,8 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat && e.key !== 'ArrowUp') return;
+      // Entrée et Espace activent le bouton visé au clavier ; ailleurs (et sur le grand compteur), elles comptent.
+      if ([' ', 'Enter'].includes(e.key) && keyboardTarget()?.matches(':not([data-counter])')) return;
       if ([' ', 'Enter', 'ArrowUp', '+', '='].includes(e.key)) { e.preventDefault(); plus(); }
       if (['ArrowDown', '-', 'Backspace'].includes(e.key)) { e.preventDefault(); minus(); }
     };
@@ -76,24 +80,26 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
       <IdleNotice hunt={hunt} />
 
-      <CountButton onCount={plus} onTakeBack={minus} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${fmtNumber(hunt.count)}`}>
-        {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest text-slate-900/60">Phase {hunt.phases.length + 1}</span>}
-        <span key={bump} className="text-[clamp(4.5rem,24vw,9rem)] leading-none font-black font-mono tabular-nums animate-bump">{fmtNumber(hunt.count)}</span>
-        <span className="text-sm font-black uppercase tracking-wider text-slate-900/70">{dynamic ? method.chainName : unit} · toucher pour +{hunt.step}</span>
-        {method.eggs && hunt.count >= EGGS_PER_BOX && <span className="text-xs font-bold text-slate-900/60">{boxesText(hunt.count)}</span>}
-        {hunt.phases.length > 0 && <span className="text-xs font-bold text-slate-900/60">Total : {fmtNumber(total)}</span>}
+      <CountButton onCount={plus} onTakeBack={minus} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
+        {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">Phase {hunt.phases.length + 1}</span>}
+        {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, même avec un texte agrandi. */}
+        <span key={bump} style={{ '--chars': count.length }}
+          className="text-[min(9rem,24vw,130vw/var(--chars))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
+        <span className="text-sm font-black uppercase tracking-wider">{dynamic ? method.chainName : unit} · toucher pour +{hunt.step}</span>
+        {method.eggs && hunt.count >= EGGS_PER_BOX && <span className="text-xs font-bold">{boxesText(hunt.count)}</span>}
+        {hunt.phases.length > 0 && <span className="text-xs font-bold">Total&nbsp;: {fmtNumber(total)}</span>}
       </CountButton>
 
       <div className="grid grid-cols-4 gap-2">
         <button onClick={minus} disabled={hunt.count <= 0} className="btn-secondary flex-col gap-0.5 min-h-16 px-1" aria-label={`Retirer ${hunt.step}`}>
-          <Minus className="w-5 h-5" /><span className="text-[11px]">-{hunt.step}</span>
+          <Minus className="w-5 h-5" /><span className="text-[11px]">−{hunt.step}</span>
         </button>
         <button onClick={() => setSheet('phase')} className="btn-secondary flex-col gap-0.5 min-h-16 px-1">
           {dynamic ? <Link2 className="w-5 h-5" /> : <GitBranch className="w-5 h-5" />}
           <span className="text-[11px]">{dynamic ? 'Chaîne' : 'Phase'}</span>
         </button>
         <button onClick={() => setSheet('found')} className="col-span-2 btn-primary bg-emerald-500 active:bg-emerald-400 shadow-emerald-500/20 min-h-16">
-          <Sparkles className="w-5 h-5" /> Shiny trouvé !
+          <Sparkles className="w-5 h-5" /> Shiny trouvé&nbsp;!
         </button>
       </div>
 
@@ -113,7 +119,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       <HeadsetToggle hunt={hunt} />
       {guide && (
         <button onClick={() => setSheet('guide')} className="btn-secondary w-full min-h-11 text-sm">
-          <BookOpen className="w-4 h-4" /> Tuto : {guide.title}
+          <BookOpen className="w-4 h-4" /> Tuto&nbsp;: {guide.title}
         </button>
       )}
 
