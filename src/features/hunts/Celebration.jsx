@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { artworkUrl } from '../../data/pokedex.js';
 import { getLuckTier } from '../../domain/luck.js';
+import { useBackClose } from '../../lib/hooks.js';
 import { Sprite } from '../../ui/index.js';
 import { useBoxPlace } from '../boxes/BoxPlace.jsx';
 
 const COLORS = ['#fbbf24', '#fde68a', '#f59e0b', '#ffffff', '#38bdf8', '#f472b6'];
 
+/** « Félicitations ! » : plein écran, fermé d'un toucher, par le bouton retour, ou tout seul après quelques secondes. */
 export default function Celebration({ data, onClose }) {
+  useBackClose(!!data, onClose);
   const place = useBoxPlace(data?.pokemon?.key);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -48,7 +51,7 @@ export default function Celebration({ data, onClose }) {
       <div className="mt-1 text-lg font-bold text-white">{data.pokemon?.name} shiny ✨</div>
       {data.ratio > 0 && <div className="mt-2 text-sm text-slate-300">après {data.count} · {luck.emoji} {luck.name}</div>}
       {place && <div className="mt-3 text-xs font-bold text-amber-200/80">📦 Sa place dans HOME : boîte {place.box}, ligne {place.row}, colonne {place.col}</div>}
-      <div className="mt-8 text-xs text-slate-500">Touchez pour continuer</div>
+      <div className="mt-8 text-xs text-slate-400">Touche pour continuer</div>
     </button>,
     document.body
   );

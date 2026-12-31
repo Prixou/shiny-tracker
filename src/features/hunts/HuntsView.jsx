@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Timer, Plus, History, ChevronRight, Moon } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
@@ -11,8 +11,6 @@ import Celebration from './Celebration.jsx';
 import ActiveHunt from './ActiveHunt.jsx';
 import HistorySheet from './HistorySheet.jsx';
 
-const TonightSheet = lazy(() => import('./TonightSheet.jsx'));
-
 /** Sans aucun appui pendant ce temps : écran laissé libre de s'éteindre, et chronos arrêtés s'ils tournaient. */
 const IDLE_RUNNING = 60 * 60000;
 const IDLE_PAUSED = 10 * 60000;
@@ -20,10 +18,9 @@ const IDLE_PAUSED = 10 * 60000;
 export default function HuntsView() {
   const { hunts, activeHuntId, keepAwake } = useAppState(s => ({ hunts: s.hunts, activeHuntId: s.ui.activeHuntId, keepAwake: s.settings.keepAwake }));
   const { setUiValue, stopIdleTimers } = useActions();
-  const { openNewHunt } = useNav();
+  const { openNewHunt, openTonight } = useNav();
   const [showHistory, setShowHistory] = useState(false);
   const [celebrate, setCelebrate] = useState(null);
-  const [showTonight, setShowTonight] = useState(false);
 
   const active = useMemo(() => hunts.filter(h => h.status === 'active').sort((a, b) => b.updatedAt - a.updatedAt), [hunts]);
   const done = useMemo(() => hunts.filter(h => h.status === 'done').sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)), [hunts]);
@@ -34,8 +31,6 @@ export default function HuntsView() {
   const recent = useRecentActivity(idleLimit, current?.updatedAt);
   const wakeLocked = useWakeLock(keepAwake && !!current && recent);
   useEffect(() => { if (!recent && anyRunning) stopIdleTimers(); }, [recent, anyRunning, stopIdleTimers]);
-  // Chasse lancée depuis « Que chasser ce soir ? » : on arrive sur son compteur.
-  useEffect(() => setShowTonight(false), [activeHuntId]);
 
   return (
     <div className="space-y-4">
@@ -69,7 +64,7 @@ export default function HuntsView() {
           action={(
             <div className="flex flex-col gap-2 w-full max-w-xs">
               <button className="btn-primary" onClick={() => openNewHunt()}><Plus className="w-4 h-4" /> Lancer une chasse</button>
-              <button className="btn-secondary" onClick={() => setShowTonight(true)}><Moon className="w-4 h-4" /> Que chasser ce soir ?</button>
+              <button className="btn-secondary" onClick={openTonight}><Moon className="w-4 h-4" /> Que chasser ce soir ?</button>
             </div>
           )}>
           Choisis un Pokémon, un jeu et une méthode : le taux est calculé automatiquement, même quand il évolue avec ta chaîne.
@@ -77,7 +72,7 @@ export default function HuntsView() {
       )}
 
       {current && (
-        <button onClick={() => setShowTonight(true)} className="w-full flex items-center justify-between p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-sm font-bold text-slate-300">
+        <button onClick={openTonight} className="w-full flex items-center justify-between p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-sm font-bold text-slate-300">
           <span className="flex items-center gap-2"><Moon className="w-4 h-4 text-amber-400" /> Que chasser ce soir ?</span>
           <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
@@ -92,7 +87,6 @@ export default function HuntsView() {
 
       <HistorySheet open={showHistory} onClose={() => setShowHistory(false)} hunts={done} />
       <Celebration data={celebrate} onClose={() => setCelebrate(null)} />
-      <Suspense fallback={null}>{showTonight && <TonightSheet onClose={() => setShowTonight(false)} />}</Suspense>
     </div>
   );
 }

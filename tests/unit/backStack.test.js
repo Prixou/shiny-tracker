@@ -11,13 +11,13 @@ function browser(initial = [null]) {
     pushState(state) { entries.splice(++at, Infinity, state); },
     go(n) { setTimeout(() => { at += n; pop(); }); }
   };
-  const open = createBackStack({ history, onPop: fn => { pop = fn; } });
+  const { open, closePanels } = createBackStack({ history, onPop: fn => { pop = fn; } });
   return {
-    history, back: () => { history.go(-1); return settle(); },
-    /** Panneau ouvert ; `refuses` : il ne se ferme pas quand on le lui demande. */
-    panel(refuses = false) {
+    history, closePanels, back: () => { history.go(-1); return settle(); },
+    /** Panneau ouvert ; `refuses` : il ne se ferme pas quand on le lui demande ; `page` : un onglet, pas un panneau. */
+    panel(refuses = false, page = false) {
       const p = { open: true, asked: 0, close: () => {} };
-      const release = open(() => { p.asked++; if (!refuses) p.close(); });
+      const release = open(() => { p.asked++; if (!refuses) p.close(); }, { page });
       p.close = () => { if (p.open) { p.open = false; release(); } };
       return p;
     },
@@ -89,6 +89,31 @@ describe('bouton retour : une étape par panneau', () => {
     await b.back();
     expect(stubborn).toMatchObject({ open: true, asked: 2 });
     expect(b.steps).toBe(1);
+  });
+
+  it('aller à un autre écran ferme tous les panneaux d\'un coup, mais pas l\'onglet dessous', async () => {
+    const b = browser();
+    const [tab, bank, sheet, hunt] = [b.panel(false, true), b.panel(), b.panel(), b.panel()];
+    await settle();
+    b.closePanels();
+    await settle();
+    expect([tab.open, bank.open, sheet.open, hunt.open]).toEqual([true, false, false, false]);
+    expect(tab.asked).toBe(0);
+    expect(b.steps).toBe(1);
+    await b.back();
+    expect(tab.open).toBe(false);
+    expect(b.steps).toBe(0);
+  });
+
+  it('un onglet ouvert après un panneau passe dessous : « retour » ferme d\'abord le panneau', async () => {
+    const b = browser();
+    const selection = b.panel(); // mode sélection du Journal, retrouvé en revenant sur l'onglet
+    const tab = b.panel(false, true);
+    await settle();
+    await b.back();
+    expect([selection.open, tab.open]).toEqual([false, true]);
+    await b.back();
+    expect(tab.open).toBe(false);
   });
 
   it('page rechargée avec des panneaux ouverts : les étapes restées dans l\'historique sont retirées', async () => {
