@@ -28,7 +28,7 @@ npm run dev      # développement
 npm run lint     # ESLint (doit passer)
 npm run typecheck # types JSDoc vérifiés par TypeScript (doit passer)
 npm run build    # build de production (doit passer)
-npm run data     # régénère src/data/*.json depuis PokéAPI (api-data)
+npm run data     # régénère src/data/*.json depuis PokéAPI (api-data) et PKHeX
 npm test         # tests unitaires Vitest (doivent passer)
 npm run test:e2e # tests Playwright sur écran de téléphone 412 × 915 (doivent passer)
 ```
@@ -96,7 +96,7 @@ Règles :
 - Compteur aux écouteurs (Media Session) : `src/lib/mediaRemote.js` et `src/features/hunts/HeadsetRemote.jsx`.
 
 **Outils**
-- Recettes de sandwichs : `src/data/sandwiches.js` est **généré** (ne pas le modifier à la main) ; chaque recette y est revérifiée avec la formule des sandwichs du jeu ou contre les recettes officielles. Libellés, provenance et taux partagés par l'onglet Recettes et l'assistant : `src/domain/recipes.js`.
+- Recettes de sandwichs : `src/data/sandwiches.js` vient d'un calcul fait hors du dépôt, avec la formule des sandwichs du jeu et les recettes officielles : n'y change pas une recette à la main. Les tests n'en contrôlent que la forme (type, niveau, Épices, quantités). Libellés, provenance et taux partagés par l'onglet Recettes et l'assistant : `src/domain/recipes.js`.
 - Tutos des méthodes : `src/data/guides.js` et `src/domain/guides.js` (`guideHunt`), taux calculés par `oddsAt`.
 - Agenda : `src/data/events.js` (deux sources par évènement, sinon `approx` ; une date « AAAA-MM-JJ » compte toute la journée ; mettre à jour `EVENTS_UPDATED`) et `src/domain/agenda.js`. Banque : `src/domain/bank.js` (date limite et libellés uniques).
 - Tirage : `src/domain/randomPick.js`.

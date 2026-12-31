@@ -2,6 +2,7 @@
 /** @import { AppStore } from './store.js' */
 /** @import { AppData } from '../domain/types.js' */
 /** @import { PointReason } from '../domain/restorePoints.js' */
+/** @import { SyncBase } from '../domain/sync.js' */
 /** @import { SentVersion } from '../services/cloudMemory.js' */
 import { createStore } from 'zustand/vanilla';
 import { NO_DATA, dataOf } from '../domain/appData.js';
@@ -77,6 +78,10 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     remember(res, pushedStamp);
   }
 
+  /**
+   * @param {{ stamp?: number, base?: SyncBase }} res
+   * @param {number} pushedStamp
+   */
   function remember({ stamp, base = memory.load().base }, pushedStamp) {
     // Les données d'abord : relues sans elles, cette mémoire ferait passer l'ancien état pour une modification.
     disk.flush();

@@ -7,7 +7,8 @@ import { watchDays } from '../../src/state/restorePoints.js';
 import { createAppStore } from '../../src/state/store.js';
 
 const DAY = 86_400_000;
-const NOON = Date.parse('2026-10-08T10:00:00Z');
+/** Midi à l'heure de l'appareil : une heure plus tard, c'est le même jour partout. */
+const NOON = new Date(2026, 9, 8, 12).getTime();
 const state = (over = {}) => ({
   catches: [normalizeCatch({ key: '25', id: 'c1' })], hunts: [], wishlist: {}, lists: [], stamp: 12, ...over
 });

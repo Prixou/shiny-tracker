@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# Le nom du workflow compte : lancer « Tests » à la main sur main n'arrête pas les tests d'une mise en ligne.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +30,10 @@ jobs:
         run: npm run typecheck
       - name: Tests unitaires
         run: npm test
+      - name: Tests unitaires, à l'autre bout du monde (dates et fuseaux)
+        run: npm test
+        env:
+          TZ: Pacific/Auckland
 
   ecrans:
     name: Écrans de téléphone (${{ matrix.partie }}/3)
