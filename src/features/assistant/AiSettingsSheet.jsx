@@ -70,6 +70,7 @@ export default function AiSettingsSheet({ open, onClose, cfg, onChange }) {
         </button>
 
         <ModelPicker cfg={cfg} onChange={onChange} />
+        <p className="text-xs text-slate-400 leading-relaxed -mt-2">Changer de fournisseur{cfg.provider === 'claude' ? ', de modèle ou de recherche web' : ' ou de modèle'} ouvre une nouvelle conversation à ta prochaine question.</p>
 
         <Field label="Ce que l'assistant doit savoir sur toi" hint="Pris en compte dès ta prochaine question.">
           <textarea className="input py-3 min-h-28 resize-y" value={profile} onChange={e => setProfile(e.target.value)} onBlur={saveProfile} maxLength={600}

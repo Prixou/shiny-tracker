@@ -53,3 +53,11 @@ it('clé abîmée : le caractère en trop est cité, sans rien envoyer', async (
   expect(listModels).not.toHaveBeenCalled();
   expect(cfg.keys.claude).toBeUndefined();
 });
+
+it('changer de modèle ouvre une nouvelle conversation : dit avant', async () => {
+  await open();
+  expect(shown()).toContain('Changer de fournisseur, de modèle ou de recherche web ouvre une nouvelle conversation à ta prochaine question.');
+  await unmount();
+  await open({ provider: 'gemini' });
+  expect(shown()).toContain('Changer de fournisseur ou de modèle ouvre une nouvelle conversation à ta prochaine question.');
+});
