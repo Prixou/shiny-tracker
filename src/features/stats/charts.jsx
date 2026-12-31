@@ -83,7 +83,7 @@ export function Podium({ title, icon, items, onOpen }) {
         <button key={rec.id} onClick={() => onOpen(p.key)} className="w-full flex items-center gap-3 p-1.5 rounded-2xl active:bg-slate-800 text-left">
           <Sprite pokemon={p} className="w-11 h-11" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold text-slate-100 truncate">{p.name}</div>
+            <div className="text-sm font-bold text-slate-100 leading-snug">{p.name}</div>
             <div className="text-[11px] text-slate-400">{countOf(rec.count, unitOf(rec))} · {formatDate(rec.date)}</div>
           </div>
           <span className="text-xs font-mono font-black text-slate-200">{fmtRatio(ratio)}</span>

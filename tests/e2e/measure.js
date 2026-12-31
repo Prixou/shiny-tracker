@@ -80,3 +80,7 @@ export const cutNumbers = locator => locator.evaluate(root => {
   }
   return found;
 });
+
+/** Textes dont une partie est cachée, en largeur ou en hauteur. */
+export const cutTexts = locator => locator.evaluateAll(els => els
+  .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight).map(el => el.textContent));

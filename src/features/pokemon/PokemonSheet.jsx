@@ -151,9 +151,9 @@ function PokemonDetails({ p, titleRef, onClose }) {
           <h3 className="label-caps">Formes et variantes</h3>
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
             {family.map(f => (
-              <button key={f.key} onClick={() => openPokemon(f.key)} className="shrink-0 w-20 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800">
+              <button key={f.key} onClick={() => openPokemon(f.key)} className="shrink-0 w-22 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800">
                 <Sprite pokemon={f} className="w-14 h-14" />
-                <span className="w-full text-[10px] font-bold text-slate-300 text-center leading-tight line-clamp-2">{f.name}</span>
+                <span className="w-full text-[11px] font-bold text-slate-300 text-center leading-tight">{f.name}</span>
               </button>
             ))}
           </div>

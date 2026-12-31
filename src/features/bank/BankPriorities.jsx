@@ -33,7 +33,7 @@ function PriorityRow({ e, wish }) {
           <Sprite pokemon={e.p} className="w-11 h-11 shrink-0" />
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-sm font-bold text-slate-100">
-              {wish && <Star className="w-3.5 h-3.5 shrink-0 fill-amber-400 text-amber-400" />}<span className="truncate">{e.p.name}</span>
+              {wish && <Star className="w-3.5 h-3.5 shrink-0 fill-amber-400 text-amber-400" />}<span className="leading-snug">{e.p.name}</span>
             </span>
             <span className="block text-[11px] text-slate-400">
               {game?.short} {fmtOdds(actionOdds(e.best))}{e.notOwned ? ' (pas à toi)' : ''}{e.switchBest ? ` · Switch ${fmtOdds(actionOdds(e.switchBest))}` : ''}{target ? ` · chasse ${target.name}` : ''}{e.masked ? ' · méthode masquée' : ''}
