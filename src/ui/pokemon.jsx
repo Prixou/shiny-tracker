@@ -7,14 +7,16 @@ import { imageSources, isIllustration, useRemoteImage } from './useRemoteImage.j
 /**
  * Image d'un Pokémon. Absente ou hors ligne : un autre visuel du même Pokémon, et une Ball grise en tout dernier.
  * `pixel` : agrandir sans lissage (petits sprites) ; une image de secours suit sa propre nature.
+ * `className` : texte, ou fonction de cette nature (petit sprite ou illustration) pour ce qui en dépend.
  */
 export function Sprite({ pokemon, src, className = 'w-16 h-16', alt, pixel = true, ...rest }) {
   const wanted = src || spriteUrl(pokemon);
   const { failed, img } = useRemoteImage(imageSources(wanted));
   const pixelated = !isIllustration(img.src) && (pixel || img.src !== wanted);
+  const style = typeof className === 'function' ? className(pixelated) : className;
   if (failed) {
     return (
-      <div role="img" className={`${className} flex items-center justify-center text-slate-400`} aria-label={(alt ?? pokemon?.name) || undefined} aria-hidden={alt === '' || undefined}>
+      <div role="img" className={`${style} flex items-center justify-center text-slate-400`} aria-label={(alt ?? pokemon?.name) || undefined} aria-hidden={alt === '' || undefined}>
         <svg viewBox="0 0 24 24" className="w-1/2 h-1/2" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>
       </div>
     );
@@ -23,7 +25,7 @@ export function Sprite({ pokemon, src, className = 'w-16 h-16', alt, pixel = tru
     <img
       {...img}
       alt={alt ?? pokemon?.name ?? ''}
-      className={`${className} object-contain ${pixelated ? 'pixelated' : ''}`}
+      className={`${style} object-contain ${pixelated ? 'pixelated' : ''}`}
       loading="lazy"
       decoding="async"
       {...rest}
