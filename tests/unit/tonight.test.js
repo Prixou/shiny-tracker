@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { defaultPlatforms, onPlatforms, sessionOdds, tonightCandidates, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
+import { defaultPlatforms, onPlatforms, rankTonight, sessionOdds, tonightCandidates, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { personalPace, paceFor } from '../../src/domain/pace.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
@@ -117,6 +117,15 @@ describe('que chasser ce soir', () => {
     expect(before.some(o => o.bank)).toBe(true);
     expect(before.every(o => GAME_BY_ID[o.option.game].platform === '3ds')).toBe(true);
     expect(tonightPlan(data, { ...legacy, now: Date.parse('2027-03-01T00:00:00Z') }).some(o => o.bank)).toBe(false);
+  });
+
+  it('bonus Banque : à chance voisine, un Pokémon introuvable sur Switch passe devant, tant qu\'elle est ouverte', () => {
+    const candidate = (key, odds, noSwitch) => ({
+      p: getPokemon(key), noSwitch, options: [{ game: 'usum', cfg: { game: 'usum', method: 'reset', opts: {}, customOdds: odds }, odds, label: '', locations: [] }]
+    });
+    const order = bankTime => rankTonight([candidate('25', 1000, false), candidate('133', 1200, true)], { hours: 1, platforms: ['3ds'], bankTime }).map(o => o.p.key);
+    expect(order(true)).toEqual(['133', '25']);
+    expect(order(false)).toEqual(['25', '133']);
   });
 
   it('espèce tirée par le jeu : la chance baisse quand tu en as déjà une partie', () => {

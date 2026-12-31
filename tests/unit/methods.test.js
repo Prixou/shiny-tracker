@@ -114,6 +114,8 @@ describe('méthodes à chaîne et reproduction', () => {
   });
   it('pêche à la chaîne, SOS, Combo Capture, Safari des Amis, Dynamax', () => {
     odds({ game: 'xy', method: 'chain_fishing' }, 20).toBe(100);
+    expect(raw({ game: 'xy', method: 'chain_fishing' }, 19)).toBeGreaterThan(raw({ game: 'xy', method: 'chain_fishing' }, 20));
+    expect(raw({ game: 'xy', method: 'chain_fishing' }, 60)).toBe(raw({ game: 'xy', method: 'chain_fishing' }, 20)); // plafond à 20 prises
     odds({ game: 'usum', method: 'sos', charm: true }, 31).toBe(274);
     odds({ game: 'letsgo', method: 'catch_combo' }, 31).toBe(342);
     odds({ game: 'letsgo', method: 'catch_combo', charm: true, opts: { lure: true } }, 31).toBe(274);
@@ -168,6 +170,10 @@ describe('probabilités cumulées', () => {
     const cfg = { game: 'sv', method: 'sv_wild', opts: {} };
     expect(cumulativeChance(cfg, [2048, 2048])).toBeCloseTo(cumulativeChance(cfg, [4096]), 10);
   });
+  it('chaîne : la première prise compte au taux de départ, chacune des suivantes au sien', () => {
+    // Pêche à la chaîne : 1 tirage, puis 3, puis 5.
+    expect(cumulativeChance({ game: 'xy', method: 'chain_fishing', opts: {} }, [3])).toBeCloseTo(1 - (1 - 1 / 4096) ** 9, 12);
+  });
   it('rencontres nécessaires pour 50 % et 90 %', () => {
     const cfg = { game: 'sv', method: 'sv_wild', opts: {} };
     expect(encountersFor(cfg, 0.5)).toBe(2839);
@@ -188,10 +194,10 @@ describe('chaînes et libellés', () => {
 
   it('nombre moyen de rencontres : l\'inverse du taux, plus la montée de la chaîne', () => {
     expect(averageEncounters(cfg('sv', 'sv_wild'))).toBeCloseTo(4096, 6);
-    // Pêche à la chaîne : 1/100 à partir de 20, donc un peu plus de 100 en partant de 0.
-    const fishing = averageEncounters(cfg('xy', 'chain_fishing'));
-    expect(fishing).toBeGreaterThan(100);
-    expect(fishing).toBeLessThan(120);
+    // Pêche à la chaîne : n² tirages en n prises (1 + 3 + 5…) jusqu'à 21, puis 41 par prise.
+    const miss = rolls => (1 - 1 / 4096) ** rolls;
+    const climb = Array.from({ length: 21 }, (_, n) => miss(n * n)).reduce((a, b) => a + b, 0);
+    expect(averageEncounters(cfg('xy', 'chain_fishing'))).toBeCloseTo(climb + miss(21 * 21) / (1 - miss(41)), 6);
   });
 
   it('ce qu\'on compte, selon la méthode', () => {

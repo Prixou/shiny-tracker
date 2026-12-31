@@ -131,7 +131,8 @@ describe('règles propres à chaque jeu', () => {
   it('hordes : cinq chances par rencontre', () => {
     const horde = huntOptions(getPokemon('185'), data).find(o => o.game === 'xy' && o.cfg.method === 'horde');
     expect(Math.round(horde.odds)).toBe(1366); // par Pokémon
-    expect(1 / actionOdds(horde)).toBeCloseTo(1 - (1 - 1 / horde.odds) ** 5, 10); // par horde : 1/273
+    expect(1 / actionOdds(horde)).toBeCloseTo(1 - (1 - 1 / horde.odds) ** 5, 10); // par horde : 1/274
+    expect(methods('185', 'xy').slice(0, 2)).toEqual(['horde', 'masuda']); // classée ainsi : devant la Masuda (1/512)
   });
 
   it('Charme Chroma : sans effet sur un cadeau, ni sur les rencontres de Diamant Étincelant / Perle Scintillante', () => {
