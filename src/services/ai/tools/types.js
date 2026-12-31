@@ -10,8 +10,9 @@
 
 /**
  * Carte affichée sous la réponse : chasse à lancer ou modification à appliquer.
- * @typedef {{ type: 'hunt', key: string, cfg: import('../../../domain/types.js').OddsConfig, label: string | null }
- *   | { type: 'change', kind: string, keys: string[], label: string | null, [extra: string]: unknown }} ToolAction
+ * `confirmed` : l'app sait que ce Pokémon s'obtient ainsi.
+ * @typedef {({ type: 'hunt', key: string, cfg: import('../../../domain/types.js').OddsConfig, confirmed?: boolean }
+ *   | { type: 'change', kind: string, keys: string[], [extra: string]: unknown }) & { label: string | null }} ToolAction
  */
 
 /**

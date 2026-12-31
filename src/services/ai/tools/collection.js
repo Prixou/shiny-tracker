@@ -6,6 +6,7 @@ import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGIONS, POKEMON_TYPES, BALL_BY_ID } from '../../../data/constants.js';
 import { clampInt } from './validate.js';
 import { findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
+import { resolveGame, resolveRegion, resolveType } from './resolve.js';
 
 /** @type {Tool} */
 export const chercherPokemon = {
@@ -26,28 +27,30 @@ export const chercherPokemon = {
 /** @type {Tool} */
 export const pokemonManquants = {
   name: 'pokemon_manquants',
-  description: 'Liste les Pokémon que l\'utilisateur n\'a pas encore en shiny, avec des filtres facultatifs.',
+  description: 'Liste les Pokémon que l\'utilisateur n\'a pas encore en shiny, avec des filtres facultatifs. Vérifie « filtres » dans la réponse : ce sont ceux qui ont été appliqués.',
   schema: {
     type: 'object',
     properties: {
-      region: { type: 'string', description: `Identifiant de région : ${REGIONS.map(r => r.id).join(', ')}` },
-      type: { type: 'string', description: `Identifiant de type : ${POKEMON_TYPES.map(t => t.id).join(', ')}` },
-      jeu: { type: 'string', description: 'Identifiant de jeu : seulement les Pokémon disponibles (et non Shiny Lock) dans ce jeu' },
+      region: { type: 'string', description: `Région : ${REGIONS.map(r => r.id).join(', ')} (ou son nom français)` },
+      type: { type: 'string', description: `Type : ${POKEMON_TYPES.map(t => t.id).join(', ')} (ou son nom français)` },
+      jeu: { type: 'string', description: 'Jeu (identifiant ou nom) : seulement les Pokémon disponibles (et non Shiny Lock) dans ce jeu' },
       objectifs_seulement: { type: 'boolean', description: 'Seulement ceux marqués comme objectifs' },
       limite: { type: 'integer', description: 'Nombre maximum de résultats (30 par défaut, 100 au plus)' }
     }
   },
   async run(args, { s }) {
     const limite = clampInt(args.limite, 30, 100);
-    const list = MAIN_DEX.filter(p => {
-      if (s.shinies[p.key]) return false;
-      if (args.region && p.region !== args.region) return false;
-      if (args.type && !p.types.includes(args.type)) return false;
-      if (args.objectifs_seulement && !s.wishlist[p.key]) return false;
-      if (args.jeu && !(gamesFor(p).some(g => g.id === args.jeu) && !isLockedIn(p, args.jeu))) return false;
-      return true;
-    });
+    const region = args.region ? resolveRegion(args.region) : null;
+    const type = args.type ? resolveType(args.type) : null;
+    const jeu = args.jeu ? resolveGame(args.jeu) : null;
+    const matching = MAIN_DEX.filter(p => (!region || p.region === region.id)
+      && (!type || p.types.includes(type.id))
+      && (!args.objectifs_seulement || s.wishlist[p.key])
+      && (!jeu || (gamesFor(p).some(g => g.id === jeu.id) && !isLockedIn(p, jeu.id))));
+    const list = matching.filter(p => !s.shinies[p.key]);
     return {
+      filtres: { region: region?.name, type: type?.name, jeu: jeu?.name, objectifs_seulement: args.objectifs_seulement || undefined },
+      total_correspondants: matching.length,
       total_manquants: list.length,
       affiches: Math.min(limite, list.length),
       pokemon: list.slice(0, limite).map(p => ({ cle: p.key, nom: p.name, numero: p.id, region: regionName(p.region) }))

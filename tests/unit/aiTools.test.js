@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/tools/index.js';
 import { buildContext } from '../../src/services/ai/context.js';
+import { GAME_BY_ID } from '../../src/data/games.js';
+import { GUIDES } from '../../src/data/guides.js';
+import { oddsAt } from '../../src/data/methods.js';
+import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
+import { formatDuration } from '../../src/lib/format.js';
 
 const NOW = Date.now();
 const store = (patch = {}) => ({
@@ -95,6 +100,171 @@ describe('outils de l\'assistant', () => {
     await expect(call('proposer_action', { action: 'tout_supprimer' })).rejects.toThrow(/valeur parmi/);
     await expect(call('meilleures_options', {})).rejects.toThrow(/manquant/);
     await expect(call('outil_inconnu', {})).rejects.toThrow(/inconnu/);
+  });
+
+  it('pokemon_manquants comprend les noms, et refuse un filtre inconnu au lieu de répondre 0', async () => {
+    const byId = await call('pokemon_manquants', { region: 'kanto', type: 'fire', jeu: 'sv' });
+    expect(byId.out.total_manquants).toBeGreaterThan(5);
+    const byName = await call('pokemon_manquants', { region: 'Kanto', type: 'Feu', jeu: 'Pokémon Écarlate et Violet' });
+    expect(byName.out).toEqual(byId.out);
+    expect(byName.out.filtres).toEqual({ region: 'Kanto', type: 'Feu', jeu: 'Écarlate / Violet' });
+    await expect(call('pokemon_manquants', { region: 'Atlantide' })).rejects.toThrow(/Région inconnue/);
+    // Aucun manquant : le modèle sait si tout est capturé ou si rien ne correspond.
+    const none = await call('pokemon_manquants', { region: 'paldea', jeu: 'xy' });
+    expect(none.out).toMatchObject({ total_manquants: 0, total_correspondants: 0 });
+  });
+
+  it('infos_jeu comprend les noms et signale les méthodes masquées', async () => {
+    const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: ['masuda'] } });
+    const { out } = await call('infos_jeu', { jeu: 'Violet' }, s);
+    expect(out.jeu_id).toBe('sv');
+    expect(out.methodes.find(m => m.id === 'masuda').masquee).toBe(true);
+    expect(out.methodes.find(m => m.id === 'sv_wild').masquee).toBeUndefined();
+  });
+
+  describe('proposer_chasse n\'invente ni méthode ni taux', () => {
+    it.each([
+      ['Ptéra', 'xy', 'friend_safari', /Ptéra.*Safari des Amis.*XY/],
+      ['Artikodin', 'Épée', 'masuda', /Artikodin.*Masuda.*EB/],
+      ['Lucario', 'usum', 'radar', /n'existe pas dans USUL/],
+      ['Ponchiot', 'xy', 'chasse au trésor', /Méthode inconnue.*friend_safari/],
+      ['Artikodin', 'swsh', 'œufs', /ne se reproduit pas/]
+    ])('%s en %s, « %s » : refusé', async (pokemon, jeu, methode, message) => {
+      await expect(call('proposer_chasse', { pokemon, jeu, methode })).rejects.toThrow(message);
+    });
+
+    it('le refus donne les méthodes possibles', async () => {
+      await expect(call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy', methode: 'pêche' })).rejects.toThrow(/Pêche à la chaîne.*friend_safari/);
+    });
+
+    it('nom approché : la bonne méthode, avec son nom et son taux', async () => {
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'Pokémon X', methode: 'safari_ami' });
+      expect(out).toMatchObject({ jeu: 'XY', methode: 'Safari des Amis', methode_id: 'friend_safari', confirmee: true });
+      expect(actions[0]).toMatchObject({ confirmed: true, cfg: { game: 'xy', method: 'friend_safari' } });
+      expect(out.taux).toMatch(/^1\/\d+$/);
+    });
+
+    it('méthode que l\'app ne peut pas vérifier : acceptée, mais signalée au modèle et sur la carte', async () => {
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'swsh', methode: 'raid' });
+      expect(out.confirmee).toBe(false);
+      expect(out.a_savoir).toMatch(/pas confirmée/);
+      expect(actions[0].confirmed).toBe(false);
+    });
+
+    it('sans méthode : la meilleure du jeu, jamais une méthode masquée', async () => {
+      const best = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy' });
+      const hide = hiddenMethods => store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods } });
+      const next = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy' }, hide([best.out.methode_id]));
+      expect(next.out.methode_id).not.toBe(best.out.methode_id);
+      const masked = hide(['friend_safari']);
+      await expect(call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy', methode: 'friend_safari' }, masked)).rejects.toThrow(/masqué/);
+      const asked = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy', methode: 'friend_safari', demande_explicite: true }, masked);
+      expect(asked.actions[0].cfg.method).toBe('friend_safari');
+    });
+
+    it('jeu sans option connue : la méthode est demandée, pas devinée', async () => {
+      await expect(call('proposer_chasse', { pokemon: 'Zacian', jeu: 'pogo', methode: 'toto' })).rejects.toThrow(/Méthode inconnue/);
+      await expect(call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'rbj' })).rejects.toThrow(/méthode/i);
+      const go = await call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'Pokémon GO' });
+      expect(go.actions[0].cfg.method).toBe('go_standard');
+    });
+  });
+
+  it('proposer_action accepte une longue liste, et refuse d\'en couper une trop longue sans le dire', async () => {
+    const names = n => Array.from({ length: n }, (_, i) => String(i + 1));
+    const { actions } = await call('proposer_action', { action: 'ajouter_objectifs', pokemon: names(45) });
+    expect(actions[0].keys).toHaveLength(45);
+    const tooMany = call('proposer_action', { action: 'ajouter_objectifs', pokemon: names(250) });
+    await expect(tooMany).rejects.toThrow(/200 Pokémon au plus.*250/);
+  });
+
+  it.each([['❤️‍🔥', '❤️‍🔥'], ['👨‍👩‍👧', '👨‍👩‍👧'], ['🇫🇷', '🇫🇷'], ['🗼 Z-A', '🗼'], ['favoris', '📌'], [undefined, '📌']])('nouvelle liste, emoji « %s » : gardé en entier, sinon 📌', async (emoji, expected) => {
+    const { actions } = await call('proposer_action', { action: 'creer_liste', liste: 'Préférés', pokemon: ['Évoli'], ...(emoji ? { emoji } : {}) });
+    expect(actions[0]).toMatchObject({ name: 'Préférés', emoji: expected });
+  });
+
+  describe('ce_soir', () => {
+    const time = minutes => formatDuration(minutes * 60000, { short: true });
+
+    it('donne les sessions du classement de l\'app pour ce temps et ces consoles', async () => {
+      const { out } = await call('ce_soir', { minutes: 120, consoles: ['3DS'] });
+      expect(out).toMatchObject({ temps: time(120), consoles: ['3DS'] });
+      expect(out.sessions.length).toBeGreaterThan(0);
+      for (const x of out.sessions) {
+        expect(['3ds', 'gb']).toContain(GAME_BY_ID[x.jeu_id].platform);
+        expect(x.taux).toMatch(/^1\/\d+$/);
+        expect(x.chance).toMatch(/%$/);
+        expect(x.pokemon.length).toBeGreaterThan(0);
+      }
+      expect(out.sessions.flatMap(x => x.pokemon.map(p => p.cle))).not.toContain('25');
+    });
+
+    it('reprend le dernier choix de l\'écran, et laisse les méthodes masquées', async () => {
+      const all = await call('ce_soir', {}, store({ ui: { tonight: { hours: 0.5, platforms: ['switch'] } } }));
+      expect(all.out).toMatchObject({ temps: time(30), consoles: ['Switch'] });
+      const hidden = all.out.sessions[0].methode_id;
+      const s = store({ ui: {}, settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: [hidden] } });
+      const less = await call('ce_soir', { consoles: ['switch'] }, s);
+      expect(less.out.temps).toBe(time(60));
+      expect(less.out.sessions.map(x => x.methode_id)).not.toContain(hidden);
+      await expect(call('ce_soir', { consoles: ['PS5'] })).rejects.toThrow(/Console inconnue/);
+    });
+  });
+
+  describe('recettes', () => {
+    it('sandwich Brillance d\'un type : garniture et paires d\'Épices de l\'app', async () => {
+      const { out } = await call('recettes', { sujet: 'brillance', type: 'Feu' });
+      const fire = SPARKLING_SANDWICHES.find(r => r.type === 'fire');
+      expect(out.recettes).toHaveLength(1);
+      expect(out.recettes[0]).toMatchObject({ type: 'Feu', garnitures: '1 × Basilic', auras: ['Brillance Feu Nv. 3', 'Insigne Feu Nv. 3', 'Rencontre Feu Nv. 3'] });
+      expect(out.recettes[0].epices_au_choix).toHaveLength(fire.pairs.length);
+      expect(out.taux_apparition_massive_60_ko).toBe(`1/${Math.round(oddsAt({ game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling: 3 }, charm: true }, 60))}`);
+    });
+
+    it('sans Épice, Aura Œuf, donuts', async () => {
+      const wild = await call('recettes', { sujet: 'rencontre', type: 'water' });
+      expect(wild.out.recettes[0].libre).toMatchObject({ garnitures: '6 × Riz', provenance: 'testée en jeu' });
+      const egg = await call('recettes', { sujet: 'oeuf' });
+      expect(egg.out.recettes.map(r => r.numero)).toEqual([17, 25]);
+      const donut = await call('recettes', { sujet: 'donut' });
+      expect(donut.out.taux).toHaveLength(3);
+      expect(donut.out.a_savoir).toMatch(/aléatoire/);
+    });
+
+    it('taux avec ou sans le Charme de l\'utilisateur, jeu par jeu', async () => {
+      const s = store({ settings: { charm: true, myGames: [], charmGames: { sv: false }, hiddenMethods: [] } });
+      const rate = (cfg, chain) => `1/${Math.round(oddsAt(cfg, chain))}`;
+      const { out } = await call('recettes', { sujet: 'rencontre', type: 'fire' }, s);
+      expect(out).toMatchObject({ charme_chroma: false, taux_apparition_massive_60_ko: rate({ game: 'sv', method: 'sv_wild', opts: { outbreak: true }, charm: false }, 60) });
+      const donut = await call('recettes', { sujet: 'donut' }, s);
+      expect(donut.out.charme_chroma).toBe(true);
+      expect(donut.out.taux[2].taux).toBe(rate({ game: 'za', method: 'za_wild', opts: { sparkling: 3 }, charm: true }, 0));
+    });
+
+    it('sans type : la liste des 18 types', async () => {
+      const { out } = await call('recettes', { sujet: 'brillance' });
+      expect(out.recettes).toHaveLength(18);
+      await expect(call('recettes', { sujet: 'brillance', type: 'lumière' })).rejects.toThrow(/Type inconnu/);
+    });
+  });
+
+  describe('tutoriel', () => {
+    it('étapes d\'une méthode, avec les taux calculés par l\'app', async () => {
+      const { out } = await call('tutoriel', { methode: 'Masuda', jeu: 'Violet' });
+      const guide = GUIDES.find(g => g.id === 'masuda');
+      expect(out).toMatchObject({ titre: guide.title, etapes: guide.steps, preparation: guide.needs });
+      expect(out.taux).toEqual(guide.odds.map(o => ({ cas: o.label, taux: `1/${Math.round(oddsAt(o.cfg, o.chain || 0))}` })));
+    });
+
+    it('par jeu, par titre, ou sans rien : la liste des tutos', async () => {
+      const all = await call('tutoriel', {});
+      expect(all.out.tutoriels).toHaveLength(GUIDES.length);
+      const xy = await call('tutoriel', { jeu: 'XY' });
+      expect(xy.out.tutoriels.length).toBeGreaterThan(1);
+      expect(xy.out.tutoriels.every(t => t.jeux.includes('XY'))).toBe(true);
+      expect((await call('tutoriel', { methode: 'Safari des Amis' })).out.titre).toBe(GUIDES.find(g => g.id === 'friend-safari').title);
+      await expect(call('tutoriel', { methode: 'danse de la pluie' })).rejects.toThrow(/Aucun tuto.*Méthode Masuda/);
+    });
   });
 
   it('le contexte de départ résume la collection et les règles', () => {
