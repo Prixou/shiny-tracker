@@ -94,3 +94,28 @@ describe('lieux faux à la source', () => {
     }
   });
 });
+
+describe('rencontres que PokéAPI n\'a pas', () => {
+  it('Noir et Blanc : apparitions massives, Forêt Blanche et Darumacho immobile', () => {
+    expect(option('83', 'bw', 'wild')).toMatchObject({ locations: ['Route 1'], note: 'Apparition massive (une par jour).' }); // Canarticho
+    expect(option('83', 'bw', 'wild').versions).toBeUndefined();
+    expect(option('313', 'bw', 'wild')).toMatchObject({ versions: ['Noir'], locations: ['Route 3'] }); // Muciole
+    expect(option('314', 'bw', 'wild')).toMatchObject({ versions: ['Blanc'], locations: ['Route 3'] }); // Lumivole
+    expect(option('63', 'bw', 'wild')).toMatchObject({ versions: ['Blanc'], locations: ['Forêt Blanche (selon ses habitants)'] }); // Abra
+    expect(at('283', 'bw')).toMatchObject([{ name: 'Forêt Blanche (selon ses habitants)', mode: 'surf', min: 5, max: 5 }]); // Arakdo
+    expect(option('555', 'bw', 'reset')).toMatchObject({ locations: ['Désert Délassant'], label: 'Soft Reset (avec un Bonbon Rage)' });
+  });
+
+  it('Noir 2 et Blanc 2 : apparitions massives', () => {
+    expect(option('450', 'b2w2', 'wild')).toMatchObject({ locations: ['Désert Délassant'] }); // Hippodocus
+    expect(option('122', 'b2w2', 'wild')).toMatchObject({ versions: ['Blanc 2'], locations: ['Route 20'] }); // M. Mime
+    expect(option('185', 'b2w2', 'wild')).toMatchObject({ versions: ['Noir 2'], locations: ['Route 20'] }); // Simularbre
+  });
+
+  it('ROSA : les Pokémon croisés en plein ciel ; Let\'s Go : le Lokhlass offert', () => {
+    for (const key of ['198', '276', '278', '279', '333', '425', '628']) expect(at(key, 'oras').map(x => [x.name, x.mode]), key).toContainEqual(['Grand Envol', 'overworld-flying']);
+    expect(option('198', 'oras', 'wild')).toMatchObject({ locations: ['Grand Envol'], note: 'En vol.' }); // Cornèbre
+    const gift = huntOptions(getPokemon('131'), data, {}, { all: true }).find(o => o.game === 'letsgo' && o.cfg.opts.gift);
+    expect(gift).toMatchObject({ locations: ['Safrania · Sylphe SARL'], label: 'Cadeau (Soft Reset)' });
+  });
+});

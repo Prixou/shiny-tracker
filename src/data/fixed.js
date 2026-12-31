@@ -102,6 +102,7 @@ export const KEY_ITEMS = {
     249: MYSTIC, 250: MYSTIC,
     386: { item: 'le Ticketaurora', note: 'Le Ticketaurora est donné après le Panthéon sur Switch. Sur GBA, seulement si tu l\'as reçu à l\'époque.' }
   },
+  bw: { 555: { item: 'un Bonbon Rage', note: 'Donne un Bonbon Rage à l\'un des Darumacho immobiles pour l\'affronter.' } },
   oras: { 380: EON, 381: EON },
   bdsp: {
     491: { item: 'la Carte Membre', note: 'Seulement si tu as déjà la Carte Membre, distribuée en avril 2022.', lost: true },
