@@ -34,9 +34,9 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
           {rec.gender === 'f' && <span className="text-pink-400 text-sm">♀</span>}
           {rec.provisional && <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black">Provisoire</span>}
         </div>
-        {rec.nickname && <div className="text-[11px] text-slate-500 -mt-0.5">{p.name}</div>}
+        {rec.nickname && <div className="text-[11px] text-slate-400 -mt-0.5">{p.name}</div>}
         <div className="text-xs text-slate-400 truncate">{formatDate(rec.date)} · {game ? `${game.icon} ${game.short}` : 'Jeu inconnu'}</div>
-        <div className="text-xs text-slate-500 truncate">{method?.icon} {shortMethodName(rec.method)}{rec.count ? ` · ${countOf(rec.count, unitOf(rec))}` : ''}</div>
+        <div className="text-xs text-slate-400 truncate">{method?.icon} {shortMethodName(rec.method)}{rec.count ? ` · ${countOf(rec.count, unitOf(rec))}` : ''}</div>
       </div>
       <span className={`shrink-0 text-xl w-10 h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
     </button>

@@ -22,7 +22,7 @@ describe('date de fin estimée', () => {
     expect(f.regions.find(r => r.id === 'kanto').eta).toBeGreaterThan(NOW);
   });
   it('fenêtre de 12 mois si peu de captures récentes, rien en dessous de 3', () => {
-    const old = huntable.slice(0, 4).map((p, i) => ({ key: p.key, timestamp: NOW - (100 + i) * DAY }));
+    const old = huntable.slice(0, 4).map((p, i) => ({ key: p.key, timestamp: NOW - (100 + i * 10) * DAY }));
     expect(forecast(old, NOW).window).toBe(365);
     expect(forecast(old.slice(0, 2), NOW).eta).toBe(null);
   });

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { BookOpen, Search, FileDown, Sparkles, CalendarX, ChevronRight, ListChecks } from 'lucide-react';
+import { BookOpen, FileDown, Sparkles, CalendarX, ChevronRight, ListChecks } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { formatDate, fmtNumber, formatDuration, todayIso } from '../../lib/format.js';
@@ -8,6 +8,7 @@ import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
 import { totalEncounters } from '../../domain/stats.js';
 import { JOURNAL_SORTS, journalCounts, journalCsv, journalEntries, journalGroups, journalList } from '../../domain/journal.js';
 import { EmptyState } from '../../ui/index.js';
+import SearchField from '../dex/SearchField.jsx';
 import DateFixSheet, { useSuspiciousDays } from './DateFixSheet.jsx';
 import JournalEntry from './JournalEntry.jsx';
 import SelectionBar from './SelectionBar.jsx';
@@ -70,7 +71,7 @@ export default function JournalView() {
   }
 
   return (
-    <div className={`space-y-4 ${sel.active ? 'pb-20' : ''}`}>
+    <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
         {[
           { label: 'Shiny', value: fmtNumber(entries.length) },
@@ -89,17 +90,14 @@ export default function JournalView() {
           <CalendarX className="w-5 h-5 shrink-0 text-amber-400" />
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-bold text-slate-100 truncate">{suspicious[0].ids.length} shiny ajoutés le {formatDate(suspicious[0].date)}</span>
-            <span className="block text-xs text-slate-400 truncate">Ton historique saisi d'un coup ? Corrige les dates</span>
+            <span className="block text-xs text-slate-400 truncate">Ton historique saisi d'un coup&nbsp;? Corrige les dates</span>
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 text-amber-400" />
         </button>
       )}
 
       <div className="flex gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Nom, surnom, note…" className="input pl-11" aria-label="Rechercher dans le journal" />
-        </div>
+        <SearchField value={query} onChange={setQuery} label="Rechercher dans le journal" placeholder="Nom, surnom, note…" />
         <button onClick={sel.active ? sel.stop : sel.start} aria-pressed={sel.active} aria-label="Sélectionner plusieurs shiny" title="Sélectionner"
           className={`icon-btn w-12 h-12 shrink-0 border ${sel.active ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-900 border-slate-800'}`}>
           <ListChecks className="w-5 h-5" />
@@ -113,7 +111,7 @@ export default function JournalView() {
         <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4" role="group" aria-label="Filtrer le journal">
           {FILTERS.map(f => (
             <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}
-              className={`chip shrink-0 min-h-9 text-xs ${filter === f.id ? 'chip-on' : 'chip-off'}`}>
+              className={`chip shrink-0 min-h-11 text-xs ${filter === f.id ? 'chip-on' : 'chip-off'}`}>
               {f.label} · {counts[f.id]}
             </button>
           ))}
@@ -121,14 +119,14 @@ export default function JournalView() {
       )}
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4" role="group" aria-label="Trier le journal">
         {JOURNAL_SORTS.map(s => (
-          <button key={s.id} onClick={() => setSort(s.id)} aria-pressed={sort === s.id} className={`chip shrink-0 min-h-9 text-xs ${sort === s.id ? 'chip-on' : 'chip-off'}`}>{s.label}</button>
+          <button key={s.id} onClick={() => setSort(s.id)} aria-pressed={sort === s.id} className={`chip shrink-0 min-h-11 text-xs ${sort === s.id ? 'chip-on' : 'chip-off'}`}>{s.label}</button>
         ))}
       </div>
 
       {filter === 'review' && list.length > 0 && (
         <p className="text-xs text-slate-400 leading-relaxed">
-          Ajoutés d'un geste : jeu, méthode et Ball sont ceux par défaut. Sélectionne-les (le tri « N° du Pokédex » les range par région),
-          puis « Modifier » pour leur donner le bon jeu, la Ball… ou confirmer qu'ils sont justes.
+          Ajoutés d'un geste&nbsp;: jeu, méthode et Ball sont ceux par défaut. Sélectionne-les (le tri «&nbsp;N° du Pokédex&nbsp;» les range par région),
+          puis «&nbsp;Modifier&nbsp;» pour leur donner le bon jeu, la Ball… ou confirmer qu'ils sont justes.
         </p>
       )}
 
@@ -141,11 +139,11 @@ export default function JournalView() {
             {label && (
               <div className="flex items-center justify-between gap-2 pt-2">
                 <h3 className="label-caps flex-1 min-w-0 flex items-center justify-between gap-2">
-                  <span className="truncate">{label}</span><span className="text-slate-600">{g.items.length}</span>
+                  <span className="truncate">{label}</span><span>{g.items.length}</span>
                 </h3>
                 {sel.active && (
                   <button onClick={() => sel.setMany(ids, !all)} className="shrink-0 min-h-11 -my-2 px-3 text-xs font-bold text-amber-400"
-                    aria-label={`${all ? 'Désélectionner' : 'Sélectionner'} : ${label}`}>
+                    aria-label={`${all ? 'Désélectionner' : 'Sélectionner'}\u00a0: ${label}`}>
                     {all ? 'Aucun' : 'Tout'}
                   </button>
                 )}
@@ -161,7 +159,7 @@ export default function JournalView() {
       })}
       {list.length > limit && <div ref={sentinel} className="h-10" />}
       {list.length === 0 && (
-        <p className="text-center text-sm text-slate-500 py-10">{query ? `Aucun résultat pour « ${query} ».` : EMPTY_TEXT[filter] || 'Aucun résultat.'}</p>
+        <p className="text-center text-sm text-slate-400 py-10 break-words">{query ? `Aucun résultat pour «\u00a0${query}\u00a0».` : EMPTY_TEXT[filter] || 'Aucun résultat.'}</p>
       )}
 
       {sel.active && <SelectionBar count={selectedIds.length} onEdit={() => setEditing(true)} onClose={sel.stop} />}

@@ -5,6 +5,8 @@
 
 export const BOX_SIZE = 30;
 export const BOX_COLUMNS = 6;
+/** Nombre de boîtes de Pokémon HOME (offre Premium, depuis la version 4.1.0 d'octobre 2026). */
+export const HOME_BOXES = 300;
 
 /**
  * Boîte de HOME.

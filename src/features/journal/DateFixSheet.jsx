@@ -23,8 +23,8 @@ export default function DateFixSheet({ open, onClose }) {
     <Sheet open={open} onClose={onClose} title="Corriger les dates" subtitle="Historique saisi d'un coup" icon={<CalendarX className="w-5 h-5" />}>
       <div className="space-y-4">
         <p className="text-sm text-slate-400 leading-relaxed">
-          Ces jours-là, beaucoup de shiny ont été ajoutés à la main, sans chasse : c'est sans doute ton historique saisi d'un coup.
-          En « date inconnue », ils ne faussent plus le journal, la courbe des 12 mois ni la date de fin estimée.
+          Ces jours-là, beaucoup de shiny ont été ajoutés à la main, sans chasse&nbsp;: c'est sans doute ton historique saisi d'un coup.
+          En «&nbsp;date inconnue&nbsp;», ils ne faussent plus le journal, la courbe des 12 mois ni la date de fin estimée.
           Tu pourras dater chaque shiny dans sa fiche, et tout est annulable.
         </p>
         {days.length ? days.map(d => (
@@ -45,7 +45,7 @@ export default function DateFixSheet({ open, onClose }) {
             </div>
           </section>
         )) : (
-          <p className="flex gap-2 text-sm text-emerald-300"><Check className="w-4 h-4 shrink-0 mt-0.5" /> Aucun jour suspect : tes dates semblent justes.</p>
+          <p className="flex gap-2 text-sm text-emerald-300"><Check className="w-4 h-4 shrink-0 mt-0.5" /> Aucun jour suspect&nbsp;: tes dates semblent justes.</p>
         )}
       </div>
     </Sheet>

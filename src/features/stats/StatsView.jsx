@@ -3,7 +3,7 @@ import { BarChart3, Timer, Clock, Target, Sparkles, Trophy, Frown } from 'lucide
 import { useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { computeStats } from '../../domain/stats.js';
-import { fmtNumber, fmtRatio, formatDuration } from '../../lib/format.js';
+import { countOf, fmtNumber, fmtRatio, formatDuration } from '../../lib/format.js';
 import { BallIcon, TypeIcon, EmptyState, RegionIcon } from '../../ui/index.js';
 import { Tile, Panel, BarRow, MonthlyChart, Podium } from './charts.jsx';
 import Forecast from './Forecast.jsx';
@@ -25,23 +25,24 @@ export default function StatsView() {
   }
 
   const pct = (s.caught / s.total) * 100;
+  const pctLabel = pct.toFixed(1).replace('.', ',');
   return (
     <div className="space-y-4">
       <section className="card p-5 flex items-center gap-5">
         <div className="relative w-28 h-28 shrink-0">
-          <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label={`${pct.toFixed(1)} % du Pokédex shiny complété`}>
+          <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label={`${pctLabel}\u00a0% du Pokédex shiny complété`}>
             <circle cx="60" cy="60" r="52" fill="none" stroke="#1e293b" strokeWidth="12" />
             <circle cx="60" cy="60" r="52" fill="none" stroke="#f59e0b" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 326.7} 326.7`} />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-2xl font-black text-white">{pct.toFixed(1).replace('.', ',')}<span className="text-sm">%</span></span>
+            <span className="text-2xl font-black text-white">{pctLabel}<span className="text-sm">&nbsp;%</span></span>
           </div>
         </div>
         <div className="min-w-0 space-y-1">
           <div className="label-caps">Pokédex shiny</div>
-          <div className="text-3xl font-black font-mono text-amber-400">{s.caught}<span className="text-base text-slate-500">/{s.total}</span></div>
-          <div className="text-xs text-slate-400">Hors Shiny Lock : <strong className="text-slate-200">{s.huntableCaught}/{s.huntableTotal}</strong></div>
-          <div className="text-xs text-slate-400">{s.copies} exemplaire{s.copies > 1 ? 's' : ''} · variantes {s.variantsCaught}/{s.variantsTotal}</div>
+          <div className="text-3xl font-black font-mono text-amber-400">{s.caught}<span className="text-base text-slate-400">/{s.total}</span></div>
+          <div className="text-xs text-slate-400">Hors Shiny Lock&nbsp;: <strong className="text-slate-200">{s.huntableCaught}/{s.huntableTotal}</strong></div>
+          <div className="text-xs text-slate-400">{countOf(s.copies, 'exemplaires')} · variantes {s.variantsCaught}/{s.variantsTotal}</div>
         </div>
       </section>
 
