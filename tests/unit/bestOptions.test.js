@@ -265,6 +265,13 @@ describe('femelle à l\'apparence différente', () => {
 });
 
 describe('chasser une pré-évolution', () => {
+  it('dans une autre version que lui : les deux options restent', () => {
+    const radar = key => [option(key, 'dpp'), ...option(key, 'dpp').more].filter(o => o.cfg.method === 'radar').map(o => [o.via, o.versions]);
+    expect(radar('126')).toEqual([[undefined, ['Platine']], ['240', ['Diamant', 'Perle']]]); // Magmar, ou Magby
+    expect(radar('467')).toEqual([['126', ['Platine']], ['240', ['Diamant', 'Perle']]]); // Maganon, par l'un ou l'autre
+    expect(radar('305')).toEqual([['304', ['Diamant', 'Platine']]]); // Galegon : même méthode, mêmes versions, une seule fois
+  });
+
   it('quand c\'est nettement plus simple, avec la pré-évolution à chasser', () => {
     const o = option('149', 'xy'); // Dracolosse : pêcher Draco
     expect(o).toMatchObject({ via: '148', cfg: { method: 'chain_fishing' }, label: expect.stringMatching(/^Draco\u00a0: .*, puis évolution$/) });

@@ -86,17 +86,17 @@ const VIA_MARGIN = 1.5;
  */
 function viaOptions(p, own, optionsOf) {
   const out = [];
-  const seen = new Set();
   const females = femaleShare(p);
-  const limit = game => Math.min(...own.filter(o => o.game === game).map(o => optionRank(o) / (isEgg(o) ? 1 : VIA_MARGIN)));
+  // Une option réservée à une version n'en remplace pas une autre, possible ailleurs.
+  const covers = (o, other) => o.game === other.game && (!o.versions || !!other.versions?.every(v => o.versions.includes(v)));
+  const limit = other => Math.min(...own.filter(o => covers(o, other)).map(o => optionRank(o) / (isEgg(o) ? 1 : VIA_MARGIN)));
   for (const from of ancestorsOf(p)) {
     const hunted = (females > 1 && getPokemon(`${from.key}-f`)) || from;
     for (const o of optionsOf(from)) {
       const path = isEgg(o) || isLockedIn(p, o.game) ? null : evolutionPath(from, p, o.game);
       // La pré-évolution la plus proche suffit : inutile de répéter la même méthode pour le stade d'avant.
-      const id = `${o.game}|${o.cfg.method}|${Math.round(o.odds)}`;
-      if (!path?.wild || optionRank(o) * path.share * females > limit(o.game) || seen.has(id)) continue;
-      seen.add(id);
+      const told = out.some(x => covers(x, o) && x.cfg.method === o.cfg.method && Math.round(x.odds) === Math.round(o.odds));
+      if (!path?.wild || optionRank(o) * path.share * females > limit(o) || told) continue;
       const share = path.share * females;
       const trade = path.trade ? 'Il évolue par échange : fais-le revenir ensuite, il garde ton ID.' : null;
       const note = frSpaces([...path.notes, trade, o.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ')) || null;
