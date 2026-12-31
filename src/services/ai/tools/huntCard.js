@@ -5,7 +5,8 @@
 /** @import { Tool } from './types.js' */
 import { gamesFor, isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../../../data/methods.js';
+import { METHOD_BY_ID } from '../../../data/methods.js';
+import { oddsAt } from '../../../data/odds.js';
 import { canHuntWith } from '../../../domain/newHunt.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
 import { fmtOdds } from '../../../lib/format.js';

@@ -26,7 +26,7 @@ function List({ list }) {
 function Table({ table }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-800">
-      <table className="text-sm">
+      <table className="min-w-full text-sm">
         <thead className="bg-slate-950">
           <tr>{table.head.map((c, i) => <th key={i} className="px-3 py-2 text-left font-black text-white"><Parts parts={c} /></th>)}</tr>
         </thead>

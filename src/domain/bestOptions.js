@@ -3,7 +3,8 @@
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../data/methods.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
 import { frSpaces } from '../lib/format.js';
 import { ancestorsOf, evolutionPath } from './family.js';
 import { classicOptions } from './options/classic.js';

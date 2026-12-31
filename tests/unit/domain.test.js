@@ -5,7 +5,7 @@ import { journalCsv } from '../../src/domain/journal.js';
 import { getLuckTier, catchRatio, LUCK_TIERS, NO_LUCK } from '../../src/domain/luck.js';
 import { createCatch, latestByKey, groupByKey } from '../../src/domain/catch.js';
 import { createHunt, huntTotal, huntElapsed, pauseHunt, defaultMethodFor } from '../../src/domain/hunt.js';
-import { createList, setKeys } from '../../src/domain/lists.js';
+import { createList, setKeys, withoutKey } from '../../src/domain/lists.js';
 import { homeTransfer, BANK_DEADLINE } from '../../src/domain/bank.js';
 import { isoFromTimestamp, timestampFromIso, fmtOdds, fmtPercent, formatDuration } from '../../src/lib/format.js';
 import { normalize } from '../../src/lib/text.js';
@@ -188,6 +188,10 @@ describe('chance, captures, chasses et listes', () => {
     expect(createList({ name: 'x'.repeat(60) }).name).toHaveLength(40);
     expect(setKeys({ a: true }, ['b'], true)).toEqual({ a: true, b: true });
     expect(setKeys({ a: true, b: true }, ['a'], false)).toEqual({ b: true });
+    // Rien à retirer : le même objet, pour que l'annulation et la synchro ne voient pas de changement.
+    const keys = { a: true };
+    expect(withoutKey(keys, 'b')).toBe(keys);
+    expect(withoutKey(keys, 'a')).toEqual({});
   });
 });
 

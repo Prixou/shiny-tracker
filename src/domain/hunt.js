@@ -1,7 +1,8 @@
 // Chasses : création, migration des anciennes sauvegardes et calculs (compteur, chrono, chance).
 /** @import { Hunt } from './types.js' */
 import { GAME_BY_ID } from '../data/games.js';
-import { cumulativeChance, encountersLeft, luckRatio, migrateMethod, oddsAt, oddsContext, probAt } from '../data/methods.js';
+import { migrateMethod } from '../data/methods.js';
+import { cumulativeChance, encountersLeft, luckRatio, oddsAt, oddsContext, probAt } from '../data/odds.js';
 import { uid } from '../lib/id.js';
 import { getPokemon, spriteUrl } from '../data/pokedex.js';
 import { fmtNumber, fmtOdds, fmtPercent } from '../lib/format.js';

@@ -3,7 +3,8 @@ import { Minus, Sparkles, GitBranch, Clock, Egg, Link2, BookOpen } from 'lucide-
 import { useActions } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { guideForMethod } from '../../data/guides.js';
-import { METHOD_BY_ID, isDynamic, nextTier, oddsContext, unitOf } from '../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
+import { isDynamic, nextTier, oddsContext } from '../../data/odds.js';
 import { huntElapsed, huntTotal } from '../../domain/hunt.js';
 import { countOf, fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';

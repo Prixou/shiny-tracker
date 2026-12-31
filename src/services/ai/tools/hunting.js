@@ -4,7 +4,8 @@
 /** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
-import { gameMethods, oddsAt } from '../../../data/methods.js';
+import { gameMethods } from '../../../data/methods.js';
+import { oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';

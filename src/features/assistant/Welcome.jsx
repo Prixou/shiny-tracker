@@ -1,6 +1,6 @@
 import { KeyRound, Sparkles } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
-import { selectShinies } from '../../state/store.js';
+import { selectShinies } from '../../state/selectors.js';
 import { MAIN_DEX } from '../../data/pokedex.js';
 
 /** Premier écran : l'assistant n'a pas encore de clé. */

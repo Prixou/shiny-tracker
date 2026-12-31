@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, MapPin, Timer } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { charmAvailable } from '../../data/methods.js';
+import { charmAvailable } from '../../data/odds.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { actionOdds, perAction } from '../../domain/bestOptions.js';
 import { fmtOdds } from '../../lib/format.js';

@@ -5,7 +5,8 @@
 /** @import { Place } from '../places.js' */
 import { alwaysShiny, neverShiny } from '../../data/fixed.js';
 import { isLockedIn } from '../../data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../../data/methods.js';
+import { METHOD_BY_ID } from '../../data/methods.js';
+import { oddsAt } from '../../data/odds.js';
 import { isAvailableIn } from '../../data/pokedex.js';
 import { frSpaces } from '../../lib/format.js';
 import { placeKey, placeNames, placesOf, versionsOf } from '../places.js';

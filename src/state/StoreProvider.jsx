@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 /** @import { AppState, AppStore, Actions } from './store.js' */
-import { createAppStore, selectCatchesByKey, selectShinies } from './store.js';
+import { selectCatchesByKey, selectShinies } from './selectors.js';
+import { createAppStore } from './store.js';
 import { attachPersistence, clearAll, loadState } from './persistence.js';
 import { keepPoint, watchDays } from './restorePoints.js';
 import { feedback } from '../lib/feedback.js';

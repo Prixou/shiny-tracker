@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID, isDynamic, oddsContext, shortMethodName } from '../../data/methods.js';
+import { METHOD_BY_ID, shortMethodName } from '../../data/methods.js';
+import { isDynamic, oddsContext } from '../../data/odds.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { actionOdds } from '../../domain/bestOptions.js';
 import { fmtNumber, fmtOdds, fmtPercent, formatDuration } from '../../lib/format.js';

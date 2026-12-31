@@ -5,7 +5,8 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { WORMHOLES, wormholeColor } from '../data/fixed.js';
 import { GAME_BY_ID } from '../data/games.js';
-import { averageEncounters, cumulativeChance, METHOD_BY_ID, oddsAt } from '../data/methods.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { averageEncounters, cumulativeChance, oddsAt } from '../data/odds.js';
 import { MAIN_DEX } from '../data/pokedex.js';
 import { EVENTS, eventStatus } from '../data/events.js';
 import { runSteps } from '../lib/steps.js';

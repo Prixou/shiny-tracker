@@ -28,6 +28,14 @@ export function setKeys(map, keys, on) {
   return next;
 }
 
+/**
+ * Retire une clé (un objectif atteint). Elle n'y est pas : le même objet est renvoyé, rien n'a changé.
+ * @param {Record<string, boolean>} map
+ * @param {string} key
+ * @returns {Record<string, boolean>}
+ */
+export const withoutKey = (map, key) => (map[key] ? setKeys(map, [key], false) : map);
+
 /** Un emoji composé (drapeau, famille) tient en quelques caractères ; au-delà, ce n'en est pas un. */
 const EMOJI_MAX = 16;
 

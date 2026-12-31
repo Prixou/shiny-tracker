@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStoreApi } from '../../state/StoreProvider.jsx';
-import { selectSnapshot } from '../../state/store.js';
+import { selectSnapshot } from '../../state/selectors.js';
 import { activeModel, webSearchOn } from '../../services/ai/config.js';
 import { loadProvider } from '../../services/ai/index.js';
 import { runTool } from '../../services/ai/tools/index.js';

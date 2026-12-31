@@ -5,8 +5,7 @@ import { POKEDEX, getPokemon } from '../../data/pokedex.js';
 import { searchPokemon } from '../../domain/search.js';
 import { countOf, padId } from '../../lib/format.js';
 import { useDebouncedValue } from '../../lib/hooks.js';
-import { Sprite } from '../../ui/index.js';
-import SearchField from '../dex/SearchField.jsx';
+import { SearchField, Sprite } from '../../ui/index.js';
 
 const MAX_RESULTS = 60;
 

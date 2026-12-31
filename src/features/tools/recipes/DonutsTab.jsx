@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 import { useAppState } from '../../../state/StoreProvider.jsx';
-import { oddsAt } from '../../../data/methods.js';
+import { oddsAt } from '../../../data/odds.js';
 import { hasCharm } from '../../../domain/settings.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { charmNote } from './parts.jsx';

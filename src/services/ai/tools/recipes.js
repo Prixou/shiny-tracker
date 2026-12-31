@@ -2,7 +2,7 @@
 /** @import { SandwichRecipe, SandwichIngredient } from '../../../data/sandwiches.js' */
 /** @import { Tool } from './types.js' */
 import { TYPE_BY_ID } from '../../../data/constants.js';
-import { oddsAt } from '../../../data/methods.js';
+import { oddsAt } from '../../../data/odds.js';
 import { EGG_SANDWICHES, ENCOUNTER_SANDWICHES, SPARKLING_SANDWICHES } from '../../../data/sandwiches.js';
 import { RECIPE_FROM, outbreakOdds, powerText } from '../../../domain/recipes.js';
 import { hasCharm } from '../../../domain/settings.js';

@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { gameMethods, METHOD_BY_ID, methodOptions, charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/methods.js';
+import { gameMethods, METHOD_BY_ID, methodOptions } from '../../data/methods.js';
+import { charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/odds.js';
 import { fmtOdds } from '../../lib/format.js';
 import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
 

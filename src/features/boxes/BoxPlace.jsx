@@ -1,6 +1,6 @@
 import { Package, Check } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
-import { selectShinies } from '../../state/store.js';
+import { selectShinies } from '../../state/selectors.js';
 import { MAIN_DEX } from '../../data/pokedex.js';
 import { boxOrder, placeOf } from '../../domain/boxes.js';
 import { feedback } from '../../lib/feedback.js';

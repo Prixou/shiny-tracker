@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  activeOptions, averageEncounters, chainText, charmAvailable, cumulativeChance, encountersFor, gameMethods, isDynamic, luckRatio,
-  METHOD_BY_ID, METHODS, methodOptions, migrateMethod, nextTier, oddsAt, oddsContext, shortMethodName, unitOf
-} from '../../src/data/methods.js';
+import { activeOptions, chainText, gameMethods, METHOD_BY_ID, METHODS, methodOptions, migrateMethod, shortMethodName, unitOf } from '../../src/data/methods.js';
+import { averageEncounters, charmAvailable, cumulativeChance, encountersFor, isDynamic, luckRatio, nextTier, oddsAt, oddsContext } from '../../src/data/odds.js';
 import { GAMES } from '../../src/data/games.js';
 
 // Taux publiés (Serebii, Bulbapedia, Rotom Labs…). Les guides divisent souvent simplement (4096 / 5 = 819)

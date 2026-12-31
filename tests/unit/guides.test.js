@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { GUIDES, guideForMethod } from '../../src/data/guides.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../../src/data/methods.js';
+import { METHOD_BY_ID } from '../../src/data/methods.js';
+import { oddsAt } from '../../src/data/odds.js';
 import { guideGames, guideHunt } from '../../src/domain/guides.js';
 
 const guide = id => GUIDES.find(g => g.id === id);

@@ -3,7 +3,8 @@
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
-import { METHOD_BY_ID, charmAvailable } from '../data/methods.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { charmAvailable } from '../data/odds.js';
 import { getPokemon, isAvailableIn } from '../data/pokedex.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';

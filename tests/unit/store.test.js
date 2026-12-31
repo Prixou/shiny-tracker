@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createAppStore, selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/store.js';
+import { selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/selectors.js';
+import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { huntTotal } from '../../src/domain/hunt.js';
 

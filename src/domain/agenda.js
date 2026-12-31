@@ -5,7 +5,8 @@
 /** @import { Catch, OddsConfig } from './types.js' */
 import { EVENTS_UPDATED, EVENT_TYPES, eventEnd, eventStatus } from '../data/events.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../data/methods.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
 import { getPokemon } from '../data/pokedex.js';
 import { NBSP, daysUntil, todayIso } from '../lib/format.js';
 import { hasCharm } from './settings.js';

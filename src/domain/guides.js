@@ -3,7 +3,7 @@
 /** @import { OddsConfig } from './types.js' */
 /** @import { Settings } from './settings.js' */
 import { GAMES, GAME_BY_ID } from '../data/games.js';
-import { charmAvailable, oddsAt } from '../data/methods.js';
+import { charmAvailable, oddsAt } from '../data/odds.js';
 import { hasCharm, ownsGame } from './settings.js';
 
 /**

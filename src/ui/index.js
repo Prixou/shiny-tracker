@@ -9,3 +9,4 @@ export { ConfirmProvider, useConfirm } from './confirm.jsx';
 export { default as GameOptions } from './GameOptions.jsx';
 export { default as BallPicker } from './BallPicker.jsx';
 export { default as RetryNotice } from './RetryNotice.jsx';
+export { default as SearchField } from './SearchField.jsx';

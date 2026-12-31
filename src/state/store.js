@@ -3,20 +3,15 @@
 // change sont rendus à nouveau.
 /** @import { AppData, Catch, Hunt, PokemonList, UndoEntry, Wishlist } from '../domain/types.js' */
 /** @import { Settings } from '../domain/settings.js' */
-/** @import { CatchPatch } from '../domain/bulkEdit.js' */
 /** @import { PointReason } from '../domain/restorePoints.js' */
 import { createStore } from 'zustand/vanilla';
-import { createCatch, groupByKey, latestByKey } from '../domain/catch.js';
-import { changeOrigin } from '../domain/catchOrigin.js';
-import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
-import { createList, setKeys } from '../domain/lists.js';
-import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { changedSlices, revertEntry } from '../domain/history.js';
-import { MAIN_DEX, getPokemon } from '../data/pokedex.js';
+import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { uid } from '../lib/id.js';
-import { timestampFromIso, unitFor } from '../lib/format.js';
-import { editCatch, isEmptyPatch } from '../domain/bulkEdit.js';
+import { createCatchActions } from './catchActions.js';
 import { createDataActions } from './dataActions.js';
+import { createHuntActions } from './huntActions.js';
+import { createListActions } from './listActions.js';
 
 const UNDO_LIMIT = 25;
 
@@ -37,44 +32,10 @@ const UNDO_LIMIT = 25;
 /** @typedef {ReturnType<typeof createActions>} Actions */
 /** @typedef {StoreData & { actions: Actions }} AppState État complet : données, réglages, interface, annulation, actions. */
 /** @typedef {import('zustand/vanilla').StoreApi<AppState>} AppStore */
-
-/* ---------- Sélecteurs dérivés (mémorisés sur la référence des captures) ---------- */
-const memoByRef = fn => {
-  let lastArg;
-  let lastResult;
-  return arg => (arg === lastArg ? lastResult : (lastResult = fn((lastArg = arg))));
-};
-const shiniesOf = memoByRef(latestByKey);
-const byKeyOf = memoByRef(groupByKey);
-
 /**
- * Dernière capture de chaque espèce : { clé: capture }.
- * @param {AppState} s
- * @returns {Record<string, Catch>}
+ * Modifie des données : horodatage pour la synchro et, avec un libellé, entrée d'annulation (dans le même rendu).
+ * @typedef {(label: string | null | undefined, update: Partial<StoreData> | ((s: AppState) => Partial<StoreData>)) => void} Commit
  */
-export const selectShinies = s => shiniesOf(s.catches);
-/**
- * Exemplaires de chaque espèce : { clé: [captures] }.
- * @param {AppState} s
- * @returns {Record<string, Catch[]>}
- */
-export const selectCatchesByKey = s => byKeyOf(s.catches);
-const caughtCountOf = memoByRef(shinies => MAIN_DEX.reduce((n, p) => n + (shinies[p.key] ? 1 : 0), 0));
-/**
- * Nombre d'espèces et formes régionales capturées (hors variantes).
- * @param {AppState} s
- * @returns {number}
- */
-export const selectCaughtCount = s => caughtCountOf(selectShinies(s));
-/**
- * Données et dérivés, pour les traitements hors React (assistant, export).
- * @param {AppState} s
- * @returns {import('../domain/types.js').Snapshot}
- */
-export const selectSnapshot = s => ({
-  catches: s.catches, hunts: s.hunts, wishlist: s.wishlist, lists: s.lists, settings: s.settings, ui: s.ui,
-  shinies: selectShinies(s), catchesByKey: selectCatchesByKey(s)
-});
 
 /** Chasses dont le chrono tournait à la fermeture : le temps est compté jusqu'à leur dernière modification. */
 const pauseOnStart = hunts => hunts.map(h => (h.startedAt ? { ...h, elapsedMs: h.elapsedMs + Math.max(0, (h.updatedAt || h.startedAt) - h.startedAt), startedAt: null } : h));
@@ -99,11 +60,7 @@ function createActions(set, get, env) {
   const push = (stack, entry) => [...stack.slice(-(UNDO_LIMIT - 1)), entry];
   // Chaque modification a son horodatage, même si l'horloge recule : sinon elle passerait pour déjà synchronisée.
   const nextStamp = s => Math.max(now(), s.stamp + 1);
-  /**
-   * Modifie des données : horodatage pour la synchro et, si `label`, entrée d'annulation (dans le même rendu).
-   * @param {string | null | undefined} label
-   * @param {Partial<StoreData> | ((s: AppState) => Partial<StoreData>)} update
-   */
+  /** @type {Commit} */
   const commit = (label, update) => set(s => {
     const patch = typeof update === 'function' ? update(s) : update;
     const stamp = nextStamp(s);
@@ -120,15 +77,8 @@ function createActions(set, get, env) {
     });
     return entry;
   };
-  const mapHunt = (id, fn) => s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...h, ...fn(h), updatedAt: now() } : h)) });
-  const dropWish = (wishlist, key) => {
-    if (!wishlist[key]) return wishlist;
-    const next = { ...wishlist };
-    delete next[key];
-    return next;
-  };
 
-  const actions = {
+  return {
     /**
      * @param {Partial<Settings>} patch
      */
@@ -144,344 +94,11 @@ function createActions(set, get, env) {
     /** Rétablit la dernière action annulée et la renvoie (null si rien à rétablir). */
     redo: () => revert('redoStack', 'undoStack'),
 
-    /* ---------- Captures ---------- */
-    /**
-     * @param {string | number} key
-     * @param {Partial<Catch>} [extra]
-     * @param {string} [label] Texte du toast « Annuler ».
-     * @returns {string} Identifiant de la capture.
-     */
-    addCatch(key, extra = {}, label = 'Capture ajoutée') {
-      const c = createCatch(key, extra, get().settings, now());
-      commit(label, s => ({ catches: [c, ...s.catches], wishlist: dropWish(s.wishlist, c.key) }));
-      return c.id;
-    },
-    /**
-     * @param {string} id
-     * @param {Partial<Catch>} patch
-     */
-    updateCatch(id, patch) {
-      commit(null, s => ({ catches: s.catches.map(c => (c.id === id ? { ...c, ...patch, updatedAt: now() } : c)) }));
-    },
-    /**
-     * L'exemplaire a évolué dans le jeu : il compte désormais pour son évolution, qui a une autre place dans les boîtes HOME.
-     * @param {string} id
-     * @param {string} key Clé de l'évolution.
-     */
-    evolveCatch(id, key) {
-      const from = getPokemon(get().catches.find(c => c.id === id)?.key);
-      const to = getPokemon(key);
-      if (!from || !to) return;
-      commit(`${from.name} a évolué en ${to.name} ✨`, s => ({
-        catches: s.catches.map(c => {
-          if (c.id !== id) return c;
-          const next = { ...c, key: to.key, updatedAt: now() };
-          delete next.boxed;
-          return next;
-        }),
-        wishlist: dropWish(s.wishlist, to.key)
-      }));
-    },
-    /**
-     * @param {string} id
-     * @param {string} [label]
-     */
-    removeCatch(id, label = 'Capture supprimée') {
-      commit(label, s => ({ catches: s.catches.filter(c => c.id !== id) }));
-    },
-    /**
-     * @param {string} key
-     * @param {string} [label]
-     */
-    removeCatchesOf(key, label = 'Captures retirées') {
-      commit(label, s => ({ catches: s.catches.filter(c => c.key !== key) }));
-    },
-    /**
-     * Change la date de plusieurs captures d'un coup (une seule entrée d'annulation).
-     * @param {string[]} ids
-     * @param {string} date « AAAA-MM-JJ », ou '' pour une date inconnue.
-     * @param {string} [label]
-     */
-    setCatchDates(ids, date, label) {
-      if (!ids.length) return;
-      const selected = new Set(ids);
-      const timestamp = date ? timestampFromIso(date) : 0;
-      commit(label || (date ? `Date changée (${ids.length} shiny)` : `Date inconnue pour ${ids.length} shiny`), s => ({
-        catches: s.catches.map(c => (selected.has(c.id) ? { ...c, date, timestamp, updatedAt: now() } : c))
-      }));
-    },
-    /**
-     * Édition en lot : même jeu, méthode, Ball, date ou HOME pour plusieurs captures, qui deviennent
-     * « vérifiées » (une seule entrée d'annulation). Changement vide : confirme seulement les détails.
-     * @param {string[]} ids
-     * @param {CatchPatch} patch
-     * @param {string} [label]
-     */
-    editCatches(ids, patch, label) {
-      if (!ids.length) return;
-      const selected = new Set(ids);
-      const { settings } = get();
-      commit(label || `${ids.length} shiny ${unitFor(ids.length, isEmptyPatch(patch) ? 'vérifiés' : 'modifiés')}`, s => ({
-        catches: s.catches.map(c => (selected.has(c.id) ? { ...editCatch(c, patch, settings), updatedAt: now() } : c))
-      }));
-    },
-    /**
-     * Range (ou retire des boîtes HOME) des espèces : rangé = le dernier exemplaire est marqué ; retiré = plus
-     * aucun exemplaire marqué. Une seule entrée d'annulation.
-     * @param {string[]} keys
-     * @param {boolean} on
-     * @param {string} [label]
-     */
-    setBoxed(keys, on, label) {
-      const shinies = selectShinies(get());
-      const wanted = new Set(keys.filter(k => shinies[k]));
-      if (!wanted.size) return;
-      const latest = new Set([...wanted].map(k => shinies[k].id));
-      commit(label || (on ? `${wanted.size} shiny rangé${wanted.size > 1 ? 's' : ''}` : `${wanted.size} shiny retiré${wanted.size > 1 ? 's' : ''} des boîtes`), s => ({
-        catches: s.catches.map(c => {
-          if (!wanted.has(c.key)) return c;
-          const next = { ...c, updatedAt: now() };
-          if (on && latest.has(c.id)) next.boxed = true; else delete next.boxed;
-          return next;
-        })
-      }));
-    },
-    /**
-     * Marque des captures comme transférées dans Pokémon HOME (une seule entrée d'annulation).
-     * @param {string[]} ids
-     * @param {boolean} on
-     */
-    markInHome(ids, on) {
-      if (!ids.length) return;
-      const set_ = new Set(ids);
-      commit(on ? 'Marqué comme transféré dans HOME' : 'Marque HOME retirée', s => ({
-        catches: s.catches.map(c => {
-          if (!set_.has(c.id)) return c;
-          const next = { ...c, updatedAt: now() };
-          if (on) next.inHome = true; else delete next.inHome;
-          return next;
-        })
-      }));
-    },
-
-    /* ---------- Objectifs et listes ---------- */
-    /**
-     * @param {string} key
-     */
-    toggleWish(key) {
-      commit('Objectifs modifiés', s => ({ wishlist: setKeys(s.wishlist, [key], !s.wishlist[key]) }));
-    },
-    /**
-     * @param {string[]} keys
-     * @param {boolean} on
-     */
-    setWishes(keys, on) {
-      commit(on ? 'Objectifs ajoutés' : 'Objectifs retirés', s => ({ wishlist: setKeys(s.wishlist, keys, on) }));
-    },
-    /**
-     * @param {{ name: string, emoji?: string, keys?: Record<string, boolean> }} fields
-     * @returns {string}
-     */
-    createList(fields) {
-      const list = createList(fields, now());
-      commit(`Liste «\u00a0${list.name}\u00a0» créée`, s => ({ lists: [...s.lists, list] }));
-      return list.id;
-    },
-    /**
-     * @param {string} id
-     * @param {Partial<PokemonList>} patch
-     */
-    updateList(id, patch) {
-      commit(null, s => ({ lists: s.lists.map(l => (l.id === id ? { ...l, ...patch, updatedAt: now() } : l)) }));
-    },
-    /**
-     * @param {string} id
-     */
-    deleteList(id) {
-      const list = get().lists.find(l => l.id === id);
-      commit(`Liste «\u00a0${list?.name || ''}\u00a0» supprimée`, s => ({ lists: s.lists.filter(l => l.id !== id) }));
-    },
-    /**
-     * @param {string} listId
-     * @param {string[]} keys
-     * @param {boolean} on
-     * @param {string} [label]
-     */
-    setInList(listId, keys, on, label = 'Liste modifiée') {
-      commit(label, s => ({
-        lists: s.lists.map(l => (l.id === listId ? { ...l, keys: setKeys(l.keys, keys, on), updatedAt: now() } : l))
-      }));
-    },
-    /**
-     * @param {string} listId
-     * @param {string} key
-     */
-    toggleInList(listId, key) {
-      const list = get().lists.find(l => l.id === listId);
-      if (list) actions.setInList(listId, [key], !list.keys[key]);
-    },
-
-    /* ---------- Chasses ---------- */
-    /**
-     * @param {Partial<Hunt> & { targetId: string | number }} fields
-     * @returns {string}
-     */
-    createHunt(fields) {
-      const hunt = createHunt(fields, { defaultGame: get().settings.defaultGame, now: now() });
-      commit('Chasse créée', s => ({ hunts: [hunt, ...s.hunts], ui: { ...s.ui, activeHuntId: hunt.id } }));
-      return hunt.id;
-    },
-    /**
-     * @param {string} id
-     * @param {Partial<Hunt> | ((h: Hunt) => Partial<Hunt>)} patch
-     * @param {string | null} [undoLabel] Libellé d'annulation (null : non annulable).
-     */
-    updateHunt(id, patch, undoLabel = null) {
-      commit(undoLabel, mapHunt(id, h => (typeof patch === 'function' ? patch(h) : patch)));
-    },
-    /**
-     * Compte des rencontres ; le premier ajout démarre le chrono et arrête celui d'une chasse délaissée.
-     * @param {string} id
-     * @param {number} delta
-     * @param {string | null} [label] Libellé d'annulation (ajout de plusieurs d'un coup).
-     */
-    increment(id, delta, label = null) {
-      const t = now();
-      commit(label, s => ({
-        hunts: s.hunts.map(h => {
-          if (h.id !== id) return delta > 0 ? pauseForgotten(h, t) : h;
-          return { ...h, count: Math.max(0, h.count + delta), startedAt: delta > 0 && !h.startedAt ? t : h.startedAt, updatedAt: t };
-        })
-      }));
-    },
-    /**
-     * @param {string} id
-     */
-    toggleTimer(id) {
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h.startedAt ? pauseHunt(h, now()) : { ...h, startedAt: now() }), updatedAt: now() } : h)) }));
-    },
-    /**
-     * L'écran n'a plus été touché depuis longtemps : les chronos s'arrêtent. Le temps passé sans rien compter n'est
-     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose.
-     */
-    stopIdleTimers() {
-      if (!get().hunts.some(h => h.startedAt)) return;
-      const t = now();
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: t - lastActivity(h), updatedAt: t } : h)) }));
-    },
-    /**
-     * Réponse à la proposition : retire du chrono le temps passé sans rien compter, ou le garde.
-     * @param {string} id
-     * @param {boolean} remove
-     */
-    settleIdleTime(id, remove) {
-      commit(remove ? 'Temps sans appui retiré' : null, s => ({
-        hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h), elapsedMs: remove ? Math.max(0, h.elapsedMs - (h.idleMs || 0)) : h.elapsedMs, updatedAt: now() } : h))
-      }));
-    },
-    /**
-     * Ajoute d'un coup des rencontres faites sans compter (estimées d'après le temps), et ce temps au chrono.
-     * @param {string} id
-     * @param {{ count: number, ms?: number }} added
-     * @param {string} label Libellé d'annulation.
-     */
-    addHuntTime(id, { count, ms = 0 }, label) {
-      actions.updateHunt(id, h => ({ count: h.count + Math.max(0, Math.round(count) || 0), elapsedMs: h.elapsedMs + Math.max(0, ms) }), label);
-    },
-    /**
-     * Phase terminée : le compteur repart à 0. `keep` : le shiny apparu (`key`) rejoint aussi la collection, dans la
-     * même entrée d'annulation.
-     * @param {string} id
-     * @param {{ key?: string, note?: string, keep?: boolean }} [phase]
-     * @param {string} [label]
-     */
-    addPhase(id, { key = '', note = '', keep = false } = {}, label = 'Phase ajoutée') {
-      const h = get().hunts.find(x => x.id === id);
-      if (!h) return;
-      const t = now();
-      const caught = key && keep ? createCatch(key, {
-        method: h.method, opts: h.opts, game: h.game, count: h.count, odds: Math.round(huntOdds(h)), phaseOf: id,
-        notes: [`Phase de la chasse ${getPokemon(h.targetId)?.name || ''}`.trim(), note].filter(Boolean).join(' · ')
-      }, get().settings, t) : null;
-      commit(label, s => ({
-        ...mapHunt(id, x => ({ phases: [...x.phases, { count: x.count, at: t, key, note }], count: 0 }))(s),
-        ...(caught ? { catches: [caught, ...s.catches], wishlist: dropWish(s.wishlist, caught.key) } : {})
-      }));
-    },
-    /**
-     * @param {string} id
-     * @param {number} index
-     */
-    removePhase(id, index) {
-      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), 'Phase supprimée');
-    },
-    /**
-     * Termine la chasse et enregistre la capture ; renvoie la capture.
-     * @param {string} id
-     * @param {Partial<Catch>} [details] Ball, date, surnom…
-     * @returns {Catch | null}
-     */
-    finishHunt(id, details = {}) {
-      const h = get().hunts.find(x => x.id === id);
-      if (!h) return null;
-      const t = now();
-      const { settings } = get();
-      const caught = {
-        method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), odds: Math.round(huntOdds(h)), luck: huntLuck(h),
-        ...(h.customOdds ? { customOdds: h.customOdds } : {})
-      };
-      // Jeu ou méthode corrigés au moment d'enregistrer : le taux et la chance suivent, comme dans la fiche.
-      const c = createCatch(h.targetId, {
-        ...caught, elapsedMs: pauseHunt(h, t).elapsedMs, phases: h.phases.length, huntId: h.id, timestamp: t,
-        ...details, ...changeOrigin(caught, details, settings)
-      }, settings, t);
-      commit('Capture enregistrée', s => ({
-        catches: [c, ...s.catches],
-        hunts: s.hunts.map(x => (x.id === id ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t } : x)),
-        wishlist: dropWish(s.wishlist, h.targetId)
-      }));
-      return c;
-    },
-    /**
-     * Rouvre une chasse terminée. `dropCatch` : ce n'était pas le bon shiny, sa capture quitte la collection.
-     * @param {string} id
-     * @param {{ dropCatch?: boolean }} [options]
-     */
-    resumeHunt(id, { dropCatch = false } = {}) {
-      commit('Chasse reprise', s => ({
-        ...mapHunt(id, () => ({ status: 'active', finishedAt: null }))(s),
-        ...(dropCatch ? { catches: s.catches.filter(c => c.huntId !== id) } : {}),
-        ui: { ...s.ui, activeHuntId: id }
-      }));
-    },
-    /**
-     * Nouvelle chasse identique (même Pokémon, jeu, méthode et options), compteur à 0.
-     * @param {string} id
-     * @returns {string | null}
-     */
-    repeatHunt(id) {
-      const h = get().hunts.find(x => x.id === id);
-      if (!h) return null;
-      const { targetId, game, method, opts, charm, customOdds, step } = h;
-      return actions.createHunt({ targetId, game, method, opts, charm, customOdds, step });
-    },
-    /**
-     * @param {string} id
-     */
-    deleteHunt(id) {
-      commit('Chasse supprimée', s => ({ hunts: s.hunts.filter(h => h.id !== id) }));
-    },
-    /** Met en pause tous les chronos (application en arrière-plan). */
-    pauseAll() {
-      if (!get().hunts.some(h => h.startedAt)) return;
-      const t = now();
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), updatedAt: t } : h)) }));
-    },
-
-    /* ---------- Sauvegardes et synchronisation ---------- */
+    ...createCatchActions(get, commit, now),
+    ...createListActions(get, commit, now),
+    ...createHuntActions(get, commit, now),
     ...createDataActions(get, commit, env)
   };
-  return actions;
 }
 
 /**

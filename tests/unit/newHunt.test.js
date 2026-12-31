@@ -22,15 +22,11 @@ describe('nouvelle chasse : méthode proposée', () => {
     expect(newHuntConfig(p('129'), context({ defaultGame: 'xy' })).method).toBe('chain_fishing');
   });
 
-  it('jamais une méthode dont on sait qu\'elle est impossible, pour tous les Pokémon et tous les jeux', () => {
-    const wrong = [];
-    for (const g of GAMES) {
-      const ctx = context({ defaultGame: g.id });
-      for (const mon of MAIN_DEX) {
-        const cfg = newHuntConfig(mon, ctx);
-        if (cfg.method !== 'other' && canHuntWith(mon, cfg, data) === false) wrong.push(`${mon.name} ${cfg.game}/${cfg.method}`);
-      }
-    }
+  it.each(GAMES.map(g => g.id))('jamais une méthode dont on sait qu\'elle est impossible, pour tous les Pokémon (jeu principal : %s)', id => {
+    const ctx = context({ defaultGame: id });
+    const wrong = MAIN_DEX.map(mon => ({ mon, cfg: newHuntConfig(mon, ctx) }))
+      .filter(({ mon, cfg }) => cfg.method !== 'other' && canHuntWith(mon, cfg, data) === false)
+      .map(({ mon, cfg }) => `${mon.name} ${cfg.game}/${cfg.method}`);
     expect(wrong).toEqual([]);
   });
 

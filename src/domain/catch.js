@@ -2,7 +2,8 @@
 /** @import { Catch } from './types.js' */
 /** @import { CatchDetails } from './catchOrigin.js' */
 /** @import { Settings } from './settings.js' */
-import { migrateMethod, oddsAt } from '../data/methods.js';
+import { migrateMethod } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
 import { isoFromTimestamp, timestampFromIso, todayIso } from '../lib/format.js';
 import { uid } from '../lib/id.js';
 import { asCount, asText, asTime, isObject, unknownFields } from '../lib/json.js';

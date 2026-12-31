@@ -1,7 +1,7 @@
 // Recettes : libellés des auras, provenance et taux, les mêmes dans l'onglet Recettes et pour l'assistant.
 /** @import { MealPower } from '../data/sandwiches.js' */
 import { TYPE_BY_ID } from '../data/constants.js';
-import { oddsAt } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
 import { fmtOdds } from '../lib/format.js';
 
 /** @type {Record<string, string>} */

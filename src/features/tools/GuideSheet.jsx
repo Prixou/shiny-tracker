@@ -1,7 +1,8 @@
 import { Timer, ChefHat } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID, oddsAt } from '../../data/methods.js';
+import { METHOD_BY_ID } from '../../data/methods.js';
+import { oddsAt } from '../../data/odds.js';
 import { guideGames, guideHunt } from '../../domain/guides.js';
 import { fmtOdds } from '../../lib/format.js';
 import { Sheet } from '../../ui/index.js';

@@ -3,7 +3,8 @@
 /** @import { Method } from '../data/methods.js' */
 /** @import { Settings } from './settings.js' */
 import { GAMES } from '../data/games.js';
-import { METHODS, METHOD_BY_ID, gameMethods, isDynamic, oddsAt, oddsContext } from '../data/methods.js';
+import { METHODS, METHOD_BY_ID, gameMethods } from '../data/methods.js';
+import { isDynamic, oddsAt, oddsContext } from '../data/odds.js';
 import { hasCharm } from './settings.js';
 
 /** @typedef {Partial<Catch> & { customOdds?: number | null }} CatchDetails Champs d'une capture, dont son taux saisi à la main (1/x). */

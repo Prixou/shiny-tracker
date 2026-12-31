@@ -3,7 +3,7 @@
 /** @import { Settings } from '../domain/settings.js' */
 /** @import { Incoming } from '../domain/sync.js' */
 /** @import { PointData, PointReason } from '../domain/restorePoints.js' */
-/** @import { AppState, StoreData, StoreEnv } from './store.js' */
+/** @import { AppState, Commit, StoreEnv } from './store.js' */
 import { NO_DATA, dataOf, isEmptyData } from '../domain/appData.js';
 import { knownSettings, settingsToTake } from '../domain/importSettings.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
@@ -11,7 +11,7 @@ import { mergeData } from '../domain/sync.js';
 
 /**
  * @param {() => AppState} get
- * @param {(label: string | null | undefined, update: Partial<StoreData> | ((s: AppState) => Partial<StoreData>)) => void} commit
+ * @param {Commit} commit
  * @param {StoreEnv} env
  */
 export function createDataActions(get, commit, { now, onReset, beforeLoss }) {

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, Lock, ListPlus } from 'lucide-react';
 import { useActions, useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { quickAddFields } from '../../domain/catch.js';
-import { selectCatchesByKey } from '../../state/store.js';
+import { selectCatchesByKey } from '../../state/selectors.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon, POKEDEX, gamesFor, VARIANT_LABELS } from '../../data/pokedex.js';

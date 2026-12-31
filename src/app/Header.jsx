@@ -1,6 +1,6 @@
 import { Sparkles, WifiOff, Undo2, Redo2 } from 'lucide-react';
 import { useAppState } from '../state/StoreProvider.jsx';
-import { selectCaughtCount } from '../state/store.js';
+import { selectCaughtCount } from '../state/selectors.js';
 import { MAIN_DEX } from '../data/pokedex.js';
 import { useOnline } from '../lib/hooks.js';
 import { HOME, NAV } from './navigation.js';

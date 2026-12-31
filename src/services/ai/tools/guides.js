@@ -3,7 +3,8 @@
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
 import { GUIDES } from '../../../data/guides.js';
-import { METHOD_BY_ID, oddsAt } from '../../../data/methods.js';
+import { METHOD_BY_ID } from '../../../data/methods.js';
+import { oddsAt } from '../../../data/odds.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { matching, resolveGame } from './resolve.js';
 

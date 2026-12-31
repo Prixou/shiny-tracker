@@ -4,7 +4,7 @@ import { defaultPlatforms, onPlatforms, sessionOdds, tonightCandidates, tonightP
 import { personalPace, paceFor } from '../../src/domain/pace.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
 import { createHunt } from '../../src/domain/hunt.js';
-import { averageEncounters } from '../../src/data/methods.js';
+import { averageEncounters } from '../../src/data/odds.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { WORMHOLES } from '../../src/data/fixed.js';

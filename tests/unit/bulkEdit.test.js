@@ -4,7 +4,7 @@ import { createCatch, normalizeCatch, UNKNOWN_DATE } from '../../src/domain/catc
 import { journalEntries, journalList, journalGroups, journalCounts } from '../../src/domain/journal.js';
 import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { oddsAt } from '../../src/data/methods.js';
+import { oddsAt } from '../../src/data/odds.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
 
 const quick = (key, extra = {}) => createCatch(key, extra, DEFAULT_SETTINGS);

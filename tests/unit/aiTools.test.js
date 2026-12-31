@@ -3,7 +3,7 @@ import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/to
 import { buildContext } from '../../src/services/ai/context.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
-import { oddsAt } from '../../src/data/methods.js';
+import { oddsAt } from '../../src/data/odds.js';
 import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';

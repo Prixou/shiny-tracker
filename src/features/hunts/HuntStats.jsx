@@ -1,5 +1,6 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
-import { METHOD_BY_ID, oddsContext, isDynamic, oddsAt, unitOf } from '../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
+import { oddsContext, isDynamic, oddsAt } from '../../data/odds.js';
 import { huntChance, huntLeft, huntLuck, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
