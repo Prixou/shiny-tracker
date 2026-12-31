@@ -22,7 +22,7 @@ export default function BallPicker({ value, onChange, game = '', emptyLabel = ''
         <span className="text-xs font-bold text-slate-400">Poké Ball</span>
         <span className="text-xs font-bold text-amber-300 truncate">{BALL_BY_ID[value]?.name || emptyLabel}</span>
       </div>
-      <div className="grid grid-cols-7 sm:grid-cols-9 gap-1.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5">
         {ballsFor(game, value).map(b => (
           <button key={b.id} type="button" onClick={() => onChange(emptyLabel && value === b.id ? '' : b.id)} aria-label={b.name} aria-pressed={value === b.id}
             className={`aspect-square rounded-xl flex items-center justify-center border transition active:scale-90 ${value === b.id ? 'bg-amber-500/20 border-amber-500' : 'bg-slate-950 border-slate-800'}`}>

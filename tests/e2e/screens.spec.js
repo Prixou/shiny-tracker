@@ -215,8 +215,8 @@ for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, stora
     if (panel) await expect(dialog(page)).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).length), 'animations d\'ouverture finies').toBe(0);
     // Seule exception : les 12 barres du graphique des captures par mois, étroites mais hautes de plus de 100 px.
-    const small = (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
-    expect.soft(small, 'zones à toucher trop petites').toEqual([]);
+    const small = async () => (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
+    expect.soft(await small(), 'zones à toucher trop petites').toEqual([]);
     expect.soft(await paleTexts(page), 'textes trop pâles').toEqual([]);
     expect.soft(await squashedIcons(page), 'icônes écrasées').toEqual([]);
     // Texte agrandi à 130 %, puis petit téléphone : tout se resserre.
@@ -224,6 +224,7 @@ for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, stora
     expect.soft(await squashedIcons(page), 'icônes écrasées, texte à 130 %').toEqual([]);
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     await page.setViewportSize({ width: 360, height: 740 });
+    expect.soft(await small(), 'zones à toucher trop petites, 360 px').toEqual([]);
     expect.soft(await squashedIcons(page), 'icônes écrasées, 360 px').toEqual([]);
   });
 }
