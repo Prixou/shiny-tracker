@@ -15,6 +15,9 @@ const sum = phases => phases.reduce((n, p) => n + (p.count || 0), 0);
  * Rencontres et temps ajoutés (ou retirés) de chaque côté depuis la version commune, mis bout à bout. Renvoie null si
  * les deux versions partagent une phase que `base` n'a pas : elles ont une version commune plus récente, et
  * additionner compterait deux fois ce qui les en sépare.
+ *
+ * Les deux côtés sont partis du même compteur : ce qu'il contenait reste dans la phase terminée en premier, et se retire
+ * de l'autre côté, de ses nouvelles phases l'une après l'autre puis de son compteur.
  * @param {Hunt} mine
  * @param {Hunt} theirs
  * @param {Hunt} base
@@ -22,19 +25,22 @@ const sum = phases => phases.reduce((n, p) => n + (p.count || 0), 0);
  * @returns {Progress | null}
  */
 function addUp(mine, theirs, base, now) {
-  const [was, here, there] = [base, mine, theirs].map(h => new Set(h.phases.map(p => p.at)));
+  const [was, here, there] = [base, mine, theirs].map(h => new Map(h.phases.map(p => [p.at, p])));
   const [addedHere, addedThere] = [mine, theirs].map(h => h.phases.filter(p => !was.has(p.at)));
   if (addedThere.some(p => here.has(p.at))) return null;
-  let phases = [...mine.phases.filter(p => was.has(p.at) && there.has(p.at)), ...addedHere, ...addedThere].sort((a, b) => a.at - b.at);
-  if (addedHere.length && addedThere.length) {
-    // Les deux premières nouvelles phases partent du même compteur : ce qu'il contenait n'est compté que dans la première.
-    const later = addedHere[0].at < addedThere[0].at ? addedThere[0] : addedHere[0];
-    phases = phases.map(p => (p === later ? { ...p, count: Math.max(0, p.count - base.count) } : p));
-  }
+  // Phase déjà connue : absente d'un côté, elle y a été supprimée ; sinon, la version qui a changé depuis.
+  const known = mine.phases.filter(p => was.has(p.at) && there.has(p.at)).map(p => (sameJson(p, was.get(p.at)) ? there.get(p.at) : p));
+  const isMineLater = !addedHere.length || (addedThere.length > 0 && addedThere[0].at <= addedHere[0].at);
+  let shared = base.count;
+  const later = (isMineLater ? addedHere : addedThere).map(p => {
+    const taken = Math.min(shared, p.count);
+    shared -= taken;
+    return taken ? { ...p, count: p.count - taken } : p;
+  });
   const both = of => Math.max(0, of(mine) + of(theirs) - of(base));
   return {
-    phases,
-    count: Math.max(0, both(huntTotal) - sum(phases)),
+    phases: [...known, ...(isMineLater ? addedThere : addedHere), ...later].sort((a, b) => a.at - b.at),
+    count: Math.max(0, mine.count + theirs.count - shared),
     offTimer: both(h => h.offTimer || 0),
     elapsed: both(h => huntElapsed(h, now))
   };

@@ -10,9 +10,15 @@ const MIN = 60_000;
 function setup({ skew = 0 } = {}) {
   let t = Date.parse('2026-12-31T20:00:00Z');
   const db = fakeDb();
-  const phone = device(db, () => (t += 1000));
-  const pc = device(db, () => (t += 1000) + skew);
-  return { db, phone, pc, wait: ms => { t += ms; } };
+  const clock = () => (t += 1000);
+  const phone = device(db, clock);
+  const pc = device(db, () => clock() + skew);
+  /** L'app fermée puis rouverte : il ne reste que ce qui était enregistré sur l'appareil. */
+  const reopen = ({ storage, get }) => {
+    const { catches, hunts, lists, wishlist, stamp } = JSON.parse(JSON.stringify(get()));
+    return device(db, clock, { storage, initial: { catches, hunts, lists, wishlist, stamp } });
+  };
+  return { db, phone, pc, reopen, wait: ms => { t += ms; } };
 }
 /** Deux appareils déjà synchronisés, avec les mêmes données. */
 async function linked(fill, options) {
@@ -213,6 +219,93 @@ describe('ce que chacun a compté s\'additionne', () => {
     await phone.exchange();
     await pc.exchange();
     for (const d of [phone, pc]) expect(d.get().hunts[0].count).toBe(236);
+  });
+
+  it('app fermée juste après l\'envoi d\'une fusion : ce que l\'autre avait ajouté n\'est pas pris pour une suppression', async () => {
+    const { db, phone, pc, reopen, made } = await linked(a => ({
+      hunt: a.createHunt({ targetId: '133', count: 100 }), list: a.createList({ name: 'Z-A', keys: { 1: true } }), old: a.addCatch('4')
+    }));
+    pc.a.addCatch('7');
+    pc.a.createHunt({ targetId: '92', count: 3 });
+    pc.a.createList({ name: 'Ce week-end', keys: { 92: true } });
+    pc.a.setInList(made.list, ['4'], true);
+    pc.a.toggleWish('150');
+    pc.a.increment(made.hunt, 20);
+    await pc.exchange();
+    const wrong = phone.a.addCatch('25');
+    phone.a.increment(made.hunt, 10);
+    db.loseReply = true;
+    expect(await phone.exchange()).toBe(null);
+    expect(cloud(db).hunts).toHaveLength(2); // pourtant bien arrivé
+    // Rouverte plus tard : une capture enregistrée par erreur est retirée, une autre corrigée.
+    const again = reopen(phone);
+    again.a.removeCatch(wrong);
+    again.a.updateCatch(made.old, { nickname: 'Rex' });
+    again.a.increment(made.hunt, 5);
+    await again.exchange();
+    await pc.exchange();
+    for (const d of [again, pc]) {
+      expect(d.get().catches.map(c => [c.key, c.nickname]).sort()).toEqual([['4', 'Rex'], ['7', '']]);
+      expect(d.get().hunts.map(h => [h.targetId, h.count]).sort()).toEqual([['133', 135], ['92', 3]]);
+      expect(d.get().lists.map(l => [l.name, Object.keys(l.keys)])).toEqual([['Z-A', ['1', '4']], ['Ce week-end', ['92']]]);
+      expect(d.get().wishlist).toEqual({ 150: true });
+    }
+  });
+
+  it('réponse perdue, puis plusieurs envois ratés : l\'envoi arrivé reste reconnu', async () => {
+    const { db, phone, pc, reopen, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.increment(id, 20);
+    db.loseReply = true;
+    await phone.exchange();
+    for (let i = 0; i < 6; i++) {
+      phone.a.increment(id, 1);
+      // Réseau faible : la lecture passe, pas l'envoi.
+      db.beforeWrite = () => { db.down = true; };
+      expect(await phone.exchange()).toBe(null);
+      db.down = false;
+    }
+    const again = reopen(phone);
+    await again.exchange();
+    await pc.exchange();
+    for (const d of [again, pc]) expect(d.get().hunts[0].count).toBe(126);
+  });
+
+  it('chasse finie sur l\'autre appareil : le temps du chrono d\'ici arrive jusqu\'à lui', async () => {
+    const { db, phone, pc, made: id, wait } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.toggleTimer(id);
+    await phone.exchange();
+    await pc.exchange();
+    wait(10 * MIN);
+    pc.a.finishHunt(id);
+    await pc.exchange();
+    // Rien d'autre n'a changé ici : c'est la fusion qui arrête le chrono.
+    expect(await phone.exchange()).toBe('merge');
+    expect(phone.get().hunts[0]).toMatchObject({ status: 'done', startedAt: null });
+    expect(await pc.exchange()).toBe('apply');
+    const { elapsedMs } = phone.get().hunts[0];
+    expect(elapsedMs).toBeGreaterThanOrEqual(10 * MIN);
+    expect([pc.get().hunts[0].elapsedMs, cloud(db).hunts[0].elapsedMs]).toEqual([elapsedMs, elapsedMs]);
+    expect(await phone.exchange()).toBe('none');
+  });
+
+  it('deux horloges en retard sur le cloud : la version de l\'autre appareil n\'est pas prise pour la sienne', async () => {
+    const { db, phone, pc, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    // Version écrite par un troisième appareil, dont l'horloge avance d'une heure.
+    db.row.client_stamp += 3600_000;
+    await phone.exchange();
+    await pc.exchange();
+    phone.a.increment(id, 10);
+    phone.a.addCatch('25');
+    pc.a.increment(id, 20);
+    pc.a.addCatch('7');
+    // Le PC écrit juste avant le téléphone : les deux numérotent leur version pareil.
+    db.beforeWrite = () => pc.exchange();
+    await phone.exchange();
+    await pc.exchange();
+    for (const d of [phone, pc]) {
+      expect(d.get().hunts[0].count).toBe(130);
+      expect(keys(d)).toEqual(['25', '7']);
+    }
   });
 
   it('première écriture des deux appareils au même moment : aucune n\'est écrasée', async () => {
@@ -417,7 +510,7 @@ describe('document et mémoire', () => {
 
   it('ni réglages ni clé d\'API dans le document', () => {
     const state = { ...NO_DATA, settings: { apiKey: 'AIza' }, ui: { tab: 'dex' } };
-    expect(Object.keys(toDoc(state)).sort()).toEqual(['catches', 'hunts', 'lists', 'past', 'v', 'wishlist']);
+    expect(Object.keys(toDoc(state)).sort()).toEqual(['catches', 'hunts', 'lists', 'past', 'rev', 'v', 'wishlist']);
   });
 
   it('relue après un redémarrage, même quand la place manque', () => {
@@ -429,6 +522,15 @@ describe('document et mémoire', () => {
     storage.full = 300;
     createCloudMemory(storage).save({ ...next, base: { ...next.base, catches: [{ ...c, updatedAt: 9 }] } });
     expect(createCloudMemory(storage).load().base.catches).toEqual({ c1: 9 });
+    storage.full = Infinity;
+    // Premier envoi d'une grande collection : des captures, seulement leurs dates.
+    const many = Array.from({ length: 300 }, (_, i) => ({ ...c, id: `m${i}`, updatedAt: i + 1 }));
+    createCloudMemory(storage).save({ userId: 'u1', sent: [{ rev: 'r1', base: { ...NO_DATA, catches: many } }] });
+    const [sent] = createCloudMemory(storage).load().sent;
+    expect(sent.rev).toBe('r1');
+    expect(Object.keys(sent.base.catches)).toHaveLength(300);
+    expect(sent.base.catches.m9).toBe(10);
+    expect(storage.map.get('shp:cloud-meta').length).toBeLessThan(10_000);
     storage.full = 80;
     createCloudMemory(storage).save({ ...next, remoteStamp: 8, base: { ...next.base, hunts: [{ id: 'h1', targetId: '25', notes: c.notes }] } });
     expect(createCloudMemory(storage).load()).toMatchObject({ remoteStamp: 8, base: null });

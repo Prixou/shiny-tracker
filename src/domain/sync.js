@@ -16,7 +16,7 @@ import { mergeHunt } from './huntMerge.js';
  * a ajouté, modifié ou supprimé. Faute de place (ou dans une version précédente de l'app), une liste peut n'y laisser
  * que ses dates : { identifiant: date }.
  * @typedef {object} SyncBase
- * @property {Catch[] | Record<string, number>} catches
+ * @property {Catch[] | Record<string, Catch | number>} catches
  * @property {Hunt[] | Record<string, number>} hunts
  * @property {PokemonList[] | Record<string, number>} lists
  * @property {Wishlist} wishlist
@@ -47,8 +47,15 @@ export function isBigLoss(before, after) {
   return lost('catches') + lost('hunts') >= MANY;
 }
 
+/**
+ * Éléments d'une version commune, par identifiant : l'élément, ou seulement sa date.
+ * @template {Item} T
+ * @param {T[] | Record<string, T | number> | null | undefined} items
+ * @returns {Map<string, T | number>}
+ */
+export const versionsOf = items => new Map(Array.isArray(items) ? items.map(x => [x.id, x]) : Object.entries(items || {}));
 /** Élément changé depuis la version commune ? (Les horloges des appareils diffèrent : une date plus ancienne peut être un changement.) */
-const isChanged = (x, was) => (typeof was === 'number' ? (x.updatedAt || 0) !== was : !sameJson(x, was));
+export const isChanged = (x, was) => (typeof was === 'number' ? (x.updatedAt || 0) !== was : !sameJson(x, was));
 const latest = (mine, theirs) => ((theirs.updatedAt || 0) > (mine.updatedAt || 0) ? theirs : mine);
 
 /** @type {(mine: Catch, theirs: Catch, base: Catch | null) => Catch} */
@@ -102,17 +109,14 @@ const byId = items => new Map(items.map(x => [x.id, x]));
  * @param {'catches' | 'hunts' | 'lists'} slice
  * @param {T[]} mine
  * @param {T[]} theirs
- * @param {T[] | Record<string, number> | null | undefined} base
+ * @param {T[] | Record<string, T | number> | null | undefined} base
  * @param {number} now
  * @returns {T[]}
  */
 export function mergeItems(slice, mine, theirs, base, now) {
   if (mine === theirs || (base && mine === base)) return theirs;
   if (base && theirs === base) return mine;
-  /** @type {Map<string, T | number>} */
-  const was = new Map();
-  if (Array.isArray(base)) for (const x of base) was.set(x.id, x);
-  else for (const id in base || {}) was.set(id, base[id]);
+  const was = versionsOf(base);
   const here = byId(mine);
   const there = byId(theirs);
   const isKept = x => !was.has(x.id) || isChanged(x, was.get(x.id));

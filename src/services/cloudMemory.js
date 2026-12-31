@@ -1,10 +1,12 @@
 // Mémoire de la synchro, sur l'appareil : compte lié, dernière version échangée, et version commune qui permet de
 // savoir à la synchro suivante ce que chaque appareil a ajouté, changé ou supprimé.
 /** @import { SyncBase } from '../domain/sync.js' */
+/** @import { Catch } from '../domain/types.js' */
 import { normalizeCatches } from '../domain/catch.js';
 import { normalizeHunts } from '../domain/hunt.js';
 import { normalizeKeys } from '../domain/keys.js';
 import { normalizeLists } from '../domain/lists.js';
+import { isChanged, versionsOf } from '../domain/sync.js';
 import { isObject } from '../lib/json.js';
 
 const META_KEY = 'shp:cloud-meta';
@@ -19,8 +21,12 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {number} [pushedStamp] `stamp` du store jusqu'auquel les modifications sont envoyées.
  * @property {number | null} [lastSync]
  * @property {SyncBase | null} [base] Dernière version commune.
- * @property {Array<{ stamp: number, base: Omit<SyncBase, 'catches'> }>} [sent] Envois sans réponse : le cloud les a
- *   peut-être reçus. Si c'est le cas, ce sont eux la version commune ; sans cela, leurs rencontres compteraient deux fois.
+ * @property {SentVersion[]} [sent] Envois sans réponse, que le cloud a peut-être reçus.
+ */
+/**
+ * Envoi : signature, et données de cet appareil à ce moment-là. S'il est arrivé, ce sont elles la version commune ;
+ * sans cela, leurs rencontres compteraient deux fois.
+ * @typedef {{ rev: string, base: SyncBase }} SentVersion
  */
 
 const parse = text => {
@@ -36,6 +42,33 @@ const readBase = ({ catches, hunts, lists, wishlist }) => ({
   catches: readItems(catches, normalizeCatches), hunts: readItems(hunts, normalizeHunts), lists: readItems(lists, normalizeLists), wishlist: normalizeKeys(wishlist)
 });
 const datesOf = items => Object.fromEntries(items.map(x => [x.id, x.updatedAt || 0]));
+
+/** Premier envoi d'une grande collection : au-delà de ce nombre, seules les dates sont retenues (la place est comptée). */
+const MAX_CHANGED = 200;
+/** Captures d'un envoi, réduites à ce qui diffère de la version commune : elles pèsent lourd, et changent peu. */
+function changesOf(items, common) {
+  const [here, was] = [versionsOf(items), versionsOf(common)];
+  const isSame = x => was.has(x.id) && (x === was.get(x.id) || !isChanged(x, was.get(x.id)));
+  const changed = [...here.values()].filter(x => isObject(x) && !isSame(x));
+  return {
+    changed: changed.length > MAX_CHANGED ? datesOf(changed) : changed,
+    removed: [...was.keys()].filter(id => !here.has(id))
+  };
+}
+/**
+ * Les mêmes captures, retrouvées à partir de la version commune.
+ * @param {SyncBase['catches'] | undefined} common
+ * @param {{ changed?: any, removed?: string[] }} [changes]
+ * @returns {Record<string, Catch | number>}
+ */
+function withChanges(common, { changed, removed = [] } = {}) {
+  const versions = versionsOf(common);
+  for (const id of removed) versions.delete(id);
+  /** @type {SyncBase['catches']} */
+  const changes = readItems(changed, normalizeCatches);
+  for (const [id, x] of versionsOf(changes)) versions.set(id, x);
+  return Object.fromEntries(versions);
+}
 
 /**
  * Stockage plein : les données passent avant cette mémoire. Des captures de la version commune, ne garde que les dates.
@@ -79,10 +112,12 @@ export function createCloudMemory(storage = globalThis.localStorage) {
     if (meta === metaText && catches === catchesText) return current;
     [metaText, catchesText] = [meta, catches];
     const m = parse(meta);
+    const base = isObject(m?.base) ? readBase({ ...m.base, catches: parse(catches) || m.base.catches }) : null;
     current = isObject(m) ? {
       ...m,
-      base: isObject(m.base) ? readBase({ ...m.base, catches: parse(catches) || m.base.catches }) : null,
-      sent: (Array.isArray(m.sent) ? m.sent : []).filter(x => isObject(x?.base)).map(x => ({ stamp: Number(x.stamp), base: readBase(x.base) }))
+      base,
+      sent: (Array.isArray(m.sent) ? m.sent : []).filter(x => x?.rev && isObject(x.base))
+        .map(({ rev, base: { catches: changes, ...rest } }) => ({ rev, base: { ...readBase(rest), catches: withChanges(base?.catches, changes) } }))
     } : {};
     saved = catches == null ? null : current.base?.catches;
     return current;
@@ -103,7 +138,7 @@ export function createCloudMemory(storage = globalThis.localStorage) {
     }
     // Plus de place pour les captures : leurs dates suffisent à reconnaître les suppressions.
     const kept = saved ? undefined : Array.isArray(catches) ? datesOf(catches) : catches;
-    const sent = next.sent?.map(({ stamp, base: { hunts, lists, wishlist } }) => ({ stamp, base: { hunts, lists, wishlist } }));
+    const sent = next.sent?.map(({ rev, base }) => ({ rev, base: { ...base, catches: changesOf(base.catches, catches) } }));
     if (!write(META_KEY, JSON.stringify({ ...next, base: next.base && { ...next.base, catches: kept }, sent }))) {
       write(META_KEY, JSON.stringify({ ...next, base: null, sent: [] }));
     }

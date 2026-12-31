@@ -2,6 +2,7 @@
 /** @import { AppStore } from './store.js' */
 /** @import { AppData } from '../domain/types.js' */
 /** @import { PointReason } from '../domain/restorePoints.js' */
+/** @import { SentVersion } from '../services/cloudMemory.js' */
 import { createStore } from 'zustand/vanilla';
 import { NO_DATA, dataOf } from '../domain/appData.js';
 import { isBigLoss } from '../domain/sync.js';
@@ -97,7 +98,16 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     schedule(RETRY);
   }
 
-  const keepSent = sent => memory.save({ ...memory.load(), sent: [...(memory.load().sent || []), sent].slice(-4) });
+  /**
+   * Retient un envoi qui part : les derniers, et toujours celui qui est arrivé (`arrived`), sur lequel le cloud s'appuie.
+   * @param {SentVersion} next
+   * @param {{ rev: string }} [arrived]
+   */
+  function keepSent(next, arrived) {
+    const sent = memory.load().sent || [];
+    const from = sent.findIndex(x => x.rev === arrived?.rev);
+    memory.save({ ...memory.load(), sent: [...sent.slice(from, from + 1), ...[...sent.slice(from + 1), next].slice(-3)] });
+  }
 
   async function cycle(force) {
     const link = account;

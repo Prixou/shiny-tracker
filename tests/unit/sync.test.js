@@ -182,6 +182,33 @@ describe('fusion à trois versions : ce que chaque appareil a ajouté depuis la 
     expect(merged.count).toBe(12);
   });
 
+  it('compteur commun réparti dans deux phases de l\'autre côté : retiré de l\'une puis de l\'autre', () => {
+    // Des 109 rencontres du compteur commun, l'autre appareil a fait une phase de 100 et une de 9.
+    const base = later({ count: 109 });
+    const phone = later({ count: 0, phases: [{ count: 109, at: T + MIN, key: '4', note: '' }] });
+    const pc = later({ count: 3, phases: [{ count: 100, at: T + 2 * MIN, key: '25', note: '' }, { count: 9, at: T + 3 * MIN, key: '7', note: '' }] });
+    for (const merged of [merge(phone, pc, base), merge(pc, phone, base)]) {
+      expect(merged.phases.map(p => [p.key, p.count])).toEqual([['4', 109], ['25', 0], ['7', 0]]);
+      expect(merged.count).toBe(3);
+    }
+  });
+
+  it('phase déjà réduite par une première fusion : un changement d\'ici ne la rétablit pas entière', () => {
+    const base = later({ count: 8, phases: [{ count: 100, at: T + 2 * MIN, key: '25', note: '' }] });
+    const pc = { ...base, phases: [{ count: 100, at: T + MIN, key: '4', note: '' }, { count: 0, at: T + 2 * MIN, key: '25', note: '' }], updatedAt: T + 20 * MIN };
+    const phone = { ...base, count: 11, updatedAt: T + 30 * MIN };
+    for (const merged of [merge(phone, pc, base), merge(pc, phone, base)]) {
+      expect(merged.phases).toEqual(pc.phases);
+      expect(merged.count).toBe(11);
+    }
+  });
+
+  it('même phase supprimée des deux côtés : le compteur en cours n\'y perd rien', () => {
+    const base = later({ count: 50, phases: [{ count: 100, at: T + MIN, key: '25', note: '' }] });
+    const [phone, pc] = [{ ...base, phases: [], count: 60, updatedAt: T + 20 * MIN }, { ...base, phases: [], updatedAt: T + 30 * MIN }];
+    for (const merged of [merge(phone, pc, base), merge(pc, phone, base)]) expect(merged).toMatchObject({ phases: [], count: 60 });
+  });
+
   it('chrono en marche ici : il continue, et le temps de l\'autre appareil s\'ajoute', () => {
     const phone = later({ count: 160, startedAt: T + 30 * MIN });
     const merged = merge(phone, later({ count: 110, elapsedMs: 65 * MIN }));
