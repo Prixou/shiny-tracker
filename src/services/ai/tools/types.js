@@ -13,11 +13,11 @@
  * `confirmed` : l'app sait que ce Pokémon s'obtient ainsi ; `evolveTo` : le Pokémon voulu, quand on chasse sa pré-évolution ;
  * `versions` : les seules versions du jeu où il se trouve ; `warnings` : à vérifier avant d'enregistrer.
  * `status`, `undoId` (son entrée d'annulation) et `madeId` (ce qu'elle a créé) sont ajoutés par l'écran une fois la carte
- * appliquée (voir features/assistant/cardStatus.js).
+ * appliquée (voir features/assistant/cardStatus.js). `kept` : appliquée avant « Réessayer », elle reste affichée.
  * @typedef {({ type: 'hunt', key: string, evolveTo?: string, cfg: import('../../../domain/types.js').OddsConfig, versions?: string[], confirmed?: boolean }
  *   | { type: 'change', kind: string, keys: string[], [extra: string]: unknown }
  *   | { type: 'capture', key: string, extra: Partial<import('../../../domain/types.js').Catch>, warnings: string[] })
- *   & { label: string | null, status?: 'done' | 'dismissed' | 'undone', undoId?: string, madeId?: string }} ToolAction
+ *   & { label: string | null, status?: 'done' | 'dismissed' | 'undone', undoId?: string, madeId?: string, kept?: boolean }} ToolAction
  */
 
 /**

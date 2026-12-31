@@ -9,7 +9,7 @@ import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
+import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 const NOW = Date.now();
 const store = (patch = {}) => ({
@@ -432,6 +432,14 @@ describe('outils de l\'assistant', () => {
       const hunt = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'bw' });
       expect(hunt.actions[0].warnings[0]).toMatch(/Shiny trouvé/);
       expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);
+    });
+
+    it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {
+      const warnings = async (args, s) => (await call('proposer_capture', { pokemon: 'Pikachu', jeu: 'sv', ...args }, s)).actions[0].warnings;
+      expect(await warnings({ date: '2026-10-01' })).toEqual([`Déjà enregistré le ${formatDate('2026-10-01')} dans ce jeu.`]);
+      expect(await warnings({}, store({ catches: [{ id: 'c1', key: '25', date: todayIso(), game: 'sv' }] }))).toEqual(['Déjà enregistré aujourd\'hui dans ce jeu.']);
+      for (const other of [{ date: '2026-10-02' }, { date: '2026-10-01', jeu: 'xy' }, { date: '2026-10-01', pokemon: 'Raichu' }]) expect(await warnings(other)).toEqual([]);
+      expect(await warnings({ date: 'inconnue' }, store({ catches: [{ id: 'c1', key: '25', date: '', game: 'sv' }] }))).toEqual([]);
     });
   });
 

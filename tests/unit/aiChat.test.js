@@ -113,6 +113,19 @@ describe('assistant : conversation', () => {
     expect(rewind(open(null))).toBe(null);
   });
 
+  it('« Réessayer » : une carte déjà appliquée reste, les autres partent avec la réponse', () => {
+    const done = { type: 'capture', key: '133', extra: {}, warnings: [], label: null, status: 'done', undoId: 'u1', madeId: 'c1' };
+    const t = startTurn(open(null), 'J\'ai eu Évoli', []);
+    const withCards = patchItem(t.chat, t.id, { actions: [done, { ...done, status: 'undone' }, { type: 'hunt', key: '25', cfg: {}, label: null }] });
+    const again = rewind(cutTurn(withCards, t.id, { error: 'Connexion coupée' }));
+    const next = startTurn(again.chat, again.text, [], again.kept);
+    expect(next.chat.items.at(-1).actions).toMatchObject([done]);
+    expect(next.chat.items).toHaveLength(2);
+    // Elle ne remplace pas une réponse qui n'arrive pas.
+    const empty = { history: [], empty: true, sources: [], usage: null };
+    expect(finishTurn(next.chat, next.id, empty, '').items.at(-1).end).toBe('empty');
+  });
+
   it('question refusée : retirée de l\'historique, sinon les suivantes seraient refusées aussi', () => {
     const before = exchange(open(null), 'Un', 'Réponse 1');
     const t = startTurn(before, 'Interdit', stateLines(state(), '', DAY2));

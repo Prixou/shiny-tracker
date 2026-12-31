@@ -6,7 +6,7 @@ import { METHOD_BY_ID } from '../../../data/methods.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
 import { defaultMethodFor, huntTotal } from '../../../domain/hunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
-import { countOf, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
+import { countOf, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
 import { resolveOne } from './lookup.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
 
@@ -60,6 +60,9 @@ export const proposerCapture = {
     const warnings = [];
     if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
+    if (extra.date && s.catches.some(c => c.key === p.key && c.game === g.id && c.date === extra.date)) {
+      warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
+    }
     if (hunt) warnings.push(`Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`);
 
     onAction({ type: 'capture', key: p.key, extra, warnings, label: null });
