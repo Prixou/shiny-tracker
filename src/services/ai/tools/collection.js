@@ -5,7 +5,7 @@ import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGIONS, POKEMON_TYPES, BALL_BY_ID } from '../../../data/constants.js';
 import { clampInt } from './validate.js';
-import { findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
+import { adviseName, findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
 import { resolveGame, resolveRegion, resolveType } from './resolve.js';
 
 /** @type {Tool} */
@@ -19,7 +19,7 @@ export const chercherPokemon = {
   },
   async run(args, { s }) {
     const found = findPokemon(args.nom, { all: true });
-    if (!found.length) return { resultats: [], message: 'Aucun Pokémon trouvé.' };
+    if (!found.length) return { resultats: [], message: `Aucun Pokémon trouvé. ${adviseName(args.nom)}` };
     return { resultats: found.map(p => describePokemon(p, s)) };
   }
 };

@@ -56,6 +56,15 @@ describe('outils de l\'assistant', () => {
     expect(findPokemon('goupix d\'alola', { all: true })[0].key).toBe('37-alola');
   });
 
+  it('nom mal écrit : les plus proches, sinon une autre façon de chercher', async () => {
+    const message = async nom => (await call('chercher_pokemon', { nom })).out.message;
+    expect(await message('pikatchu')).toMatch(/Noms proches : 25 \(Pikachu\)\.$/);
+    expect(await message('dracofeu femelle')).toMatch(/Noms proches : 6 \(Dracaufeu\)\.$/);
+    for (const nom of ['Digimon', '9999']) expect(await message(nom)).toMatch(/nom anglais, son numéro/);
+    // Les autres outils aident autant : pas de recherche de plus.
+    await expect(call('meilleures_options', { pokemon: 'dracofeu' })).rejects.toThrow(/introuvable.*Noms proches : 6 \(Dracaufeu\)/);
+  });
+
   it('chercher_pokemon indique la collection', async () => {
     const { out } = await call('chercher_pokemon', { nom: 'Pikachu' });
     expect(out.resultats[0]).toMatchObject({ cle: '25', shiny_capture: true, exemplaires: 2 });
