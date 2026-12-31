@@ -17,6 +17,8 @@ export function HuntCard({ action }) {
   const { openNewHunt, openPokemon } = useNav();
   const p = getPokemon(action.key);
   if (!p) return null;
+  // Pokémon voulu, quand la carte fait chasser sa pré-évolution.
+  const wanted = action.evolveTo && getPokemon(action.evolveTo);
   const game = GAME_BY_ID[action.cfg.game];
   const method = METHOD_BY_ID[action.cfg.method];
   const odds = oddsAt(action.cfg, method?.chain || 0);
@@ -34,6 +36,7 @@ export function HuntCard({ action }) {
           <div className="text-sm font-black font-mono text-amber-400">{fmtOdds(odds)}</div>
         </div>
       </div>
+      {wanted && <p className="text-xs text-sky-200">Plus simple à trouver&nbsp;: tu le fais évoluer ensuite en {wanted.name}.</p>}
       {action.confirmed === false && (
         <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie que {p.name} s'obtient bien ainsi.</span></div>
       )}

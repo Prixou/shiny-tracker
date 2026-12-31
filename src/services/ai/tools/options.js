@@ -1,0 +1,74 @@
+// Façons de chasser un Pokémon, vues par les outils : celles que l'app conseille, et le Pokémon qu'elles font chasser.
+/** @import { BestOption, EncounterData } from '../../../domain/types.js' */
+/** @import { BestOptionsPrefs } from '../../../domain/settings.js' */
+/** @import { Pokemon } from '../../../data/pokedex.js' */
+import { getPokemon } from '../../../data/pokedex.js';
+import { METHOD_BY_ID } from '../../../data/methods.js';
+import { bestOptions, huntOptions } from '../../../domain/bestOptions.js';
+
+/**
+ * Option de l'app, avec ce qu'elle peut préciser : `via`, la pré-évolution à chasser puis à faire évoluer ; `aside`, une
+ * rencontre au hasard, jamais conseillée ; `versions`, les seules versions où elle existe ; `more`, les autres méthodes du jeu.
+ * @typedef {BestOption & { via?: string, aside?: boolean, versions?: string[] | null, more?: HuntOption[] }} HuntOption
+ */
+
+/** @type {Set<string>} */
+const NOTHING_HIDDEN = new Set();
+
+/**
+ * Méga-Évolution et Gigamax : on chasse l'espèce, puis on la transforme.
+ * @param {Pokemon} p
+ * @returns {Pokemon}
+ */
+export const huntedSpecies = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getPokemon(p.baseId) || p : p);
+
+/**
+ * Ce que l'app ne peut pas garantir d'une variante : ses options sont celles de l'espèce.
+ * @param {Pokemon} p
+ * @param {Pokemon} species
+ * @returns {string | null}
+ */
+export function aboutForm(p, species) {
+  if (species !== p) return `${p.name} garde la couleur du Pokémon transformé : il faut un ${species.name} shiny${p.variantKind === 'gmax' ? ' capable de Gigamaxer' : ''}.`;
+  return p.variantKind === 'form' ? 'Lieux et taux de l\'espèce : cette forme n\'apparaît pas forcément partout.' : null;
+}
+
+/**
+ * La pré-évolution que cette option fait chasser (null : le Pokémon lui-même).
+ * @param {HuntOption | null | undefined} o
+ * @returns {Pokemon | null}
+ */
+export const preEvolution = o => (o?.via && getPokemon(o.via)) || null;
+
+/** Pokémon rencontrés d'un coup (5 dans une horde), si c'est plus d'un : le taux vaut pour chacun. @param {HuntOption} o */
+export const perEncounter = o => (METHOD_BY_ID[o.cfg.method]?.step > 1 ? METHOD_BY_ID[o.cfg.method].step : undefined);
+
+/** Une seule option par méthode, la première. @param {HuntOption[]} list */
+const oncePerMethod = list => list.filter((o, i) => list.findIndex(x => x.cfg.method === o.cfg.method) === i);
+
+/**
+ * Façons de chasser un Pokémon dans un jeu.
+ * @param {Pokemon} p
+ * @param {string} game
+ * @param {EncounterData} data
+ * @param {BestOptionsPrefs} prefs
+ * @returns {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} `advised` : méthodes que l'app peut
+ *   conseiller, sa préférée d'abord ; `known` : toutes celles qu'elle connaît, même masquées ou au hasard ; `elsewhere` : la
+ *   meilleure option de chaque autre jeu, ceux de l'utilisateur d'abord.
+ */
+export function optionsIn(p, game, data, prefs) {
+  const ranked = hidden => {
+    const { main, others, extra } = bestOptions(p, data, { ...prefs, hidden, owns: id => id === game || prefs.owns(id) });
+    return /** @type {HuntOption[]} */ ([...main, ...others, ...extra]);
+  };
+  const inGame = list => list.filter(o => o.game === game).flatMap(o => [o, ...(o.more || [])]);
+  const shown = ranked(prefs.hidden);
+  /** @type {HuntOption[]} */
+  const all = huntOptions(p, data, { ...prefs, hidden: NOTHING_HIDDEN }, { all: true });
+  const known = [...inGame(ranked(NOTHING_HIDDEN)), ...inGame(all).sort((a, b) => Number(!!a.aside) - Number(!!b.aside) || a.odds - b.odds)];
+  return {
+    advised: oncePerMethod([...inGame(shown), ...known.filter(o => !o.aside && !prefs.hidden.has(o.cfg.method))]),
+    known,
+    elsewhere: shown.filter(o => o.game !== game)
+  };
+}

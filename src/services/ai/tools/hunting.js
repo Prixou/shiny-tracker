@@ -1,19 +1,66 @@
 // Outils de conseil de chasse : meilleures options, jeux, priorités avant la Banque.
+/** @import { Pokemon } from '../../../data/pokedex.js' */
+/** @import { BankPriority } from '../../../domain/bank.js' */
+/** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
 import { gameMethods, oddsAt } from '../../../data/methods.js';
+import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
 import { bankDaysLeft, bankPriorities, homeTransfer } from '../../../domain/bank.js';
+import { fmtOdds } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
+import { aboutForm, huntedSpecies, perEncounter, preEvolution } from './options.js';
 import { resolveGame } from './resolve.js';
+
+/** Autres méthodes d'un jeu citées à côté de la meilleure. */
+const MORE_METHODS = 2;
+
+/** @param {HuntOption} o */
+function describeOption(o) {
+  const g = GAME_BY_ID[o.game];
+  return {
+    jeu: g?.name || o.game,
+    jeu_id: o.game,
+    plateforme: g?.platform,
+    versions: o.versions || undefined,
+    pokemon_a_chasser: preEvolution(o)?.name,
+    methode: o.label,
+    methode_id: o.cfg.method,
+    taux: fmtOdds(o.odds),
+    pokemon_par_rencontre: perEncounter(o),
+    lieux: o.locations.slice(0, 8),
+    estimation: o.estimate || undefined,
+    remarque: o.note || undefined,
+    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${x.label} (${fmtOdds(x.odds)})`) : undefined,
+    charme_chroma_compte: !!o.cfg.charm,
+    transfert_home: homeTransfer(o.game)
+  };
+}
+
+/**
+ * Ce qu'il faut savoir en plus des options.
+ * @param {Pokemon} p
+ * @param {Pokemon} species
+ * @param {{ mine: HuntOption[], others: HuntOption[] }} options
+ * @returns {string | undefined}
+ */
+function aboutOptions(p, species, { mine, others }) {
+  if (p.isShinyLocked) return 'Shiny Lock dans tous les jeux : seule une distribution officielle peut le donner en shiny.';
+  return [
+    aboutForm(p, species),
+    !mine.length && (others.length ? 'Aucune option dans ses jeux.'
+      : 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste un évènement, un échange ou l\'évolution d\'un autre shiny.')
+  ].filter(Boolean).join(' ') || undefined;
+}
 
 /** @type {Tool} */
 export const meilleuresOptions = {
   name: 'meilleures_options',
-  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. Ce sont les données de référence de l\'app : base tes conseils dessus.',
+  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. « pokemon_a_chasser » : sa pré-évolution, plus simple à trouver, à faire évoluer ensuite. Ce sont les données de référence de l\'app : base tes conseils dessus.',
   schema: {
     type: 'object',
     properties: { pokemon: { type: 'string', description: 'Clé interne (de chercher_pokemon) ou nom' } },
@@ -21,32 +68,25 @@ export const meilleuresOptions = {
   },
   async run(args, { s }) {
     const p = resolveOne(args.pokemon);
+    const species = huntedSpecies(p);
     const data = await loadEncounters();
-    const { main, extra, others } = bestOptions(p, data, bestOptionsPrefs(s.settings));
-    const fmt = o => {
-      const g = GAME_BY_ID[o.game];
-      return {
-        jeu: g?.name || o.game,
-        jeu_id: o.game,
-        plateforme: g?.platform,
-        methode: o.label,
-        methode_id: o.cfg.method,
-        taux: `1/${Math.round(o.odds)}`,
-        lieux: o.locations.slice(0, 8),
-        estimation: o.estimate || undefined,
-        remarque: o.note || undefined,
-        charme_chroma_compte: !!o.cfg.charm,
-        transfert_home: homeTransfer(o.game)
-      };
-    };
+    /** @type {{ main: HuntOption[], extra: HuntOption[], others: HuntOption[], sure?: HuntOption[] }} */
+    const { main, extra, others: elsewhere, sure } = bestOptions(species, data, bestOptionsPrefs(s.settings));
+    // Méga-Évolution, Gigamax : seulement dans les jeux où la transformation existe.
+    const fits = o => species === p || isAvailableIn(p, o.game);
+    const mine = main.filter(fits);
+    const others = elsewhere.filter(fits);
     return {
       pokemon: p.name,
       cle: p.key,
       shiny_capture: !!s.shinies[p.key],
-      options: main.slice(0, 8).map(fmt),
-      options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(fmt) : undefined,
-      pokemon_go: extra.map(fmt),
-      a_savoir: main.length ? undefined : 'Aucune option sauvage connue : évènement, échange, reproduction ou évolution.'
+      shiny_assure: sure?.length ? sure.map(o => ({
+        jeu: GAME_BY_ID[o.game]?.name || o.game, jeu_id: o.game, versions: o.versions || undefined, lieux: o.locations, comment: o.note || undefined
+      })) : undefined,
+      options: mine.slice(0, 8).map(describeOption),
+      options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(describeOption) : undefined,
+      pokemon_go: extra.map(describeOption),
+      a_savoir: aboutOptions(p, species, { mine, others })
     };
   }
 };
@@ -71,7 +111,7 @@ export const infosJeu = {
       taux_de_base: `1/${g.base}`,
       charme_chroma: g.charm ? `+${g.charm} tirage(s)` : 'non disponible',
       methodes: gameMethods(g.id).filter(m => m.id !== 'other').map(m => ({
-        id: m.id, nom: m.name, taux_de_depart: `1/${Math.round(oddsAt({ game: g.id, method: m.id, charm: false, opts: {} }, 0))}`,
+        id: m.id, nom: m.name, taux_de_depart: fmtOdds(oddsAt({ game: g.id, method: m.id, charm: false, opts: {} }, 0)),
         masquee: hidden.has(m.id) || undefined
       })),
       conseil: g.tip || undefined,
@@ -92,23 +132,26 @@ export const prioritesBanque = {
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();
     const { only, easier } = bankPriorities(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) });
+    /** @param {BankPriority & { best: HuntOption, masked?: boolean }} e */
     const fmt = e => ({
       pokemon: e.p.name,
       cle: e.p.key,
       objectif: !!s.wishlist[e.p.key] || undefined,
-      meilleur_ds_3ds: `${GAME_BY_ID[e.best.game]?.short} · ${e.best.label} · 1/${Math.round(e.best.odds)}`,
+      a_chasser: preEvolution(e.best)?.name,
+      meilleur_ds_3ds: `${GAME_BY_ID[e.best.game]?.short} · ${e.best.label} · ${fmtOdds(e.best.odds)}`,
       jeu_id: e.best.game,
       methode_id: e.best.cfg.method,
+      methode_masquee: e.masked || undefined,
       jeu_non_possede: e.notOwned || undefined,
-      meilleur_switch: e.switchBest ? `${GAME_BY_ID[e.switchBest.game]?.short} · 1/${Math.round(e.switchBest.odds)}`
-        : e.switchElsewhere ? `aucun dans ses jeux (possible dans ${GAME_BY_ID[e.switchElsewhere.game]?.short} · 1/${Math.round(e.switchElsewhere.odds)})` : 'aucun jeu Switch',
+      meilleur_switch: e.switchBest ? `${GAME_BY_ID[e.switchBest.game]?.short} · ${fmtOdds(e.switchBest.odds)}`
+        : e.switchElsewhere ? `aucun dans ses jeux (possible dans ${GAME_BY_ID[e.switchElsewhere.game]?.short} · ${fmtOdds(e.switchElsewhere.odds)})` : 'aucun jeu Switch',
       gain: Number.isFinite(e.gain) ? `×${Math.round(e.gain * 10) / 10}` : 'seul moyen'
     });
     return {
       jours_restants: bankDaysLeft(),
       seulement_ds_3ds: { total: only.length, pokemon: only.slice(0, limite).map(fmt) },
       bien_plus_faciles: { total: easier.length, pokemon: easier.slice(0, limite).map(fmt) },
-      a_savoir: 'Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch par d\'autres moyens (fossiles, raids, dons).'
+      a_savoir: '« a_chasser » : pré-évolution à chasser, puis à faire évoluer. Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch autrement (évènement, échange…).'
     };
   }
 };

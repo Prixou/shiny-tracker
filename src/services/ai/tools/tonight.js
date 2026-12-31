@@ -7,6 +7,7 @@ import { bestOptionsPrefs } from '../../../domain/settings.js';
 import { defaultPlatforms, tonightPlan, tonightSessions } from '../../../domain/tonight.js';
 import { countOf, fmtOdds, fmtPercent, formatDuration } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
+import { perEncounter, preEvolution } from './options.js';
 import { resolvePlatform } from './resolve.js';
 import { clampInt } from './validate.js';
 
@@ -49,17 +50,18 @@ export const ceSoir = {
           comment: label,
           reglages: activeOptions(cfg).join(', ') || undefined,
           taux: fmtOdds(best.option.odds),
+          pokemon_par_rencontre: perEncounter(best.option),
           chance: fmtPercent(best.chance),
           duree_moyenne: formatDuration(best.avgHours * HOUR, { short: true }),
           rythme: `${countOf(best.pace, unitOf(cfg))} par heure (${best.mine ? 'le sien' : 'estimation'})`,
           evenement_en_cours: event || undefined,
           avant_fermeture_banque: bank || undefined,
-          pokemon: items.slice(0, POKEMON_PER_SESSION).map(o => ({ cle: o.p.key, nom: o.p.name, objectif: o.wished || undefined })),
+          pokemon: items.slice(0, POKEMON_PER_SESSION).map(o => ({ cle: o.p.key, nom: o.p.name, a_chasser: preEvolution(o.option)?.name, objectif: o.wished || undefined })),
           autres_pokemon: Math.max(0, items.length - POKEMON_PER_SESSION) || undefined
         };
       }),
       a_savoir: sessions.length
-        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
+        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps (ou d\'un autre qui lui manque, quand le jeu tire l\'espèce au hasard). « a_chasser » : pré-évolution à chasser, puis à faire évoluer. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
         : 'Rien à chasser sur ces consoles dans ses jeux : propose d\'autres consoles, ou de compléter « Mes jeux » dans les Réglages.'
     };
   }

@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/tools/index.js';
 import { buildContext } from '../../src/services/ai/context.js';
-import { GAME_BY_ID } from '../../src/data/games.js';
+import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
 import { oddsAt } from '../../src/data/methods.js';
+import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
+import { bestOptions } from '../../src/domain/bestOptions.js';
+import { bestOptionsPrefs } from '../../src/domain/settings.js';
+import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 const NOW = Date.now();
@@ -145,7 +149,7 @@ describe('outils de l\'assistant', () => {
     });
 
     it('méthode que l\'app ne peut pas vérifier : acceptée, mais signalée au modèle et sur la carte', async () => {
-      const { out, actions } = await call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'swsh', methode: 'raid' });
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'swsh', methode: 'Soft Reset' });
       expect(out.confirmee).toBe(false);
       expect(out.a_savoir).toMatch(/pas confirmée/);
       expect(actions[0].confirmed).toBe(false);
@@ -160,6 +164,61 @@ describe('outils de l\'assistant', () => {
       await expect(call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy', methode: 'friend_safari' }, masked)).rejects.toThrow(/masqué/);
       const asked = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy', methode: 'friend_safari', demande_explicite: true }, masked);
       expect(asked.actions[0].cfg.method).toBe('friend_safari');
+    });
+
+    it('propose ce que l\'app propose, et rien d\'autre', async () => {
+      const data = await loadEncounters();
+      const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] } });
+      const wrong = [];
+      // Un échantillon du Pokédex, avec un fossile et un légendaire absents des Pokédex régionaux de DEPS et d'EB.
+      for (const p of MAIN_DEX.filter((x, i) => i % 40 === 0 || ['138', '150'].includes(x.key))) {
+        const { main, others } = bestOptions(p, data, bestOptionsPrefs(s.settings));
+        for (const g of GAMES.filter(x => x.dexes)) {
+          const app = [...main, ...others].find(o => o.game === g.id)?.cfg.method;
+          const card = await call('proposer_chasse', { pokemon: p.key, jeu: g.id }, s).then(r => r.actions[0].cfg.method, () => undefined);
+          if (card !== app) wrong.push(`${p.name}, ${g.id} : ${card} au lieu de ${app}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
+    it('Charme Chroma : compté seulement dans les jeux où l\'utilisateur l\'a', async () => {
+      const s = store({ settings: { charm: false, myGames: [], charmGames: { swsh: true }, hiddenMethods: [] } });
+      const rate = charm => `1/${Math.round(oddsAt({ game: 'swsh', method: 'masuda', opts: {}, charm }))}`;
+      const without = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'xy', methode: 'masuda' }, s);
+      expect(without.actions[0].cfg.charm).toBe(false);
+      expect(without.out).toMatchObject({ taux: rate(false), charme_chroma_compte: false });
+      const withCharm = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'swsh', methode: 'masuda' }, s);
+      expect(withCharm.out).toMatchObject({ taux: rate(true), charme_chroma_compte: true });
+    });
+
+    it('forme régionale : les lieux de la forme de base ne comptent pas', async () => {
+      await expect(call('proposer_chasse', { pokemon: 'Goupix d\'Alola', jeu: 'hgss', methode: 'wild' })).rejects.toThrow(/pas disponible/);
+      expect((await call('proposer_chasse', { pokemon: 'Goupix d\'Alola', jeu: 'usum' })).actions[0].key).toBe('37-alola');
+    });
+
+    it('Méga-Évolution : la chasse de son espèce, dans les jeux où elle existe', async () => {
+      const base = await call('proposer_chasse', { pokemon: 'Lucario', jeu: 'xy' });
+      const mega = await call('proposer_chasse', { pokemon: 'Méga-Lucario', jeu: 'xy' });
+      expect(mega.actions[0].cfg).toEqual(base.actions[0].cfg);
+      expect(mega.out.confirmee).toBe(true);
+      await expect(call('proposer_chasse', { pokemon: 'Méga-Lucario', jeu: 'swsh' })).rejects.toThrow(/pas disponible/);
+      const { out } = await call('meilleures_options', { pokemon: 'Méga-Lucario' });
+      expect(out.options.map(o => o.jeu_id)).toContain('xy');
+      expect(out.options.map(o => o.jeu_id)).not.toContain('swsh');
+      expect(out.a_savoir).toMatch(/Lucario/);
+    });
+
+    it('autre forme d\'une espèce : prévient qu\'elle n\'est pas partout', async () => {
+      const form = POKEDEX.find(p => p.variantKind === 'form' && isAvailableIn(p, 'sv') && p.canBreed);
+      const { out } = await call('proposer_chasse', { pokemon: form.key, jeu: 'sv', methode: 'masuda' });
+      expect(out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
+      expect((await call('meilleures_options', { pokemon: form.key })).out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
+    });
+
+    it('œufs sans Masuda : possibles pour tout Pokémon qui se reproduit', async () => {
+      const { out } = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'swsh', methode: 'egg' });
+      expect(out).toMatchObject({ methode_id: 'egg', confirmee: true });
     });
 
     it('jeu sans option connue : la méthode est demandée, pas devinée', async () => {
@@ -192,7 +251,7 @@ describe('outils de l\'assistant', () => {
       expect(out.sessions.length).toBeGreaterThan(0);
       for (const x of out.sessions) {
         expect(['3ds', 'gb']).toContain(GAME_BY_ID[x.jeu_id].platform);
-        expect(x.taux).toMatch(/^1\/\d+$/);
+        expect(x.taux).toMatch(/^1\/\d+(,\d)?$/);
         expect(x.chance).toMatch(/%$/);
         expect(x.pokemon.length).toBeGreaterThan(0);
       }
@@ -289,8 +348,8 @@ describe('outils de l\'assistant', () => {
       await expect(call('proposer_capture', { pokemon: 'Évoli', date: '2999-01-01' })).rejects.toThrow(/futur/);
       const lock = await call('proposer_capture', { pokemon: 'Zacian', jeu: 'swsh' });
       expect(lock.actions[0].warnings[0]).toMatch(/Shiny Lock/);
-      const absent = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'oras' });
-      expect(absent.actions[0].warnings[0]).toMatch(/pas dans ROSA/);
+      const absent = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'bdsp' });
+      expect(absent.actions[0].warnings[0]).toContain(`pas dans ${GAME_BY_ID.bdsp.short}`);
       const hunt = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'bw' });
       expect(hunt.actions[0].warnings[0]).toMatch(/Shiny trouvé/);
       expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);

@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it } from 'vitest';
+import { HuntCard } from '../../src/features/assistant/cards.jsx';
+import { NavContext } from '../../src/state/nav.jsx';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let unmount = null;
+afterEach(() => unmount?.());
+async function mount(action) {
+  const opened = [];
+  const box = document.createElement('div');
+  const root = createRoot(box);
+  const nav = /** @type {any} */ ({ openNewHunt: (key, cfg) => opened.push([key, cfg]), openPokemon: () => {} });
+  await act(async () => root.render(<NavContext.Provider value={nav}><HuntCard action={{ type: 'hunt', label: null, confirmed: true, ...action }} /></NavContext.Provider>));
+  unmount = () => act(async () => root.unmount());
+  const hunt = [...box.querySelectorAll('button')].find(b => b.textContent.trim() === 'Chasser');
+  return { box, opened, hunt };
+}
+const cfg = { game: 'xy', method: 'radar', opts: {}, charm: false };
+
+it('carte « Chasser » d\'une pré-évolution : c\'est elle qu\'on chasse, et la carte dit pourquoi', async () => {
+  const { box, opened, hunt } = await mount({ key: '64', evolveTo: '65', cfg });
+  expect(box.textContent).toContain('Kadabra');
+  expect(box.textContent).toMatch(/évoluer ensuite en Alakazam/);
+  await act(async () => hunt.click());
+  expect(opened).toEqual([['64', cfg]]);
+});
+
+it('carte ordinaire : rien de plus', async () => {
+  const { box } = await mount({ key: '65', cfg });
+  expect(box.textContent).not.toMatch(/évoluer/);
+});
