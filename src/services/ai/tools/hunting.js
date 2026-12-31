@@ -55,7 +55,7 @@ function aboutOptions(p, species, { mine, others }) {
   return [
     aboutForm(p, species),
     !mine.length && (others.length ? 'Aucune option dans ses jeux.'
-      : whyNoHunt(species) || 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste un évènement, un échange ou l\'évolution d\'un autre shiny.')
+      : whyNoHunt(species) || 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste une distribution, ou l\'évolution d\'un autre shiny.')
   ].filter(Boolean).join(' ') || undefined;
 }
 
@@ -156,7 +156,7 @@ export const prioritesBanque = {
       jours_restants: bankDaysLeft(),
       seulement_ds_3ds: { total: only.length, pokemon: only.slice(0, limite).map(fmt) },
       bien_plus_faciles: { total: easier.length, pokemon: easier.slice(0, limite).map(fmt) },
-      a_savoir: '« a_chasser » : pré-évolution à chasser, puis à faire évoluer. « versions » : les seules versions du jeu où il se trouve. Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch autrement (évènement, échange…).'
+      a_savoir: '« a_chasser » : pré-évolution à chasser, puis à faire évoluer. « versions » : les seules versions du jeu où il se trouve. Calcul fait avec les données de lieux de l\'app : certains Pokémon peuvent aussi s\'obtenir sur Switch autrement (évènement, distribution…).'
     };
   }
 };

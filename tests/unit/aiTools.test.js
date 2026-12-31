@@ -443,4 +443,17 @@ describe('outils de l\'assistant', () => {
     expect(ctx).toMatch(/Pas de Pokémon GO\./);
     expect(buildContext(store(), '')).toMatch(/pas accès au web/);
   });
+
+  it('mêmes règles de collection que les écrans : à son ID, sans échange, Pokémon GO à part, distribution provisoire', async () => {
+    const ctx = buildContext(store(), '');
+    expect(ctx).toMatch(/shiny doit porter l'ID de l'utilisateur.*ne conseille pas d'échange/);
+    expect(ctx).toMatch(/Shiny Lock reçu par distribution.*« provisoire »/);
+    expect(ctx).toMatch(/Pokémon GO.*living dex/);
+    // Aucun outil ne suggère l'inverse.
+    expect(JSON.stringify(TOOL_DEFS)).not.toMatch(/échange/);
+    const none = await call('meilleures_options', { pokemon: 'Méga-Zygarde' });
+    expect(none.out.a_savoir).toMatch(/aucune façon de le chasser/);
+    expect(none.out.a_savoir).not.toMatch(/échange/);
+    expect((await call('priorites_banque', {})).out.a_savoir).not.toMatch(/échange/);
+  });
 });
