@@ -18,6 +18,12 @@ const LURE = { id: 'lure', label: 'Parfum actif', short: 'Parfum', type: 'toggle
 /** @type {MethodOption} */
 const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherche', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']] };
 
+// Poké Radar de DEPS : taux (1/x) à chaque longueur de chaîne, de 0 à 40. Table du jeu, publiée par Nintendo Wire et Game8.
+const BDSP_RADAR = [
+  4096, 3855, 3640, 3449, 3277, 3121, 2979, 2849, 2731, 2621, 2521, 2427, 2341, 2259, 2185, 2114, 2048, 1986, 1927, 1872,
+  1820, 1771, 1724, 1680, 1638, 1598, 1560, 1524, 1489, 1456, 1310, 1285, 1260, 1236, 1213, 1192, 993, 799, 400, 200, 99
+];
+
 // Navi-Dex : chance propre au niveau de recherche (6 points par niveau jusqu'à 100, 2 jusqu'à 200, puis 1), sur 10 000.
 const searchChance = level => Math.ceil((6 * Math.min(level, 100) + 2 * Math.min(Math.max(level - 100, 0), 100) + Math.max(level - 200, 0)) / 100) / 10000;
 // Tirages en plus, en moyenne : +5 à la 50e rencontre de la chaîne et +10 à la 100e, +4 dans 4 % des cas.
@@ -89,10 +95,10 @@ const TABLE = [
   {
     id: 'radar', name: 'Poké Radar', icon: '📡', unit: 'rencontres', chain: 40, chainName: 'chaîne',
     p: x => {
-      const p4 = 1 / (8200 - 200 * Math.min(x.c, 40));
-      return addRolls(x.gen === 4 ? p4 : Math.min(1, 2 * p4), x.base, x.charm);
+      const c = Math.min(x.c, 40);
+      return addRolls(x.gen === 8 ? 1 / BDSP_RADAR[c] : (x.gen === 4 ? 1 : 2) / (8200 - 200 * c), x.base, x.charm);
     },
-    note: 'Le taux augmente jusqu\'à une chaîne de 40 (1/200 en Gen 4, environ 1/99 ensuite).'
+    note: 'Le taux monte à chaque rencontre de la chaîne, surtout entre 35 et 40, puis ne bouge plus.'
   },
   { id: 'chain_fishing', name: 'Pêche à la chaîne', icon: '🎣', unit: 'prises', chain: 20, chainName: 'chaîne', p: x => roll(x.base, 1 + 2 * Math.min(x.c, 20) + x.charm), note: '+2 tirages par prise consécutive, jusqu\'à 20.' },
   { id: 'friend_safari', name: 'Safari des Amis', icon: '🌳', unit: 'rencontres', p: x => roll(x.base, 5 + x.charm) },

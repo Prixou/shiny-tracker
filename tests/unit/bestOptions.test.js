@@ -127,7 +127,7 @@ describe('règles propres à chaque jeu', () => {
     const lapras = huntOptions(getPokemon('131'), data, {}, { all: true }).find(o => o.game === 'xy' && o.cfg.method === 'reset');
     expect(lapras.cfg.opts.gift).toBe(true);
     expect(Math.round(lapras.odds)).toBe(4096);
-    expect(Math.round(option('16', 'bdsp').odds)).toBe(100); // Radar : 1/99, avec ou sans Charme
+    expect(Math.round(option('16', 'bdsp').odds)).toBe(99); // Radar : 1/99, avec ou sans Charme
   });
 
   it('Ultra-Brèches : la couleur, et un taux sans rapport avec le reste', () => {

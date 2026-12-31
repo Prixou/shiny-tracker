@@ -86,10 +86,12 @@ describe('méthodes à chaîne et reproduction', () => {
     odds({ game: 'xy', method: 'masuda' }).toBe(683);
     odds({ game: 'sv', method: 'masuda', charm: true }).toBe(512);
   });
-  it('Poké Radar à 40 : 1/200 en Gen 4, environ 1/99 ensuite', () => {
-    odds({ game: 'dpp', method: 'radar' }, 40).toBe(200);
-    odds({ game: 'xy', method: 'radar' }, 40).toBe(99);
-    odds({ game: 'bdsp', method: 'radar', charm: true }, 40).toBe(99);
+  it('Poké Radar : 1/200 à 40 en Gen 4, 1/100 dans X / Y, et la table du jeu à chaque chaîne dans DEPS', () => {
+    const at = (game, chain, charm = false) => Math.round(raw({ game, method: 'radar', charm }, chain));
+    expect([at('dpp', 40), at('xy', 40)]).toEqual([200, 100]);
+    expect([0, 10, 20, 30, 35, 36, 37, 38, 39, 40, 41].map(c => at('bdsp', c))).toEqual([4096, 2521, 1820, 1310, 1192, 993, 799, 400, 200, 99, 99]);
+    expect(at('bdsp', 40, true)).toBe(99);
+    for (const game of ['dpp', 'xy', 'bdsp']) for (let c = 1; c <= 40; c++) expect(at(game, c), `${game}, chaîne ${c}`).toBeLessThan(at(game, c - 1));
   });
   it('Navi-Dex : selon le niveau de recherche', () => {
     const at = (level, charm = false) => Math.round(raw({ game: 'oras', method: 'dexnav', charm, opts: { level } }));
