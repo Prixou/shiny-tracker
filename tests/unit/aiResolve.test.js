@@ -1,8 +1,32 @@
 import { describe, it, expect } from 'vitest';
+import { resolveOne } from '../../src/services/ai/tools/lookup.js';
 import { resolveBall, resolveGame, resolveMethod, resolvePlatform, resolveRegion, resolveType } from '../../src/services/ai/tools/resolve.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { gameMethods } from '../../src/data/methods.js';
 import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../src/data/constants.js';
+import { POKEDEX } from '../../src/data/pokedex.js';
+
+describe('assistant : Pokémon nommé', () => {
+  it('chaque Pokémon se retrouve par sa clé et par son nom', () => {
+    for (const p of POKEDEX) for (const name of [p.key, p.name, p.name.toUpperCase()]) expect(resolveOne(name).key, name).toBe(p.key);
+  });
+
+  it.each([
+    ['Pikachu mâle', '25'], ['Pikachu ♂', '25'], ['Pikachu femelle', '25-f'], ['Nidoran mâle', '32'], ['Nidoran femelle', '29'], ['Paragruel mâle', '902'],
+    ['Gardevoir femelle', '282'], ['male Gardevoir', '282'], ['charizard', '6'], ['#25', '25'], ['Raichu Alola', '26-alola'], ['Méga-Dracaufeu X', 'v-charizard-mega-x']
+  ])('« %s »', (name, key) => expect(resolveOne(name).key).toBe(key));
+
+  it('plusieurs Pokémon possibles : l\'erreur les cite avec leur clé, 6 au plus', () => {
+    expect(() => resolveOne('Tauros de Paldea')).toThrow(/Pokémon à préciser : « Tauros de Paldea » peut être 128-paldea-aqua \(.+\), 128-paldea-blaze \(.+\), 128-paldea-combat \(.+\)\./);
+    expect(() => resolveOne('Nidoran')).toThrow('29 (Nidoran♀), 32 (Nidoran♂)');
+    expect(() => resolveOne('Méga-Dracaufeu')).toThrow('v-charizard-mega-x (Méga-Dracaufeu X), v-charizard-mega-y (Méga-Dracaufeu Y)');
+    expect(() => resolveOne('Charmilly Fraise')).toThrow(/peut être (v-alcremie-[\w-]+ \([^)]+\), ){5}v-alcremie-[\w-]+ \([^)]+\) et \d+ autres\./);
+  });
+
+  it('aucun Pokémon', () => {
+    for (const name of ['', 'Digimon', 'Digimon femelle']) expect(() => resolveOne(name), name).toThrow(/Pokémon introuvable/);
+  });
+});
 
 describe('assistant : noms compris par les outils', () => {
   it('chaque jeu se retrouve par identifiant, nom, abrégé et version', () => {

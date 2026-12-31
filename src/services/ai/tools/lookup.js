@@ -1,4 +1,5 @@
 // Recherche et descriptions partagées par les outils de l'assistant.
+/** @import { Pokemon } from '../../../data/pokedex.js' */
 import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
@@ -6,34 +7,76 @@ import { REGION_BY_ID, TYPE_BY_ID } from '../../../data/constants.js';
 import { huntTotal, huntOdds, huntChance, huntElapsed } from '../../../domain/hunt.js';
 import { searchPokemon } from '../../../domain/search.js';
 import { normalize } from '../../../lib/text.js';
-import { fmtOdds, formatDuration } from '../../../lib/format.js';
+import { countOf, fmtOdds, formatDuration } from '../../../lib/format.js';
 
 export const regionName = id => REGION_BY_ID[id]?.name || id;
 export const typeNames = types => types.map(t => TYPE_BY_ID[t]?.name || t);
 
-/** Retrouve un Pokémon à partir d'un nom (FR ou EN), d'un numéro ou d'une clé interne. */
-export function findPokemon(query, { all = false } = {}) {
-  const q = String(query ?? '').trim();
-  if (!q) return [];
-  const direct = getPokemon(q);
-  if (direct) return [direct];
-  const pool = all ? POKEDEX : MAIN_DEX;
-  if (/^#?\d+$/.test(q)) {
-    const id = Number(q.replace('#', ''));
-    return pool.filter(p => p.id === id).slice(0, 5);
-  }
-  const n = normalize(q);
-  const exact = pool.filter(p => normalize(p.name) === n || normalize(p.enName) === n);
-  if (exact.length) return exact.slice(0, 5);
-  return searchPokemon(pool, q).slice(0, 5);
+const SEX_WORDS = /** @type {Map<string, 'm' | 'f'>} */ (new Map([['♀', 'f'], ['femelle', 'f'], ['female', 'f'], ['♂', 'm'], ['male', 'm']]));
+
+/**
+ * Nom et sexe dits ensemble : « Gardevoir femelle » donne « gardevoir » et « f ».
+ * @param {string} query
+ * @returns {{ name: string, sex: 'm' | 'f' | undefined }}
+ */
+export function splitSex(query) {
+  const words = normalize(query).replace(/[♀♂]/g, ' $&').split(' ');
+  return { name: words.filter(w => !SEX_WORDS.has(w)).join(' '), sex: SEX_WORDS.get(words.find(w => SEX_WORDS.has(w))) };
 }
 
-/** Un seul Pokémon, ou une erreur explicite pour le modèle. */
-export const resolveOne = query => {
-  const [p] = findPokemon(query, { all: true });
-  if (!p) throw new Error(`Pokémon introuvable : « ${query} ». Utilise chercher_pokemon pour trouver la bonne clé.`);
-  return p;
-};
+/**
+ * Pokémon désignés par leur clé, leur numéro (l'espèce d'abord) ou leur nom exact, français ou anglais.
+ * @param {string} q
+ * @param {Pokemon[]} pool
+ * @returns {Pokemon[]}
+ */
+function named(q, pool) {
+  const direct = getPokemon(q);
+  if (direct) return [direct];
+  if (/^#?\d+$/.test(q)) return pool.filter(p => p.id === Number(q.replace('#', '')));
+  const n = normalize(q);
+  const found = pool.filter(p => normalize(p.name) === n || normalize(p.enName) === n);
+  // « Zarbi ? » et « Zarbi ! » ne se distinguent de « Zarbi » que par leur ponctuation.
+  const typed = s => s.toLowerCase().replace(/\s/g, '');
+  const same = found.filter(p => typed(p.name) === typed(q));
+  return same.length ? same : found;
+}
+
+/**
+ * @param {string} query
+ * @param {Pokemon[]} pool
+ * @returns {{ found: Pokemon[], sure: boolean }} `sure` : le premier est celui demandé, les autres ne sont que ses formes.
+ */
+function look(query, pool) {
+  const q = String(query ?? '').trim();
+  if (!q) return { found: [], sure: false };
+  const exact = named(q, pool);
+  if (exact.length) return { found: exact, sure: true };
+  const found = searchPokemon(pool, q);
+  // Peu de femelles ont leur propre fiche : pour les autres, le sexe ne change pas le Pokémon.
+  const { name, sex } = splitSex(q);
+  return found.length || !sex ? { found, sure: false } : look(name, pool);
+}
+
+/** Retrouve un Pokémon à partir d'un nom (FR ou EN), d'un numéro ou d'une clé interne. */
+export const findPokemon = (query, { all = false } = {}) => look(query, all ? POKEDEX : MAIN_DEX).found.slice(0, 5);
+
+/** Pokémon cités au plus quand un nom peut en désigner plusieurs. */
+const MAX_CITED = 6;
+
+/**
+ * Un seul Pokémon, ou une erreur explicite pour le modèle : introuvable, ou plusieurs à départager.
+ * @param {string} query
+ * @returns {Pokemon}
+ */
+export function resolveOne(query) {
+  const { found, sure } = look(query, POKEDEX);
+  if (!found.length) throw new Error(`Pokémon introuvable : « ${query} ». Utilise chercher_pokemon pour trouver la bonne clé.`);
+  if (sure || found.length === 1) return found[0];
+  const cited = found.slice(0, MAX_CITED).map(p => `${p.key} (${p.name})`).join(', ');
+  const others = found.length > MAX_CITED ? ` et ${countOf(found.length - MAX_CITED, 'autres')}` : '';
+  throw new Error(`Pokémon à préciser : « ${query} » peut être ${cited}${others}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
+}
 
 /** Fiche courte d'un Pokémon, avec l'état de la collection. */
 export function describePokemon(p, s) {
