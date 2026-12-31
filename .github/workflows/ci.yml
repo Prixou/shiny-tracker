@@ -2,8 +2,7 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call: # lancé aussi avant chaque mise en ligne (deploy.yml)
   workflow_dispatch:
 
 permissions:
@@ -15,11 +14,12 @@ concurrency:
 
 jobs:
   tests:
+    name: Code, types et tests unitaires
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -29,15 +29,31 @@ jobs:
         run: npm run typecheck
       - name: Tests unitaires
         run: npm test
+
+  ecrans:
+    name: Écrans de téléphone (${{ matrix.partie }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Navigateur des tests mobiles
         run: npx playwright install --with-deps chromium
-      - name: Tests de bout en bout (écran de téléphone)
-        run: npm run test:e2e
+      - name: Tests de bout en bout
+        run: npm run test:e2e -- --shard=${{ matrix.partie }}/3
       - name: Rapport en cas d'échec
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: rapport-playwright
+          name: rapport-playwright-${{ matrix.partie }}
           path: |
             playwright-report
             test-results
