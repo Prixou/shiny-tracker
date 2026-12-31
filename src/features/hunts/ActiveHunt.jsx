@@ -81,7 +81,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
       <IdleNotice hunt={hunt} />
 
-      <CountButton onCount={plus} onTakeBack={minus} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
+      <CountButton onCount={plus} onTakeBack={minus} hasNotice={!!hunt.idleMs} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
         {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">Phase {hunt.phases.length + 1}</span>}
         {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, même avec un texte agrandi. */}
         <span key={bump} style={{ '--chars': count.length }}
