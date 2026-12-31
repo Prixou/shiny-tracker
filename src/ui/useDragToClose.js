@@ -13,6 +13,8 @@ const SLIDE = 180;
  */
 export function useDragToClose(panelRef, onClose) {
   const drag = useRef(/** @type {{ id: number, y: number, at: number, dy: number } | null} */ (null));
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const move = (dy, animated) => {
     const panel = panelRef.current;
@@ -28,7 +30,11 @@ export function useDragToClose(panelRef, onClose) {
     const speed = d.dy / Math.max(1, e.timeStamp - d.at);
     if (e.type === 'pointerup' && (d.dy > FAR || (d.dy > 24 && speed > FAST))) {
       move('100%', true);
-      setTimeout(onClose, SLIDE);
+      setTimeout(() => {
+        onCloseRef.current();
+        // Fermeture refusée (choix obligatoire) : le panneau revient.
+        setTimeout(() => move(0, true), SLIDE);
+      }, SLIDE);
     } else {
       move(0, true);
     }

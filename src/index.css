@@ -45,6 +45,8 @@ button, a, [role="button"], input, select, textarea, label { touch-action: manip
 button { cursor: pointer; -webkit-user-select: none; user-select: none; }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 :focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+/* Panneau qui reçoit le focus à l'ouverture : ce n'est pas un bouton, pas de contour. */
+[tabindex="-1"]:focus-visible { outline: none; }
 img { -webkit-user-drag: none; }
 
 @media (prefers-reduced-motion: reduce) {
