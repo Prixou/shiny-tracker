@@ -9,6 +9,7 @@ import { personalPace } from '../../domain/pace.js';
 import { TONIGHT_HOURS, TONIGHT_PLATFORMS, defaultPlatforms, rankTonight, tonightSessions, tonightSteps } from '../../domain/tonight.js';
 import { useSteps } from '../../lib/useSteps.js';
 import { Sheet, Segmented, Field, RetryNotice } from '../../ui/index.js';
+import SpareEvolutions from './SpareEvolutions.jsx';
 import TonightSession from './TonightSession.jsx';
 
 const PLATFORM_LABELS = { switch: 'Switch', '3ds': '3DS', ds: 'DS', gba: 'GBA' };
@@ -60,6 +61,8 @@ export default function TonightSheet({ onClose }) {
           Classé par chance de trouver le shiny dans ce temps, au meilleur taux de tes jeux et à ton rythme (sinon un rythme moyen).
           Bonus&nbsp;: évènements en cours, objectifs ⭐ et shiny à chasser avant la fermeture de la Banque. Touche un Pokémon pour lancer la chasse.
         </p>
+
+        <SpareEvolutions />
 
         {data?.error && <RetryNotice onRetry={data.retry}>Suggestions indisponibles&nbsp;: les lieux n'ont pas pu se charger.</RetryNotice>}
         {!sessions && !data?.error && <div className="py-10 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Calcul des suggestions" /></div>}

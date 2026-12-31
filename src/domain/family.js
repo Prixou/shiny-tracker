@@ -27,6 +27,16 @@ export function ancestorsOf(p) {
   return out;
 }
 
+/**
+ * Évolutions directes d'un Pokémon. Une femelle au physique différent donne la femelle de son évolution.
+ * @param {Pokemon | null | undefined} p
+ * @returns {Pokemon[]}
+ */
+export function evolutionsOf(p) {
+  if (!p || (p.isVariant && p.variantKind !== 'gender')) return [];
+  return (CHILDREN.get(placeKey(p)) || []).map(key => (p.isVariant && getPokemon(`${key}-f`)) || getPokemon(key));
+}
+
 /** Un membre de la lignée, à partir de ce stade, se reproduit-il dans ce jeu ? */
 const breedsIn = (key, gameId) => {
   const p = getPokemon(key);

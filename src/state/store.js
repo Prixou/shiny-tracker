@@ -146,6 +146,25 @@ function createActions(set, get, { now, onReset }) {
       commit(null, s => ({ catches: s.catches.map(c => (c.id === id ? { ...c, ...patch, updatedAt: now() } : c)) }));
     },
     /**
+     * L'exemplaire a évolué dans le jeu : il compte désormais pour son évolution, qui a une autre place dans les boîtes HOME.
+     * @param {string} id
+     * @param {string} key Clé de l'évolution.
+     */
+    evolveCatch(id, key) {
+      const from = getPokemon(get().catches.find(c => c.id === id)?.key);
+      const to = getPokemon(key);
+      if (!from || !to) return;
+      commit(`${from.name} a évolué en ${to.name} ✨`, s => ({
+        catches: s.catches.map(c => {
+          if (c.id !== id) return c;
+          const next = { ...c, key: to.key, updatedAt: now() };
+          delete next.boxed;
+          return next;
+        }),
+        wishlist: dropWish(s.wishlist, to.key)
+      }));
+    },
+    /**
      * @param {string} id
      * @param {string} [label]
      */

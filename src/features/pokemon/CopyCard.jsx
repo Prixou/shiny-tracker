@@ -8,6 +8,7 @@ import { catchRatio, getLuckTier } from '../../domain/luck.js';
 import { countOf, fmtOdds, formatDate, formatDuration } from '../../lib/format.js';
 import { BallIcon } from '../../ui/index.js';
 import CaptureForm from './CaptureForm.jsx';
+import { EvolveCopy } from './Evolution.jsx';
 
 /**
  * Un exemplaire capturé : résumé, chance, détails modifiables.
@@ -56,6 +57,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
             </p>
           )}
           <CaptureForm value={copy} suggestedOdds={suggestedOdds(copy, settings)} onChange={patch => updateCatch(copy.id, detailsPatch(copy, patch, settings))} />
+          <EvolveCopy copy={copy} />
           <button onClick={() => removeCatch(copy.id)} className="btn-ghost w-full text-rose-300"><Trash2 className="w-4 h-4" /> Supprimer cet exemplaire</button>
         </div>
       )}

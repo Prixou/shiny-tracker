@@ -89,8 +89,8 @@ test('Tirage : la chasse s\'ouvre dans le jeu choisi, avec sa meilleure méthode
 });
 
 test('Tirage : ni région vide, ni Pokémon impossible à chasser, listes lisibles en entier', async ({ page, seed }) => {
-  // Arceus et Mew : Fabuleux, aucune chasse possible. Un ancien filtre « Génération 10 » ne bloque plus le tirage.
-  await seed({ wishlist: { 151: true, 493: true, 433: true }, ui: { randomOpts: { pool: 'wish', region: 'gen10' } } });
+  // Jirachi et Mew : Fabuleux, aucune chasse possible. Un ancien filtre « Génération 10 » ne bloque plus le tirage.
+  await seed({ wishlist: { 151: true, 385: true, 433: true }, ui: { randomOpts: { pool: 'wish', region: 'gen10' } } });
   await openTool(page, 'Tirage');
   const region = page.getByLabel('Région');
   const type = page.getByLabel('Type');

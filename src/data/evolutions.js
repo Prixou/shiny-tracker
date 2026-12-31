@@ -78,7 +78,7 @@ const WHITE_BASCULIN = 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, 
  * @param {string} gameId
  * @returns {boolean}
  */
-export const wildEvolvesIn = (key, gameId) => !(key === '902' && gameId === 'sv');
+export const wildEvolvesIn = (key, gameId) => key !== '902' || gameId === 'pla';
 
 /**
  * Condition à connaître avant de chasser une pré-évolution (null : aucune).

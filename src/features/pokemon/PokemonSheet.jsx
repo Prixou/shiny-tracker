@@ -10,6 +10,7 @@ import { GAME_BY_ID, isLockedIn } from '../../data/games.js';
 import { fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import CopyCard from './CopyCard.jsx';
+import { SpareNotice } from './Evolution.jsx';
 import PokemonHero from './PokemonHero.jsx';
 import { useRemoveCopies } from './useRemoveCopies.js';
 import BoxPlace from '../boxes/BoxPlace.jsx';
@@ -93,6 +94,8 @@ function PokemonDetails({ p, onClose }) {
           <Timer className="w-4 h-4" /> Chasser
         </button>
       </div>
+
+      {copies.every(c => c.provisional) && <SpareNotice p={p} />}
 
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5">
         {lists.map(l => {
