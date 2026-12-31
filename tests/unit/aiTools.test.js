@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/tools/index.js';
 import { buildContext } from '../../src/services/ai/context.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
@@ -6,12 +6,17 @@ import { GUIDES } from '../../src/data/guides.js';
 import { oddsAt } from '../../src/data/odds.js';
 import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
+import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
-const NOW = Date.now();
+// Avant la fermeture de la Banque, quelle que soit la date du jour.
+const NOW = new Date('2026-12-10T19:00:00').getTime();
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: NOW }); });
+afterEach(() => { vi.useRealTimers(); });
+
 const store = (patch = {}) => ({
   shinies: { 25: { key: '25' } },
   catchesByKey: { 25: [{}, {}] },
@@ -118,6 +123,14 @@ describe('outils de l\'assistant', () => {
     expect(out.jours_restants).toBeGreaterThanOrEqual(0);
     expect(out.seulement_ds_3ds.pokemon.length).toBeLessThanOrEqual(3);
     expect(out.seulement_ds_3ds.total).toBeGreaterThan(0);
+  });
+
+  it('priorites_banque après la fermeture : plus aucune chasse « avant », et la réponse le dit', async () => {
+    vi.setSystemTime(BANK_DEADLINE - 1000);
+    expect((await call('priorites_banque', { limite: 1 })).out).not.toHaveProperty('fermee');
+    vi.setSystemTime(BANK_DEADLINE);
+    const { out } = await call('priorites_banque', { limite: 1 });
+    expect(out).toEqual({ fermee: true, message: expect.stringMatching(/a fermé le 25 février 2027/) });
   });
 
   it('valident les arguments', async () => {

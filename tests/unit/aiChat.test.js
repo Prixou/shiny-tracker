@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { buildContext, fingerprints, stateLines, stateNote } from '../../src/services/ai/context.js';
 import { cutTurn, finishTurn, MAX_NATIVE, openChat, patchItem, renewReason, rewind, startTurn } from '../../src/services/ai/chat.js';
 import { loadChat, restoreChat, saveChat } from '../../src/services/ai/chatStorage.js';
@@ -39,6 +40,14 @@ describe('assistant : état de l\'app joint aux questions', () => {
     const note = stateNote(sent, stateLines(s, 'Je joue le soir', DAY1));
     expect(note).toMatch(/Collection shiny : 2\//);
     expect(note).not.toMatch(/Nous sommes/);
+  });
+
+  it('fermeture de la Banque : la conversation ouverte avant apprend qu\'elle est passée', () => {
+    const at = time => stateLines(state(), 'Je joue le soir', new Date(time));
+    expect(buildContext(state(), '', { now: DAY1 })).toMatch(/La Banque Pokémon ferme le 25 février 2027.*appelle priorites_banque/);
+    expect(stateNote(sent, at(BANK_DEADLINE - 1000))).not.toMatch(/La Banque Pokémon/);
+    expect(stateNote(sent, at(BANK_DEADLINE))).toMatch(/La Banque Pokémon a fermé le 25 février 2027/);
+    expect(buildContext(state(), '', { now: new Date(BANK_DEADLINE) })).not.toMatch(/La Banque Pokémon ferme|priorites_banque/);
   });
 
   it('profil changé puis effacé', () => {

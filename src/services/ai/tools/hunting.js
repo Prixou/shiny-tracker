@@ -9,7 +9,7 @@ import { oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
-import { EXCLUSIVE_NOTES, bankDaysLeft, bankSteps, homeTransfer } from '../../../domain/bank.js';
+import { BANK_DEADLINE_SHORT, EXCLUSIVE_NOTES, bankDaysLeft, bankOpen, bankSteps, homeTransfer } from '../../../domain/bank.js';
 import { whyNoHunt } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { spreadSteps } from '../../../lib/steps.js';
@@ -131,6 +131,9 @@ export const prioritesBanque = {
     properties: { limite: { type: 'integer', description: 'Nombre maximum par catégorie (15 par défaut, 50 au plus)' } }
   },
   async run(args, { s }) {
+    if (!bankOpen()) {
+      return { fermee: true, message: `La Banque Pokémon a fermé le ${BANK_DEADLINE_SHORT} : plus rien n'est à chasser avant. Un shiny DS, 3DS ou Console virtuelle ne peut plus aller dans Pokémon HOME, il reste dans son jeu.` };
+    }
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();
     // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.

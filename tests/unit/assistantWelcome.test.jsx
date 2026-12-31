@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { Suggestions } from '../../src/features/assistant/Welcome.jsx';
 import { StoreProvider } from '../../src/state/StoreProvider.jsx';
 import { createAppStore } from '../../src/state/store.js';
@@ -9,16 +10,28 @@ import { createAppStore } from '../../src/state/store.js';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let unmount = null;
-afterEach(() => unmount?.());
-/** Questions proposées, sans les espaces insécables. */
-async function questions(wishlist = {}) {
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T19:00:00') }); });
+afterEach(async () => {
+  await unmount?.();
+  vi.useRealTimers();
+});
+
+const plain = text => text.replace(/\u00a0/g, ' ').trim();
+/** Affiche des éléments de l'app et renvoie leur boîte. */
+async function show(children, patch = {}) {
+  await unmount?.();
   const store = createAppStore();
-  store.setState({ wishlist });
+  store.setState(patch);
   const box = document.createElement('div');
   const root = createRoot(box);
-  await act(async () => root.render(<StoreProvider store={store}><Suggestions onAsk={() => {}} online /></StoreProvider>));
+  await act(async () => root.render(<StoreProvider store={store}>{children}</StoreProvider>));
   unmount = () => act(async () => root.unmount());
-  return [...box.querySelectorAll('button')].map(b => b.textContent.replace(/\u00a0/g, ' '));
+  return { box, store };
+}
+/** Questions proposées à l'accueil. */
+async function questions(wishlist = {}) {
+  const { box } = await show(<Suggestions onAsk={() => {}} online />, { wishlist });
+  return [...box.querySelectorAll('button')].map(b => plain(b.textContent));
 }
 
 it('objectif à chasser : une variante compte, pas un Shiny Lock', async () => {
@@ -26,4 +39,13 @@ it('objectif à chasser : une variante compte, pas un Shiny Lock', async () => {
   // Zacian (n° 888) ne se chasse nulle part : l'objectif suivant.
   expect(await questions({ 888: true, 921: true })).toContain('Comment obtenir Pohm shiny le plus facilement ?');
   expect(await questions({ 888: true })).toContain('Quel est le shiny le plus facile qu\'il me manque ?');
+});
+
+it('fermeture de la Banque : la question n\'est plus proposée après', async () => {
+  const bank = expect.stringMatching(/avant la fermeture de la Banque/);
+  expect(await questions()).toContainEqual(bank);
+  vi.setSystemTime(BANK_DEADLINE);
+  const after = await questions();
+  expect(after).not.toContainEqual(bank);
+  expect(after).toHaveLength(3);
 });
