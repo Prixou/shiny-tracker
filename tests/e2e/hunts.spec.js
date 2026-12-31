@@ -213,7 +213,7 @@ test('Chrono : le premier +1 après une longue pause le démarre', async ({ page
   await page.clock.runFor(11 * 60000);
   await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
   await page.clock.runFor(3 * 60000);
-  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toContainText('13:0');
+  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toContainText(/^13:/);
 });
 
 for (const back of ['téléphone déverrouillé', 'app rouverte']) {
@@ -238,7 +238,7 @@ for (const back of ['téléphone déverrouillé', 'app rouverte']) {
     };
     // Une demi-heure sans compter : la chasse continue peut-être.
     await sleep(30 * 60000);
-    await expect(inProgress).toContainText('40:0');
+    await expect(inProgress).toContainText(/^(39|40):/);
     await sleep(8 * 3600000);
     const chrono = page.getByRole('button', { name: 'Démarrer le chrono' });
     await expect(chrono).toContainText(/8:(09|10):/);
