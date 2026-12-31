@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAppUpdate, holdReload, isHeld } from '../../src/lib/appUpdate.js';
+import { canReload, createAppUpdate, holdReload, isHeld } from '../../src/lib/appUpdate.js';
 
 const HOUR = 60 * 60_000;
 
@@ -84,6 +84,15 @@ describe('recherche d\'une nouvelle version', () => {
     await app.check();
     expect(app.getStatus()).toBeNull();
   });
+});
+
+it('écran disparu : on recharge si la nouvelle version est à portée, en ligne ou déjà installée, et une seule fois', () => {
+  const page = { isOnline: true, status: 'current', reloadedAt: 0, now: HOUR };
+  expect(canReload(page)).toBe(true);
+  expect(canReload({ ...page, reloadedAt: HOUR - 5000 })).toBe(false); // le fichier manque aussi dans la nouvelle version
+  for (const status of [null, 'idle', 'checking', 'current', 'failed']) expect(canReload({ ...page, isOnline: false, status }), status).toBe(false);
+  expect(canReload({ ...page, isOnline: false, status: 'ready' })).toBe(true);
+  expect(canReload({ ...page, isOnline: false, status: 'ready', reloadedAt: HOUR - 5000 })).toBe(false);
 });
 
 describe('rechargement automatique retenu', () => {

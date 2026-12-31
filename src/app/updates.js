@@ -1,5 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
-import { appUpdate, isHeld } from '../lib/appUpdate.js';
+import { appUpdate, canReload, isHeld } from '../lib/appUpdate.js';
 import { getRemoteState } from '../lib/mediaRemote.js';
 import { keepFirstImages } from './firstImages.js';
 import { moveOldImages } from './imageCache.js';
@@ -9,8 +9,6 @@ import { moveOldImages } from './imageCache.js';
 // quand l'app passe en arrière-plan, sauf si quelque chose d'en cours serait perdu (voir isBusy).
 
 const RELOADED_KEY = 'shp:reloaded-at';
-/** Deux rechargements automatiques de suite : le fichier manque vraiment, on laisse l'écran d'erreur s'afficher. */
-const RETRY_AFTER = 20_000;
 /** Laisse d'abord s'afficher les images de l'écran d'accueil. */
 const MOVE_IMAGES_AFTER = 4_000;
 
@@ -42,16 +40,15 @@ function updateInstalled() {
 
 let placesFailed = false;
 /**
- * Un écran chargé à la demande a disparu du serveur (nouvelle version publiée pendant que l'app est ouverte) :
- * on recharge une fois pour prendre la nouvelle version. Hors ligne, recharger n'aiderait pas.
+ * Un écran chargé à la demande a disparu (nouvelle version publiée ou installée pendant que l'app est ouverte) :
+ * on recharge une fois pour prendre la nouvelle version.
  * Lieux de capture : l'écran propose déjà de réessayer, on ne recharge que si le nouvel essai échoue aussi.
  * @param {Event & { payload?: Error }} e
  */
 function onMissingFile(e) {
-  if (!navigator.onLine) return;
   if (!placesFailed && /\/encounters-/.test(e.payload?.message || '')) { placesFailed = true; return; }
-  const last = Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
-  if (Date.now() - last < RETRY_AFTER) return;
+  const reloadedAt = Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
+  if (!canReload({ isOnline: navigator.onLine, status: appUpdate.getStatus(), reloadedAt })) return;
   sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
   e.preventDefault();
   reloadApp();
