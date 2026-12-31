@@ -165,10 +165,35 @@ test('Chrono oublié : arrêté après une heure sans appui, ce temps se retire'
   await page.clock.runFor(2 * 60000);
   const chrono = page.getByRole('button', { name: 'Démarrer le chrono' });
   await expect(chrono).toContainText('1:15:0');
-  await expect(page.getByRole('status')).toContainText('rien compté depuis 1 h 00');
+  await expect(page.getByRole('status')).toContainText('Chrono arrêté : rien compté pendant 1 h 00');
   await page.getByRole('button', { name: 'Retirer 1 h 00' }).click();
   await expect(chrono).toContainText('15:0');
-  await expect(page.getByText('rien compté depuis')).toHaveCount(0);
+  await expect(page.getByText('rien compté pendant')).toHaveCount(0);
+});
+
+test('Chrono oublié : la question suit le chrono, et disparaît quand le temps est saisi ou remis à zéro', async ({ page, seed }) => {
+  await seed({ hunts: [running({ id: 'h1', elapsedMs: 2 * 3600000, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  const question = page.getByRole('status').filter({ hasText: 'Tu chassais sans compter' });
+  await expect(question).toContainText('Chrono arrêté : rien compté pendant 1 h 00.');
+  // Il recompte : le chrono tourne de nouveau.
+  await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).click();
+  await expect(question).toContainText('Rien compté pendant 1 h 00.');
+  await expect(question).not.toContainText('Chrono arrêté');
+
+  const sheet = page.getByRole('dialog', { name: 'Paramètres de la chasse' });
+  await page.getByRole('button', { name: 'Paramètres de la chasse' }).click();
+  await sheet.getByLabel('Heures').fill('1');
+  await sheet.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(question).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Annuler : Chasse modifiée' }).click();
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Paramètres de la chasse' }).click();
+  await sheet.getByRole('button', { name: 'Remettre à 0' }).click();
+  await page.getByRole('button', { name: 'Remettre à zéro' }).click();
+  await expect(page.getByRole('button', { name: 'Démarrer le chrono' })).toContainText('00:00');
+  await expect(question).toHaveCount(0);
 });
 
 test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nouvelle à 0', async ({ page, seed }) => {

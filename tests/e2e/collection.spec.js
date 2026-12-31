@@ -1,4 +1,5 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+import { cutNumbers } from './measure.js';
 
 test('Mes jeux : réglage, filtre « Dans mes jeux » et meilleures options', async ({ page }) => {
   await page.goto('/?tab=tools');
@@ -69,4 +70,34 @@ test('Plan Banque : transferts, check-list et priorités', async ({ page, seed }
   // Sauvegarde locale différée (250 ms) : on attend qu'elle arrive.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shp:lists') || '[]').map(l => l.name)))
     .toContain('Avant la Banque');
+});
+
+test('Nombre de rencontres et taux : jamais coupés dans une ligne trop longue, même en texte agrandi à 130 %', async ({ page, seed }) => {
+  await seed({ settings: { myGames: ['pla'] }, catches: sampleCatches([
+    { key: '164', count: 4520, method: 'sv_wild' }, { key: '25', count: 1234567, method: 'sv_wild', nickname: 'Éclair' },
+    { key: '101-hisui', method: 'event', provisional: true }, { key: '76', method: 'event', provisional: true }
+  ]) });
+  const tab = name => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name }).click();
+  await page.goto('/?tab=journal');
+  // Le nombre d'abord : seule la fin du nom de la méthode peut manquer.
+  await expect(page.getByRole('button', { name: /Noarfang/ })).toContainText('4 520 rencontres · 🥪 Sauvage / Apparition massive');
+  for (const size of ['100%', '130%']) {
+    await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
+    await tab('Journal');
+    expect.soft(await cutNumbers(page.locator('main')), `Journal, ${size}`).toEqual([]);
+    await page.getByRole('button', { name: /Éclair/ }).click();
+    expect.soft(await cutNumbers(page.getByRole('dialog').getByRole('button', { name: /Éclair/ })), `fiche, ${size}`).toEqual([]);
+    await page.goBack();
+    await tab('Stats');
+    expect.soft(await cutNumbers(page.locator('main')), `Stats, ${size}`).toEqual([]);
+    await tab('Outils');
+    await page.getByRole('tab', { name: 'Boîtes' }).click();
+    await page.getByLabel('Boîte', { exact: true }).selectOption('1');
+    await expect(page.getByRole('region', { name: 'Boîte 2' })).toContainText('n° 27 Sabelette d\'Alola → n° 51 · 0/30');
+    expect.soft(await cutNumbers(page.locator('main')), `boîtes, ${size}`).toEqual([]);
+    await tab('Pokédex');
+    await page.getByRole('button', { name: /2 provisoires chassables/ }).click();
+    expect.soft(await cutNumbers(page.getByRole('dialog')), `provisoires, ${size}`).toEqual([]);
+    await page.goBack();
+  }
 });

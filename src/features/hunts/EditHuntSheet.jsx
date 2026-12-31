@@ -37,7 +37,7 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
         ...fields,
         // Compteur corrigé seul : ces rencontres n'ont pas été chronométrées. Temps saisi : il vaut pour toute la chasse.
         ...(fields.count !== undefined ? { offTimer: Math.max(0, (h.offTimer || 0) + fields.count - h.count) } : {}),
-        ...(timeChanged ? { elapsedMs: (form.hours * 60 + form.minutes) * 60000, startedAt: h.startedAt ? Date.now() : null, offTimer: 0 } : {})
+        ...(timeChanged ? { elapsedMs: (form.hours * 60 + form.minutes) * 60000, startedAt: h.startedAt ? Date.now() : null, offTimer: 0, idleMs: 0 } : {})
       }), 'Chasse modifiée');
     }
     onClose();
@@ -48,7 +48,7 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
   };
   const reset = async () => {
     const ok = await confirm({ title: 'Remettre à zéro\u00a0?', message: 'Le compteur, les phases et le chronomètre repartent de zéro.', confirmLabel: 'Remettre à zéro', danger: true });
-    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null, offTimer: 0 }, 'Chasse remise à zéro'); onClose(); }
+    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null, offTimer: 0, idleMs: 0 }, 'Chasse remise à zéro'); onClose(); }
   };
   return (
     <Sheet open={open} onClose={onClose} title="Paramètres de la chasse" icon={<Settings2 className="w-5 h-5" />}

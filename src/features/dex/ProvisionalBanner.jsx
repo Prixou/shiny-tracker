@@ -51,7 +51,7 @@ export default function ProvisionalBanner() {
                 <Sprite pokemon={p} className="w-12 h-12 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold text-slate-100 truncate">{p.name}</span>
-                  <span className="block text-[11px] text-slate-400 truncate">{GAME_BY_ID[option.game]?.short} · {option.label} · {fmtOdds(option.odds)}</span>
+                  <span className="block text-[11px] text-slate-400 truncate">{GAME_BY_ID[option.game]?.short} · {fmtOdds(option.odds)} · {option.label}</span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>

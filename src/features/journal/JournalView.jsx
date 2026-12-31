@@ -77,8 +77,8 @@ export default function JournalView() {
           { label: 'Rencontres', value: fmtNumber(totals.count) },
           { label: 'Temps', value: formatDuration(totals.time, { short: true }) }
         ].map(s => (
-          <div key={s.label} className="card p-3 text-center">
-            <div className="text-lg font-black font-mono text-amber-400 truncate">{s.value}</div>
+          <div key={s.label} className="card px-1 py-3 text-center">
+            <div style={{ '--chars': s.value.length }} className="text-[min(1.125rem,40vw/var(--chars))] font-black font-mono text-amber-400 truncate">{s.value}</div>
             <div className="text-[11px] font-bold text-slate-400">{s.label}</div>
           </div>
         ))}

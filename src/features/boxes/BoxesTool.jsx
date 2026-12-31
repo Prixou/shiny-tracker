@@ -82,8 +82,8 @@ export default function BoxesTool() {
 
       <section className="card p-3 space-y-3" aria-label={`Boîte ${box.number}`}>
         <div className="flex items-center justify-between gap-2 px-1">
-          <h3 className="text-base font-black text-white">Boîte {box.number}</h3>
-          <span className="text-xs text-slate-400 truncate">n° {first.id} {first.name} → n° {last.id} · {summary.stored + summary.toStore}/{box.slots.length}</span>
+          <h3 className="shrink-0 text-base font-black text-white">Boîte {box.number}</h3>
+          <span className="text-xs text-slate-400 text-right">n° {first.id} {first.name} → n° {last.id} · {summary.stored + summary.toStore}/{box.slots.length}</span>
         </div>
         <Segmented size="sm" value={mode} onChange={setMode} options={[{ id: 'store', label: 'Ranger' }, { id: 'open', label: 'Fiches' }]} />
         <BoxGrid slots={box.slots} shinies={shinies} boxed={boxed} onTap={onTap} onSwipe={onSwipe} />

@@ -5,7 +5,7 @@ import { METHOD_BY_ID } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { EXCLUSIVE_NOTES, MIN_GAIN, bankSteps, groupByMethod } from '../../domain/bank.js';
 import { actionOdds } from '../../domain/bestOptions.js';
-import { bestOptionsPrefs } from '../../domain/settings.js';
+import { huntPrefs } from '../../domain/settings.js';
 import { feedback } from '../../lib/feedback.js';
 import { fmtOdds, plural } from '../../lib/format.js';
 import { useSteps } from '../../lib/useSteps.js';
@@ -88,7 +88,7 @@ export default function BankPriorities({ open }) {
   const [view, setView] = useState('only');
   const [openGroups, setOpenGroups] = useState({});
   const ready = data && !data.error ? data : null;
-  const priorities = useSteps(useMemo(() => (ready ? () => bankSteps(ready, { shinies, prefs: bestOptionsPrefs(settings) }) : null), [ready, shinies, settings]));
+  const priorities = useSteps(useMemo(() => (ready ? () => bankSteps(ready, { shinies, prefs: huntPrefs(settings) }) : null), [ready, shinies, settings]));
   const groups = useMemo(() => (priorities ? groupByMethod(priorities[view]) : []), [priorities, view]);
   // Le premier groupe est ouvert par défaut, pour chaque onglet.
   const openGroup = openGroups[view] !== undefined ? openGroups[view] : groups[0]?.id || null;

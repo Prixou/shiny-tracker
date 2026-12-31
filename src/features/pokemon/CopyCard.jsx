@@ -30,7 +30,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
             {copy.nickname || formatDate(copy.date)}{copy.gender === 'm' ? ' ♂' : copy.gender === 'f' ? ' ♀' : ''}{copy.alpha ? ' · Baron' : ''}
             {copy.provisional && <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black align-middle">Provisoire</span>}
           </span>
-          <span className="block text-xs text-slate-400 truncate">
+          <span className="block text-xs text-slate-400 leading-snug">
             {copy.nickname ? `${formatDate(copy.date)} · ` : ''}{game ? `${game.icon} ${game.short} · ` : ''}{METHOD_BY_ID[copy.method]?.name}
             {copy.count ? ` · ${countOf(copy.count, unitOf(copy))}` : ''}
           </span>

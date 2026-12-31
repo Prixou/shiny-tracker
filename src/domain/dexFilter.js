@@ -3,7 +3,7 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { POKEDEX, MAIN_DEX, isAvailableIn } from '../data/pokedex.js';
 import { GAME_BY_ID, gamesOnPlatform, isLockedIn } from '../data/games.js';
-import { collator } from '../lib/text.js';
+import { collator, normalize } from '../lib/text.js';
 import { pokemonSearch } from './search.js';
 
 export const CATEGORIES = [
@@ -75,6 +75,13 @@ export function usableFilters(filters, { lists, myGames }) {
 }
 
 /**
+ * Nom entier, à la casse, aux accents et aux traits d'union près : la lettre et le signe comptent (« Zarbi D », « Zarbi ! »).
+ * @param {string} name
+ * @returns {string}
+ */
+const fullName = name => normalize(name) + name.replace(/[^!?]/g, '');
+
+/**
  * Pokémon affichés pour des filtres, une recherche et l'état de la collection.
  * Les réglages « variantes masquées » et « masquer les Shiny Lock » allègent la liste, mais ne cachent jamais ce que
  * l'utilisateur a capturé, mis en objectif ou rangé dans la liste choisie.
@@ -96,12 +103,16 @@ export function filterPokedex({ filters, query = '', shinies, catchesByKey, wish
   const showLocked = !hideLocked || filters.categories.includes('locked');
   const withVariants = showVariants || filters.categories.some(c => VARIANT_CATS.includes(c)) || showsOwnPokemon(filters, selectedLists);
   const matches = pokemonSearch(query);
-  // Variantes masquées : une recherche qui nomme une variante (« mega dracaufeu ») la montre, si l'espèce n'y répond pas déjà.
+  // Variantes masquées : une recherche qui nomme une variante (« mega dracaufeu ») la montre, si l'espèce n'y répond pas
+  // déjà ou si c'est son nom exact.
   const found = withVariants || !query.trim() ? null : new Set(MAIN_DEX.filter(p => matches(p)).map(p => p.baseId));
+  const asked = fullName(query);
+  /** @param {Pokemon} p */
+  const isNamed = p => fullName(p.name) === asked || fullName(p.enName) === asked;
 
   const out = POKEDEX.filter(p => {
     const rec = shinies[p.key];
-    if (p.isVariant && !withVariants && (!found || found.has(p.baseId))) return false;
+    if (p.isVariant && !withVariants && (!found || (found.has(p.baseId) && !isNamed(p)))) return false;
     if (filters.status === 'caught' && !rec) return false;
     if (filters.status === 'missing' && rec) return false;
     if (filters.status === 'wish' && !wishlist[p.key]) return false;
