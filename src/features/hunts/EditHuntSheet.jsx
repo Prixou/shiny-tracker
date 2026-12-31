@@ -3,7 +3,7 @@ import { Settings2, RotateCcw, Trash2 } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { huntTotal } from '../../domain/hunt.js';
+import { changesOdds, huntTotal } from '../../domain/hunt.js';
 import { huntMethodIn } from '../../domain/newHunt.js';
 import { hasCharm } from '../../domain/settings.js';
 import { fmtNumber } from '../../lib/format.js';
@@ -55,6 +55,7 @@ export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
       footer={<div className="flex gap-3"><button className="btn-secondary flex-1" onClick={onClose}>Annuler</button><button className="btn-primary flex-1" onClick={save}>Enregistrer</button></div>}>
       <div className="space-y-4">
         <OddsConfig value={form} onChange={set} charmFor={id => hasCharm(settings, id)}
+          note={changesOdds(hunt, form) && 'Ce taux vaut pour toute la chasse, rencontres déjà faites comprises.'}
           methodFor={target && ((id, current) => huntMethodIn(target, id, { data: places?.error ? null : places, settings, current }))} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Pas"><NumberInput min={1} max={100} value={form.step} onChange={step => set({ step })} /></Field>

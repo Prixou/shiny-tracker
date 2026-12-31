@@ -115,6 +115,21 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await other.close();
 });
 
+test('Paramètres de la chasse : un taux changé en cours de route vaut aussi pour les rencontres déjà faites', async ({ page, seed }) => {
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Paramètres de la chasse' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Paramètres de la chasse' });
+  const note = sheet.getByText('Ce taux vaut pour toute la chasse, rencontres déjà faites comprises.');
+  await sheet.getByLabel('Compteur').fill('60');
+  await expect(note).toHaveCount(0);
+  const charm = sheet.getByRole('switch', { name: 'Charme Chroma' });
+  await charm.click();
+  await expect(note).toBeVisible();
+  await charm.click();
+  await expect(note).toHaveCount(0);
+});
+
 test('Félicitations : se ferment seules même si une autre chasse est chronométrée', async ({ page, seed }) => {
   const now = Date.now();
   await seed({ hunts: [running({ id: 'h1' }), running({ id: 'h2', targetId: '25', startedAt: now, updatedAt: now })], settings: { autoPause: false }, ui: { activeHuntId: 'h1' } });
