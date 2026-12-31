@@ -140,6 +140,24 @@ describe('outils de l\'assistant', () => {
     expect(none.out).toMatchObject({ total_manquants: 0, total_correspondants: 0 });
   });
 
+  it('pokemon_manquants : tous les objectifs de l\'onglet, variantes comprises', async () => {
+    const keys = ['6', '26-alola', '3-f', 'v-charizard-mega-x'];
+    const s = store({ wishlist: Object.fromEntries(['25', ...keys].map(k => [k, true])) });
+    const { out } = await call('pokemon_manquants', { objectifs_seulement: true }, s);
+    expect(out.pokemon.map(p => p.cle).sort()).toEqual([...keys].sort());
+    expect(out).toMatchObject({ total_correspondants: 5, total_manquants: 4 });
+    // Sans ce filtre, les variantes ne comptent pas comme des manquants.
+    expect((await call('pokemon_manquants', { limite: 100 }, s)).out.pokemon.every(p => MAIN_DEX.some(x => x.key === p.cle))).toBe(true);
+  });
+
+  it('pokemon_manquants : les Shiny Lock partout sont signalés', async () => {
+    const { out } = await call('pokemon_manquants', { region: 'Kalos', limite: 100 });
+    const locked = MAIN_DEX.filter(p => p.region === 'kalos' && p.isShinyLocked).map(p => p.key);
+    expect(locked).toContain('721');
+    expect(out.pokemon.filter(p => p.shiny_lock_partout).map(p => p.cle)).toEqual(locked);
+    expect(out.dont_shiny_lock_partout).toBe(locked.length);
+  });
+
   it('infos_jeu comprend les noms et signale les méthodes masquées', async () => {
     const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: ['masuda'] } });
     const { out } = await call('infos_jeu', { jeu: 'Violet' }, s);

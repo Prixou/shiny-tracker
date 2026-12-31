@@ -1,7 +1,7 @@
 import { KeyRound, Sparkles } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { selectShinies } from '../../state/selectors.js';
-import { MAIN_DEX } from '../../data/pokedex.js';
+import { POKEDEX } from '../../data/pokedex.js';
 
 /** Premier écran : l'assistant n'a pas encore de clé. */
 export function Setup({ onConfigure }) {
@@ -19,10 +19,10 @@ export function Setup({ onConfigure }) {
 
 /** Conversation vide : ce qu'il sait faire et des questions toutes prêtes. */
 export function Suggestions({ onAsk, online }) {
-  // Premier objectif pas encore capturé.
+  // Premier objectif à chasser.
   const missingWish = useAppState(s => {
     const shinies = selectShinies(s);
-    return MAIN_DEX.find(p => s.wishlist[p.key] && !shinies[p.key])?.name;
+    return POKEDEX.find(p => s.wishlist[p.key] && !shinies[p.key] && !p.isShinyLocked)?.name;
   });
   const suggestions = [
     'Qu\'est-ce que je chasse ce soir\u00a0?',

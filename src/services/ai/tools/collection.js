@@ -1,6 +1,6 @@
 // Outils de lecture de la collection : Pokémon, shiny manquants, chasses, captures.
 /** @import { Tool } from './types.js' */
-import { MAIN_DEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
+import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGIONS, POKEMON_TYPES, BALL_BY_ID } from '../../../data/constants.js';
@@ -27,7 +27,7 @@ export const chercherPokemon = {
 /** @type {Tool} */
 export const pokemonManquants = {
   name: 'pokemon_manquants',
-  description: 'Liste les Pokémon que l\'utilisateur n\'a pas encore en shiny, avec des filtres facultatifs. Vérifie « filtres » dans la réponse : ce sont ceux qui ont été appliqués.',
+  description: 'Liste les Pokémon que l\'utilisateur n\'a pas encore en shiny, avec des filtres facultatifs. Vérifie « filtres » dans la réponse : ce sont ceux qui ont été appliqués. « shiny_lock_partout » : impossible à chasser, dans aucun jeu.',
   schema: {
     type: 'object',
     properties: {
@@ -43,7 +43,9 @@ export const pokemonManquants = {
     const region = args.region ? resolveRegion(args.region) : null;
     const type = args.type ? resolveType(args.type) : null;
     const jeu = args.jeu ? resolveGame(args.jeu) : null;
-    const matching = MAIN_DEX.filter(p => (!region || p.region === region.id)
+    // Un objectif peut être une variante (Méga-Évolution, femelle…), comme dans l'onglet Objectifs.
+    const pool = args.objectifs_seulement ? POKEDEX : MAIN_DEX;
+    const matching = pool.filter(p => (!region || p.region === region.id)
       && (!type || p.types.includes(type.id))
       && (!args.objectifs_seulement || s.wishlist[p.key])
       && (!jeu || (gamesFor(p).some(g => g.id === jeu.id) && !isLockedIn(p, jeu.id))));
@@ -52,8 +54,9 @@ export const pokemonManquants = {
       filtres: { region: region?.name, type: type?.name, jeu: jeu?.name, objectifs_seulement: args.objectifs_seulement || undefined },
       total_correspondants: matching.length,
       total_manquants: list.length,
+      dont_shiny_lock_partout: list.filter(p => p.isShinyLocked).length || undefined,
       affiches: Math.min(limite, list.length),
-      pokemon: list.slice(0, limite).map(p => ({ cle: p.key, nom: p.name, numero: p.id, region: regionName(p.region) }))
+      pokemon: list.slice(0, limite).map(p => ({ cle: p.key, nom: p.name, numero: p.id, region: regionName(p.region), shiny_lock_partout: p.isShinyLocked || undefined }))
     };
   }
 };
