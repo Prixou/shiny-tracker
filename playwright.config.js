@@ -19,7 +19,8 @@ export default defineConfig({
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
     serviceWorkers: 'block',
-    trace: 'retain-on-failure',
+    // En CI, seulement au deuxième essai : enregistrer chaque test coûte un tiers du temps.
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     // Navigateur déjà installé ailleurs (ex. : environnement sans téléchargement possible).
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
   },
