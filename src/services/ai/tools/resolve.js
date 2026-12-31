@@ -17,7 +17,8 @@ import { normalize } from '../../../lib/text.js';
 const STOP = new Set(['pokemon', 'version', 'versions', 'et', 'and', 'the', 'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'region', 'type', 'jeu', 'jeux', 'console', 'nintendo', 'new']);
 const words = text => normalize(text).split(' ').filter(w => w && !STOP.has(w));
 const compact = text => words(text).join('');
-const bare = name => name.replace(/\s*\(.*\)$/, '');
+/** Nom sans sa précision entre parenthèses. @param {string} name */
+export const bare = name => name.replace(/\s*\(.*\)$/, '');
 
 /** Mots proches : identiques, abrégé d'au moins 3 lettres (« ami » → « amis »), ou même début (« électrique » → « Électrik »). */
 const similar = (a, b) => a === b || (a.length >= 3 && b.startsWith(a)) || (a.length >= 5 && a.slice(0, 5) === b.slice(0, 5));
@@ -66,7 +67,7 @@ const listed = choices => choices.map(c => `${c.id} (${c.label})`).join(', ');
  * @param {{ unknown: string, vague: string }} text Débuts des messages d'erreur : « Jeu inconnu », « Jeu à préciser ».
  * @returns {T}
  */
-function pick(query, choices, { unknown, vague }) {
+export function pick(query, choices, { unknown, vague }) {
   const found = matching(String(query ?? ''), choices);
   if (found.length === 1) return found[0].item;
   throw new Error(found.length

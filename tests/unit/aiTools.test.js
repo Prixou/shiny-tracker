@@ -407,6 +407,63 @@ describe('outils de l\'assistant', () => {
       expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
     });
 
+    describe('réglages, taux et sexe dits', () => {
+      const settings = { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] };
+      const capture = args => call('proposer_capture', { pokemon: 'Évoli', jeu: 'Violet', ...args }, store({ settings }));
+      const rate = (cfg, chain) => Math.round(oddsAt({ charm: true, ...cfg }, chain));
+
+      it('sandwich et apparition massive : enregistrés, au taux du nombre de KO', async () => {
+        const cfg = { game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } };
+        const { out, actions } = await capture({ methode: 'apparition massive', reglages: ['sandwich Brillance'], rencontres: 75 });
+        expect(actions[0]).toMatchObject({ extra: { ...cfg, count: 75, odds: rate(cfg, 75) }, warnings: [] });
+        expect(actions[0].extra).not.toHaveProperty('customOdds');
+        expect(out).toMatchObject({ reglages: 'Brillance Nv. 3, Apparition massive', taux: `1/${rate(cfg, 75)}` });
+        // Compteur non dit : le taux de départ, et la carte le signale.
+        const start = await capture({ methode: 'apparition massive', reglages: ['Brillance Nv. 3'] });
+        expect(start.actions[0]).toMatchObject({ extra: { odds: rate(cfg, 0) }, warnings: [expect.stringMatching(/taux de départ/)] });
+        expect(rate(cfg, 0)).toBeGreaterThan(rate(cfg, 75));
+      });
+
+      it('chaîne : le taux de sa longueur, comme une chasse', async () => {
+        const { actions } = await capture({ jeu: 'xy', methode: 'radar', rencontres: 40 });
+        expect(actions[0].extra.odds).toBe(rate({ game: 'xy', method: 'radar' }, 40));
+      });
+
+      it('starter : le Charme Chroma ne compte pas', async () => {
+        const { actions } = await capture({ pokemon: 'Poussifeu', jeu: 'ROSA', methode: 'Soft Reset', reglages: ['starter'], rencontres: 2000 });
+        expect(actions[0].extra).toMatchObject({ opts: { gift: true }, odds: 4096 });
+      });
+
+      it('taux dit : gardé, et marqué « saisi à la main » s\'il diffère du calcul', async () => {
+        const own = await capture({ methode: 'masuda', taux: 1000 });
+        expect(own.actions[0].extra).toMatchObject({ odds: 1000, customOdds: 1000 });
+        expect(own.out.taux).toBe('1/1000');
+        const same = await capture({ methode: 'masuda', taux: rate({ game: 'sv', method: 'masuda' }) });
+        expect(same.actions[0].extra).not.toHaveProperty('customOdds');
+        await expect(capture({ taux: -5 })).rejects.toThrow(/« taux ».*positif/);
+      });
+
+      it('sexe : la fiche de la femelle quand elle existe, sinon noté sur l\'exemplaire', async () => {
+        for (const args of [{ pokemon: 'Pikachu', sexe: 'femelle' }, { pokemon: '25', sexe: 'femelle' }, { pokemon: 'Pikachu femelle' }]) {
+          const { out, actions } = await capture(args);
+          expect(actions[0].key).toBe('25-f');
+          expect(actions[0].extra).not.toHaveProperty('gender');
+          expect(out).toMatchObject({ pokemon: 'Pikachu ♀', sexe: 'femelle' });
+        }
+        for (const args of [{ pokemon: 'Gardevoir', sexe: 'femelle' }, { pokemon: 'Gardevoir femelle' }]) {
+          expect((await capture(args)).actions[0]).toMatchObject({ key: '282', extra: { gender: 'f' } });
+        }
+        expect((await capture({ pokemon: 'Pikachu', sexe: 'mâle' })).actions[0]).toMatchObject({ key: '25', extra: { gender: 'm' } });
+        expect((await capture({ pokemon: 'Nidoran', sexe: 'mâle' })).actions[0].key).toBe('32');
+        expect((await capture({})).actions[0].extra).not.toHaveProperty('gender');
+      });
+
+      it('réglage inconnu : refusé, avec ceux de la méthode', async () => {
+        await expect(capture({ methode: 'sandwich', reglages: ['Rencontre Nv. 2'] })).rejects.toThrow(/Réglage inconnu : « Rencontre Nv\. 2 ».*Brillance Nv\. 3.*Apparition massive/);
+        await expect(capture({ methode: 'masuda', reglages: ['Brillance Nv. 3'] })).rejects.toThrow(/Méthode Masuda.*aucun réglage/);
+      });
+    });
+
     it('sans méthode : la même que « Nouvelle chasse », possible pour ce Pokémon', async () => {
       const method = async (pokemon, jeu) => (await call('proposer_capture', { pokemon, jeu })).actions[0].extra.method;
       expect(await method('Évoli', 'Épée')).toBe('masuda');

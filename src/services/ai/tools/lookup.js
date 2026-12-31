@@ -78,6 +78,21 @@ export function resolveOne(query) {
   throw new Error(`Pokémon à préciser : « ${query} » peut être ${cited}${others}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
 }
 
+/**
+ * Pokémon et son sexe, dit dans le nom ou à part. La femelle a parfois sa fiche : « Pikachu », femelle, est « 25-f ».
+ * @param {string} query
+ * @param {'m' | 'f'} [said]
+ * @returns {{ p: Pokemon, sex: 'm' | 'f' | undefined }}
+ */
+export function resolveWithSex(query, said) {
+  const sex = said || splitSex(query).sex;
+  // « Nidoran » : seul le sexe dit lequel des deux.
+  const vague = said && look(query, POKEDEX).found.length > 1;
+  const p = resolveOne(vague ? `${query} ${said === 'f' ? '♀' : '♂'}` : query);
+  const own = sex === 'f' ? `${p.key}-f` : sex === 'm' && p.variantKind === 'gender' ? p.baseId : p.key;
+  return { p: getPokemon(own) || p, sex };
+}
+
 /** Fiche courte d'un Pokémon, avec l'état de la collection. */
 export function describePokemon(p, s) {
   const copies = s.catchesByKey[p.key]?.length || 0;

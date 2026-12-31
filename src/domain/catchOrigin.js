@@ -48,12 +48,17 @@ const config = (c, charm) => ({ game: c.game || 'other', method: c.method, opts:
  * Taux calculé (1/x) d'après le jeu, la méthode, ses options et le Charme Chroma (selon « Mes jeux »).
  * @param {CatchDetails} c
  * @param {Partial<Settings>} [settings]
+ * @param {number} [chain] Longueur de la chaîne, ou nombre de KO, à la rencontre du shiny.
  * @returns {number}
  */
-export const computedOdds = (c, settings) => Math.round(oddsAt(config(c, hasCharm(settings, c.game))));
+export const computedOdds = (c, settings, chain) => Math.round(oddsAt(config(c, hasCharm(settings, c.game)), chain));
 
-/** Même taux, à l'arrondi près (Masuda en 4G : 1/1638 ou 1/1639 selon les guides). */
-const sameOdds = (a, b) => Math.abs(a - b) <= 1;
+/**
+ * Même taux, à l'arrondi près (Masuda en 4G : 1/1638 ou 1/1639 selon les guides).
+ * @param {number} a
+ * @param {number} b
+ */
+export const sameOdds = (a, b) => Math.abs(a - b) <= 1;
 
 /**
  * Champs à changer quand on corrige le jeu ou la méthode d'une capture (aucun si rien ne change) : méthode du jeu,

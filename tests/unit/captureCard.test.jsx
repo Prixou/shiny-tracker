@@ -29,3 +29,11 @@ it('exemplaire provisoire : dit avant d\'enregistrer', async () => {
   expect(await card('893', { game: 'swsh', method: 'event', provisional: true })).toMatch(/Provisoire : à remplacer/);
   expect(await card('25', {})).not.toMatch(/Provisoire/);
 });
+
+it('taux, réglages et sexe : visibles avant d\'enregistrer', async () => {
+  const text = await card('282', { opts: { outbreak: true, sparkling: 3 }, count: 75, odds: 512, gender: 'f', nickname: 'Rex' });
+  expect(text).toMatch(/Gardevoir ♀ « Rex »/);
+  expect(text).toMatch(/Brillance Nv\. 3 · Apparition massive75 KO · 1\/512 · 1 oct\. 2026/);
+  // Distribution : pas de taux à montrer.
+  expect(await card('893', { game: 'swsh', method: 'event', odds: 1 })).not.toMatch(/1\/1/);
+});
