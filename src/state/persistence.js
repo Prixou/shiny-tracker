@@ -58,6 +58,13 @@ const writeRaw = (key, raw) => {
   }
 };
 
+/** Stockage plein : la conversation de l'assistant laisse sa place aux données. Faux s'il n'y en a pas. */
+const dropChat = () => {
+  if (readRaw(AI_CHAT_KEY) == null) return false;
+  localStorage.removeItem(AI_CHAT_KEY);
+  return true;
+};
+
 /**
  * État initial lu depuis l'appareil, au format actuel.
  * @returns {AppData & { settings: Settings, ui: Record<string, any>, stamp: number }}
@@ -153,7 +160,7 @@ export function attachPersistence(store, { delay = 250 } = {}) {
     adopt(key);
     const value = store.getState()[key];
     const raw = JSON.stringify(value);
-    if (writeRaw(KEYS[key], raw) || (shrinkCloudMemory() && writeRaw(KEYS[key], raw))) {
+    if (writeRaw(KEYS[key], raw) || (shrinkCloudMemory() && writeRaw(KEYS[key], raw)) || (dropChat() && writeRaw(KEYS[key], raw))) {
       raws.set(key, raw);
       bases.set(key, value);
       failed.delete(key);

@@ -235,4 +235,25 @@ describe('écriture impossible', () => {
     expect(JSON.parse(localStorage.getItem('shp:catches'))).toHaveLength(201);
     expect(createCloudMemory().load().base.catches).toMatchObject({ c0: 5, c199: 204 });
   });
+
+  it('stockage plein : la conversation de l\'assistant laisse sa place aux captures', () => {
+    localStorage.setItem('shp:ai-chat', 'x'.repeat(5000));
+    // Une place limitée, comme sur le téléphone.
+    const real = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(key, value) {
+      const others = Object.keys(localStorage).filter(k => k !== key).reduce((n, k) => n + k.length + localStorage.getItem(k).length, 0);
+      if (others + key.length + value.length > 5100) throw new DOMException('plein', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = createAppStore();
+    const { detach } = attachPersistence(store);
+    store.getState().actions.addCatch('25');
+    detach();
+    full.mockRestore();
+    error.mockRestore();
+    expect(JSON.parse(localStorage.getItem('shp:catches'))).toHaveLength(1);
+    expect(localStorage.getItem('shp:ai-chat')).toBe(null);
+    expect(store.getState().saveFailed).toBe(false);
+  });
 });
