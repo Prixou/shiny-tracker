@@ -20,7 +20,7 @@ export const CATEGORIES = [
 const VARIANT_CATS = ['variant', 'mega', 'gmax'];
 
 export const SORTS = [
-  { id: 'id', label: 'N° Pokédex' },
+  { id: 'id', label: 'N° du Pokédex' },
   { id: 'name', label: 'Nom (A → Z)' },
   { id: 'recent', label: 'Capture la plus récente' },
   { id: 'encounters', label: 'Nombre de rencontres' },

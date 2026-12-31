@@ -152,7 +152,7 @@ const SCREENS = {
     await expect(dialog(page).getByRole('button', { name: /^Voir les Pokémon/ }).first()).toBeVisible();
   } },
   'recettes de sandwichs': { tool: 'recipes', panel: false, open: page => loaded(page, 'Brillance') },
-  'recettes sans épice': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Sans épice/ }).click() },
+  'recettes sans Épice secrète': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Sans Épice secrète/ }).click() },
   'recettes de donuts': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Z-A/ }).click() },
   'réglages': { tool: 'settings', panel: false, open: page => expect(page.getByRole('switch').first()).toBeVisible() },
   'mes listes': { tool: 'settings', open: async page => {

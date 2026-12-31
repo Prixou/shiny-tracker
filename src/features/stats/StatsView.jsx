@@ -50,7 +50,7 @@ export default function StatsView() {
         <Tile icon={<Target className="w-4 h-4" />} label="Rencontres (captures)" value={fmtNumber(s.encounters)} />
         <Tile icon={<Clock className="w-4 h-4" />} label="Temps de chasse" value={formatDuration(s.time, { short: true })} />
         <Tile icon={<BarChart3 className="w-4 h-4" />} label="Moyenne / shiny" value={s.avg ? fmtNumber(s.avg) : '—'} sub={s.avgRatio ? `${fmtRatio(s.avgRatio)} le taux` : null} />
-        <Tile icon={<Timer className="w-4 h-4" />} label="Chasses en cours" value={s.activeHunts} sub={s.huntEncounters ? `${fmtNumber(s.huntEncounters)} renc.` : null} />
+        <Tile icon={<Timer className="w-4 h-4" />} label="Chasses en cours" value={s.activeHunts} sub={s.huntEncounters ? countOf(s.huntEncounters) : null} />
       </section>
 
       <Forecast catches={catches} />

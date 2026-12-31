@@ -77,7 +77,7 @@ const LIST = [
     id: 'home-shiny-gifts', game: 'other', type: 'distribution', shiny: 'gift', home: true,
     title: 'Six Pokémon chromatiques offerts par Pokémon HOME',
     start: '2026-04-27', end: null,
-    desc: 'Dans l\'app mobile, une fois par compte. Dépose dans HOME tous les Pokémon des Pokédex indiqués, venus de ce jeu (pas forcément tous en même temps), puis confirme dans l\'onglet « Jeux ». Le cadeau t\'attend dans Cadeau Mystère.',
+    desc: 'Dans l\'app mobile, une fois par compte. Dépose dans HOME tous les Pokémon des Pokédex indiqués, venus de ce jeu (pas forcément tous en même temps), puis confirme dans l\'onglet « Jeux ». Le cadeau t\'attend dans « Cadeaux Mystère ».',
     url: 'https://www.pokekalos.fr/jeux/autres/home/articles-les-pokemon-offerts-1776.html',
     gifts: [
       { key: '721', game: 'other', note: 'Z-A : Pokédex d\'Illumis, Extra Dex et Méga-Dex' },
@@ -137,7 +137,7 @@ const LIST = [
   },
   {
     id: 'sv-codes-cosmetic', game: 'sv', type: 'code', approx: true,
-    title: 'Codes Cadeau Mystère : tenues et coques de Motismart',
+    title: 'Codes Cadeaux Mystère : tenues et coques de Motismart',
     start: '2026-01-01', end: null,
     codes: ['STRACKSU1T', 'VTRACKSU1T', 'SB00KC0VER', 'VB00KC0VER', 'NE0R0T0MC0VER'],
     desc: 'Uniquement décoratif. Les codes en S sont pour Écarlate, ceux en V pour Violet. Aucune date de fin annoncée, mais les guides de décembre 2026 ne sont pas d\'accord sur ceux qui marchent encore : essaie-les.',

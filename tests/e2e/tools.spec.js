@@ -138,7 +138,7 @@ test('Recettes : noms français des baies et des lieux', async ({ page }) => {
   await expect(main).toContainText('Extra Baies Fraigo');
   await expect(main).toContainText('Méga-Dimension');
   await expect(main).not.toContainText(/Mega Dimension|Hyper Tanga|Haban|Hyperespace/);
-  await page.getByRole('tab', { name: '🥪 Sans épice' }).click();
+  await page.getByRole('tab', { name: '🥪 Sans Épice secrète' }).click();
   await expect(main).not.toContainText('Casseroya');
 });
 

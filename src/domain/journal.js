@@ -33,7 +33,7 @@ export const JOURNAL_SORTS = /** @type {const} */ ([
   { id: 'dex', label: 'N° du Pokédex' },
   { id: 'most', label: 'Plus de rencontres' },
   { id: 'luckiest', label: 'Les plus chanceux' },
-  { id: 'unluckiest', label: 'Les plus longs (vs taux)' }
+  { id: 'unluckiest', label: 'Les moins chanceux' }
 ]);
 
 /** Filtres : tout, shiny à vérifier (ajoutés d'un geste), shiny sans date. */

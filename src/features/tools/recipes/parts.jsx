@@ -43,7 +43,7 @@ export function SourceBadge({ recipe }) {
   if (recipe.kind === 'official') {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-300">
-        <BookOpen className="w-3.5 h-3.5 shrink-0" /> Recette du jeu n° {recipe.number}
+        <BookOpen className="w-3.5 h-3.5 shrink-0" /> Recette du jeu n°&nbsp;{recipe.number}
       </span>
     );
   }
