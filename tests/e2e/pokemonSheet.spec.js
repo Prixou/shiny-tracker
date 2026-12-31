@@ -140,3 +140,21 @@ test('Fiche : les Balls de Hisui sont proposées pour Légendes Arceus, pas pour
   await ball('Luxe Ball').click();
   await expect(ball('Plume Ball')).toHaveCount(0);
 });
+
+test('Fiche : une forme montre ses propres lieux, et prévient seulement quand on ne les connaît pas', async ({ page, seed }) => {
+  await seed();
+  const warning = /cette forme n'apparaît pas forcément/;
+  const sheet = await openSheet(page, 'Bargantua');
+  await sheet.getByRole('button', { name: 'Bargantua Bleu' }).click();
+  const blue = page.getByRole('dialog', { name: 'Bargantua Bleu' });
+  const places = blue.locator('section', { hasText: 'Où le trouver' });
+  await places.getByRole('button', { name: /Ultra-Soleil \/ Ultra-Lune/ }).click();
+  await expect(places.getByRole('button', { name: /^Colline Clapotis .*Ultra-Lune/ }).first()).toBeVisible();
+  await expect(places.getByRole('button', { name: /Nv\..*Ultra-Soleil/ })).toHaveCount(0);
+  await expect(blue).toContainText('Meilleures options shiny');
+  await expect(blue).not.toContainText(warning);
+  await page.goto('/');
+  const other = await openSheet(page, 'Cheniti');
+  await other.getByRole('button', { name: 'Cheniti Sable' }).click();
+  await expect(page.getByRole('dialog', { name: 'Cheniti Sable' })).toContainText(warning);
+});

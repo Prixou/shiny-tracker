@@ -3,6 +3,7 @@ import { REGIONAL_FORMS } from './forms.js';
 import { FORM_PARENTS } from './evolutions.js';
 import { REGION_BY_ID, SPRITES, STARTER_IDS, SHINY_LOCKED_IDS, SHINY_LOCKED_KEYS, regionForId, genForId } from './constants.js';
 import { GAMES, GAME_BY_ID, MEGA_GAMES, GMAX_GAMES } from './games.js';
+import { VARIANT_PLACES } from './variantPlaces.js';
 import { frSpaces } from '../lib/format.js';
 import { normalize } from '../lib/text.js';
 
@@ -171,7 +172,7 @@ export function isAvailableIn(p, gameId) {
   if (REPLACED_SETS[gameId]?.has(p.baseId)) return false;
   if (p.variantKind === 'mega') return MEGA_GAMES.includes(gameId);
   if (p.variantKind === 'gmax') return GMAX_GAMES.includes(gameId);
-  return true;
+  return VARIANT_PLACES[p.key]?.[gameId] !== null; // null : forme absente de ce jeu
 }
 
 export const gamesFor = p => GAMES.filter(g => g.dexes && isAvailableIn(p, g.id));

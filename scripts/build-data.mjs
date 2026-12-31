@@ -19,7 +19,10 @@ const places = createPlaces();
 const pokeIds = new Map(forms.map(f => [f.id, f.p]));
 await addPokeApiPlaces(places, [
   ...Array.from({ length: maxId }, (_, i) => ({ key: String(i + 1), pokeId: i + 1 })),
-  ...REGIONAL_FORMS.map(f => ({ key: f.id, pokeId: pokeIds.get(f.id) }))
+  ...REGIONAL_FORMS.map(f => ({ key: f.id, pokeId: pokeIds.get(f.id) })),
+  // Formes et femelles que PokéAPI range à part (Bargantua Bleu, Wimessir ♀…) : leurs lieux sont aussi ceux de l'espèce.
+  ...variants.filter(v => v.c === 'form' && v.p).map(v => ({ key: String(v.b), pokeId: v.p })),
+  ...species.filter(s => s.g > 1).map(s => ({ key: String(s.id), pokeId: s.g }))
 ]);
 // Sources incomplètes, remplacées par les tables du jeu : rencontres sauvages de ROSA (un tiers seulement des espèces)
 // et appels à l'aide (alliés exclusifs seulement).

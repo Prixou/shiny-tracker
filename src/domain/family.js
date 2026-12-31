@@ -22,7 +22,7 @@ for (const p of MAIN_DEX) {
  */
 export function ancestorsOf(p) {
   const out = [];
-  for (let key = parentKeyOf(placeKey(p)); key; key = parentKeyOf(key)) out.push(getPokemon(key));
+  for (let key = parentKeyOf(p.key) || parentKeyOf(placeKey(p)); key; key = parentKeyOf(key)) out.push(getPokemon(key));
   return out;
 }
 
@@ -84,7 +84,7 @@ export function needsEverstone(egg, gameId) {
  */
 export function evolutionPath(from, p, gameId) {
   const path = { trade: false, wild: true, share: 1, notes: [] };
-  for (let key = placeKey(p); key !== from.key; key = parentKeyOf(key)) {
+  for (let key = placeKey(p); key !== placeKey(from); key = parentKeyOf(key)) {
     if (!key || !evolvesIn(key, gameId) || !isAvailableIn(getPokemon(key), gameId)) return null;
     path.trade ||= evolvesByTrade(key, gameId);
     path.wild &&= wildEvolvesIn(key, gameId);

@@ -2,7 +2,8 @@
 // par échange, ou œufs qui demandent un encens. La pré-évolution des espèces est dans pokedex.json (`f`).
 
 /**
- * Pré-évolution directe (clé) des formes régionales et des espèces issues d'une forme régionale.
+ * Pré-évolution directe (clé) des formes régionales, des espèces issues d'une forme régionale et des formes qui n'ont pas les
+ * mêmes lieux que l'espèce (variantPlaces.js).
  * @type {Record<string, string>}
  */
 export const FORM_PARENTS = {
@@ -13,7 +14,7 @@ export const FORM_PARENTS = {
   862: '264-galar', 863: '52-galar', 864: '222-galar', 865: '83-galar', 866: '122-galar', 867: '562-galar',
   '59-hisui': '58-hisui', '101-hisui': '100-hisui', '157-hisui': '156', '503-hisui': '502', '549-hisui': '548', '571-hisui': '570-hisui',
   '628-hisui': '627', '705-hisui': '704', '706-hisui': '705-hisui', '713-hisui': '712', '724-hisui': '723',
-  903: '215-hisui', 904: '211-hisui', 980: '194-paldea'
+  903: '215-hisui', 904: '211-hisui', 980: '194-paldea', 'v-gastrodon-east': 'v-shellos-east'
 };
 
 const ALOLA = ['sm', 'usum'];
