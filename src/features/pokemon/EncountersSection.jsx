@@ -4,6 +4,7 @@ import { encounterMethodName } from '../../data/encounterMethods.js';
 import { alwaysShiny } from '../../data/fixed.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { canShine, placeKey, placesOf, versionNames } from '../../domain/places.js';
+import { collator } from '../../lib/text.js';
 import { useEncounters } from '../../state/encounters.js';
 import { RetryNotice } from '../../ui/index.js';
 import ZoneSheet from '../map/ZoneSheet.jsx';
@@ -30,7 +31,7 @@ export default function EncountersSection({ pokemon }) {
           Aucun lieu de rencontre connu&nbsp;: évolution, œuf, échange ou évènement.
         </p>
       ) : games.map(g => {
-        const list = [...byGame[g]].sort((a, b) => b.chance - a.chance);
+        const list = [...byGame[g]].sort((a, b) => b.chance - a.chance || collator.compare(a.name, b.name));
         const open = openGame === g;
         return (
           <div key={g} className="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden">
@@ -38,6 +39,9 @@ export default function EncountersSection({ pokemon }) {
               <span className="truncate">{GAME_BY_ID[g]?.icon} {GAME_BY_ID[g]?.name}</span>
               <span className="flex items-center gap-1 text-xs text-slate-400 shrink-0">{list.length} lieu{list.length > 1 ? 'x' : ''}<ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} /></span>
             </button>
+            {open && list[0].chance > 0 && (
+              <p className="px-3 pb-2 text-[11px] text-slate-400">%&nbsp;: chance d'apparition au meilleur moment (heure, météo…).</p>
+            )}
             {open && (
               <ul className="border-t border-slate-800 divide-y divide-slate-800/70">
                 {list.map((r, i) => (
