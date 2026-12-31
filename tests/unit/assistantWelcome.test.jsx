@@ -2,10 +2,17 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { EVENTS } from '../../src/data/events.js';
 import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { Suggestions } from '../../src/features/assistant/Welcome.jsx';
+import BankPlanSheet from '../../src/features/bank/BankPlanSheet.jsx';
+import BankBanner from '../../src/features/dex/BankBanner.jsx';
+import EventCard from '../../src/features/tools/agenda/EventCard.jsx';
+import { stateLines } from '../../src/services/ai/context.js';
 import { StoreProvider } from '../../src/state/StoreProvider.jsx';
 import { createAppStore } from '../../src/state/store.js';
+
+vi.mock('../../src/features/bank/BankPriorities.jsx', () => ({ default: () => null }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,4 +55,17 @@ it('fermeture de la Banque : la question n\'est plus proposée après', async ()
   const after = await questions();
   expect(after).not.toContainEqual(bank);
   expect(after).toHaveLength(3);
+});
+
+it('plan de la Banque : l\'assistant cite le panneau et ses boutons par leur vrai nom', async () => {
+  const { box, store } = await show(<>
+    <BankBanner />
+    <EventCard event={EVENTS.find(e => e.plan)} status="live" now={Date.now()} />
+    <BankPlanSheet open onClose={() => {}} />
+  </>);
+  const [banner] = box.querySelectorAll('button');
+  const agenda = [...box.querySelectorAll('article button')].find(b => /plan/.test(b.textContent));
+  const names = [document.querySelector('[role="dialog"] h2'), banner, agenda].map(el => plain(el.textContent).replace(/J-\d+/, 'J-…'));
+  const { text } = stateLines({ ...store.getState(), shinies: {} }, '').find(l => l.id === 'banque');
+  for (const name of names) expect(text).toContain(`« ${name} »`);
 });

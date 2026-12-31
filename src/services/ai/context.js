@@ -40,7 +40,8 @@ const eventText = (e, status) => `${e.title} (${[
   eventBadge(e).label, eventPlace(e), eventPeriod(e, status), e.codes && `codes ${e.codes.join(', ')}`, e.approx && 'à confirmer'
 ].filter(Boolean).join(', ')})`;
 
-const BANK_SOON = `La Banque Pokémon ferme le ${BANK_DEADLINE_TEXT} : après, les Pokémon des jeux 3DS, DS et Console virtuelle ne pourront plus aller dans Pokémon HOME. Pour savoir quoi chasser avant, appelle priorites_banque. L'écran « Avant la fermeture de la Banque » de l'app (bouton dans le Pokédex et l'Agenda) donne le plan complet.`;
+// Écrits comme dans l'app : le titre du panneau (BankPlanSheet), son bouton du Pokédex (BankBanner) et celui de l'Agenda (EventCard).
+const BANK_SOON = `La Banque Pokémon ferme le ${BANK_DEADLINE_TEXT} : après, les Pokémon des jeux 3DS, DS et Console virtuelle ne pourront plus aller dans Pokémon HOME. Pour savoir quoi chasser avant, appelle priorites_banque. Le panneau « Plan Banque Pokémon » de l'app donne le plan complet : bouton « Banque : J-… · mon plan » dans le Pokédex, ou « Mon plan avant la fermeture » dans Outils → Agenda.`;
 const BANK_CLOSED = `La Banque Pokémon a fermé le ${BANK_DEADLINE_TEXT} : les Pokémon des jeux 3DS, DS et Console virtuelle ne peuvent plus aller dans Pokémon HOME, leurs shiny restent dans leur jeu. Ne conseille plus de chasse « avant la fermeture ».`;
 
 /**
