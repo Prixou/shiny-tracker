@@ -20,18 +20,18 @@ export function charmAvailable(gameId, methodId, opts = {}) {
 /**
  * Contexte de calcul pour une configuration de taux.
  * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number} [part] Part des shiny qui conviennent, de 0 à 1 (genre voulu, espèce qui te manque).
  */
-export function oddsContext(cfg) {
+export function oddsContext(cfg, part = 1) {
   const game = GAME_BY_ID[cfg.game] || GAME_BY_ID.other;
   const method = METHOD_BY_ID[cfg.method] || METHOD_BY_ID.wild;
   const charm = cfg.charm && charmAvailable(game.id, method.id, cfg.opts) ? game.charm : 0;
-  return { game, method, custom: Number(cfg.customOdds) > 0 ? Number(cfg.customOdds) : null, x: { base: game.base, gen: game.gen, charm, o: cfg.opts || {} } };
+  return { game, method, part, custom: Number(cfg.customOdds) > 0 ? Number(cfg.customOdds) : null, x: { base: game.base, gen: game.gen, charm, o: cfg.opts || {} } };
 }
 
 /** Probabilité shiny de la rencontre suivante, pour une chaîne en cours de longueur `c`. */
 export function probAt(ctx, c = 0) {
-  if (ctx.custom) return 1 / ctx.custom;
-  return Math.min(1, Math.max(0, ctx.method.p({ ...ctx.x, c })));
+  return ctx.part * (ctx.custom ? 1 / ctx.custom : Math.min(1, Math.max(0, ctx.method.p({ ...ctx.x, c }))));
 }
 
 export const isDynamic = ctx => !ctx.custom && !!ctx.method.chain && (ctx.method.id !== 'sv_wild' || !!ctx.x.o.outbreak);
@@ -65,9 +65,15 @@ function logMiss(ctx, n) {
   return sum;
 }
 
-/** Probabilité cumulée d'avoir obtenu au moins un shiny sur plusieurs segments (phases / chaînes). */
-export function cumulativeChance(cfg, segments) {
-  const ctx = oddsContext(cfg);
+/**
+ * Probabilité cumulée d'avoir obtenu au moins un shiny sur plusieurs segments (phases / chaînes).
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number[]} segments
+ * @param {number} [part] Part des shiny qui conviennent.
+ * @returns {number}
+ */
+export function cumulativeChance(cfg, segments, part) {
+  const ctx = oddsContext(cfg, part);
   if (probAt(ctx, 0) >= 1) return segments.some(n => n > 0) ? 1 : 0;
   const lm = segments.reduce((s, n) => s + logMiss(ctx, n), 0);
   return 1 - Math.exp(lm);
@@ -105,10 +111,11 @@ export const encountersFor = (cfg, target) => encountersLeft(cfg, [0], target);
 /**
  * Nombre moyen de tentatives jusqu'au premier shiny, en une seule chaîne partant de 0.
  * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number} [part] Part des shiny qui conviennent.
  * @returns {number}
  */
-export function averageEncounters(cfg) {
-  const ctx = oddsContext(cfg);
+export function averageEncounters(cfg, part) {
+  const ctx = oddsContext(cfg, part);
   if (!isDynamic(ctx)) return 1 / probAt(ctx, 0);
   let missed = 1; // probabilité de n'avoir encore rien eu
   let sum = 0;

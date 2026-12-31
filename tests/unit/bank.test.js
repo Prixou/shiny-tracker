@@ -46,6 +46,11 @@ describe('priorités avant la fermeture', () => {
     }
   });
 
+  it('Darkrai et Shaymin : jamais cités, leur rencontre sur Switch demande un objet qui n\'est plus distribué', () => {
+    const { only, easier } = bankPriorities(data, { shinies: {} });
+    expect([...only, ...easier].filter(e => ['491', '492'].includes(e.p.key))).toEqual([]);
+  });
+
   it('méthode masquée : ignorée, sauf si c\'est le seul moyen', () => {
     const { only, easier } = bankPriorities(data, { shinies: {}, prefs: { hidden: new Set(['reset', 'radar']) } });
     expect(only.find(e => e.p.key === '251')).toMatchObject({ masked: true, best: { cfg: { method: 'reset' } } }); // Celebi

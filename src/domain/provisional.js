@@ -3,8 +3,10 @@
 /** @import { BestOption, Catch, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { needsLostItem } from '../data/fixed.js';
 import { getPokemon } from '../data/pokedex.js';
 import { bestOptions } from './bestOptions.js';
+import { placeKey } from './places.js';
 
 /**
  * Possède-t-on un exemplaire « à soi » (non provisoire) de ce Pokémon ?
@@ -28,7 +30,7 @@ export function replaceableProvisionals(catches, data, prefs) {
     if (!c.provisional || seen.has(c.key) || hasOwnCopy(catches, c.key)) continue;
     seen.add(c.key);
     const p = getPokemon(c.key);
-    const option = p && bestOptions(p, data, prefs).main[0];
+    const option = p && bestOptions(p, data, prefs).main.find(o => !needsLostItem(o.game, placeKey(p)));
     if (option) out.push({ p, copy: c, option });
   }
   return out;

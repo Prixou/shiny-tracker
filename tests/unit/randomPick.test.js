@@ -25,6 +25,11 @@ describe('tirage : Pokémon possibles', () => {
     expect(pool).toContain('Évoli');
     expect(pool).toEqual(expect.arrayContaining(['Celebi', 'Deoxys', 'Arceus'])); // Cristal (3DS), Rouge Feu / Vert Feuille (Switch), Diamant Étincelant
     for (const name of ['Mew', 'Jirachi', 'Genesect', 'Magearna', 'Zeraora', 'Melmetal', 'Volcanion']) expect(pool).not.toContain(name);
+    // Darkrai et Shaymin : l'objet qui mène à eux n'est plus distribué.
+    for (const name of ['Darkrai', 'Shaymin']) {
+      expect(pool).not.toContain(name);
+      expect(names(randomPool(opts({ game: 'bdsp' }), ctx('bdsp')))).not.toContain(name);
+    }
   });
 
   it('Shiny Lock compris si l\'utilisateur le demande', () => {

@@ -4,7 +4,7 @@
 /** @import { Pokemon } from '../../data/pokedex.js' */
 import { encounterMethodName, GIFT_MODES, isWildMode, RESET_MODES } from '../../data/encounterMethods.js';
 import { INCENSE_BABIES } from '../../data/evolutions.js';
-import { GUARANTEED, ODD_EGG } from '../../data/fixed.js';
+import { GUARANTEED, KEY_ITEMS, ODD_EGG } from '../../data/fixed.js';
 import { GAMES, GAME_BY_ID } from '../../data/games.js';
 import { eggOf, evolutionPath, needsEverstone } from '../family.js';
 import { placeKey, placesOf } from '../places.js';
@@ -82,9 +82,10 @@ export function plainOptions(ctx) {
       if (fixed.length) {
         const scan = fixed.every(x => x.mode === 'island-scan');
         const roaming = fixed.every(x => x.mode.startsWith('roaming'));
+        const needs = KEY_ITEMS[game]?.[key];
         add(game, { method: 'reset' }, {
-          label: scan ? 'Scan des îles (Soft Reset)' : 'Soft Reset (rencontre unique)', places: fixed,
-          note: scan ? 'Un par jour, selon l\'île et le jour de la semaine : sauvegarde avant de l\'affronter.' : roaming ? ROAMING[game] || ROAMING.other : null
+          label: scan ? 'Scan des îles (Soft Reset)' : `Soft Reset (${needs ? `avec ${needs.item}` : 'rencontre unique'})`, places: fixed,
+          note: needs?.note || (scan ? 'Un par jour, selon l\'île et le jour de la semaine : sauvegarde avant de l\'affronter.' : roaming ? ROAMING[game] || ROAMING.other : null)
         });
       }
     }

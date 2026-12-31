@@ -24,6 +24,20 @@ describe('meilleures options shiny', () => {
     }
   });
 
+  it('à taux égal, mettent la méthode la plus rapide en premier', () => {
+    expect(option('27', 'rse')).toMatchObject({ cfg: { method: 'wild' } }); // Sabelette : à l'état sauvage plutôt qu'en œufs
+    expect(option('6', 'sv')).toMatchObject({ via: '4', cfg: { method: 'sv_wild' } }); // Dracaufeu : Salamèche en apparition massive plutôt qu'une Masuda
+    expect(option('880', 'swsh')).toMatchObject({ cfg: { method: 'reset' } }); // Galvagon : le fossile plutôt que les raids
+    // « Égal » veut dire à 1 % près, pas plus : jamais une option nettement moins bonne devant une autre.
+    for (const p of MAIN_DEX) {
+      const { main } = bestOptions(p, data);
+      for (const list of [main, ...main.map(o => [o, ...o.more])]) {
+        const ranks = list.map(optionRank);
+        ranks.forEach((r, i) => expect(r, `${p.name} ${list[i].game} ${list[i].cfg.method}`).toBeLessThanOrEqual(Math.min(...ranks.slice(i)) * 1.01));
+      }
+    }
+  });
+
   it('proposent les grandes méthodes attendues', () => {
     expect(option('399', 'bdsp')?.cfg.method).toBe('radar'); // Keunotor au Poké Radar
     expect(option('570-hisui', 'pla')?.cfg.method).toBe('pla_mo'); // Zorua de Hisui en apparition massive
@@ -139,6 +153,24 @@ describe('règles propres à chaque jeu', () => {
 
   it('Œuf Bizarre de Cristal : au taux de chaque bébé, et lent à refaire', () => {
     expect(option('238', 'gsc')).toMatchObject({ odds: 50, label: 'Œuf Bizarre de la Pension', versions: ['Cristal'], perHour: 5 });
+  });
+
+  it('rencontre qui demande un objet à part : l\'option le dit', () => {
+    expect(option('491', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Carte Membre)', note: 'Seulement si tu as déjà la Carte Membre, distribuée en avril 2022.' });
+    expect(option('492', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Lettre Chen)', note: 'Seulement si tu as déjà la Lettre Chen, distribuée en février et mars 2022.' });
+    expect(option('493', 'bdsp')).toMatchObject({ label: 'Soft Reset (avec la Flûte Azur)', note: expect.stringMatching(/sauvegarde de Légendes Arceus avec l'histoire terminée/) });
+    for (const key of ['249', '250', '386']) expect(option(key, 'frlg').note, key).toMatch(/après le Panthéon sur Switch/);
+    expect(option('251', 'gsc').note).toMatch(/GS Ball/);
+    expect(option('480', 'bdsp')).toMatchObject({ label: 'Soft Reset (rencontre unique)', note: null }); // Créhelf : rien à avoir
+  });
+
+  it('Expéditions Dynamax : la version des légendaires exclusifs, et le moyen de s\'en passer', () => {
+    const lair = key => huntOptions(getPokemon(key), data).find(o => o.cfg.method === 'dynamax');
+    const online = 'En ligne, un joueur de l\'autre version permet aussi de le rencontrer.';
+    for (const key of ['250', '381', '383', '483', '641', '643', '716', '791']) expect(lair(key), key).toMatchObject({ versions: ['Épée'], note: online });
+    for (const key of ['249', '380', '382', '484', '642', '644', '717', '792']) expect(lair(key), key).toMatchObject({ versions: ['Bouclier'], note: online });
+    for (const key of ['150', '384', '800']) expect(lair(key), key).toMatchObject({ note: null, locations: ['Grand Antre (Terres Enneigées)'] });
+    expect(lair('150').versions).toBeUndefined(); // Mewtwo : les deux versions
   });
 
   it('rencontres au hasard des Expéditions Dynamax : listées pour la méthode, jamais conseillées', () => {

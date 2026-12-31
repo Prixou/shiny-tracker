@@ -5,7 +5,6 @@ import { NATIVE_FORM_REGION, REGIONAL_FORMS } from '../data/forms.js';
 import { getPokemon, isAvailableIn, MAIN_DEX, parentKeyOf } from '../data/pokedex.js';
 import { placeKey } from './places.js';
 
-const DITTO = '132';
 const PHIONE = '489';
 const MANAPHY = '490';
 
@@ -52,7 +51,7 @@ const breedsIn = (key, gameId) => {
  */
 export function eggOf(p, gameId) {
   let key = placeKey(p);
-  if (key === DITTO || !isAvailableIn(getPokemon(key), gameId)) return null;
+  if (!isAvailableIn(getPokemon(key), gameId)) return null;
   if (key === PHIONE) return isAvailableIn(getPokemon(MANAPHY), gameId) ? getPokemon(PHIONE) : null;
   for (let parent = parentKeyOf(key); parent && isAvailableIn(getPokemon(parent), gameId); parent = parentKeyOf(key)) {
     if (!evolvesIn(key, gameId)) return null;

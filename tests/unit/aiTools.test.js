@@ -154,7 +154,8 @@ describe('outils de l\'assistant', () => {
       ['Artikodin', 'Épée', 'masuda', /Artikodin.*Masuda.*EB/],
       ['Lucario', 'usum', 'radar', /n'existe pas dans USUL/],
       ['Ponchiot', 'xy', 'chasse au trésor', /Méthode inconnue.*friend_safari/],
-      ['Artikodin', 'swsh', 'œufs', /ne se reproduit pas/]
+      ['Artikodin', 'swsh', 'œufs', /ne se reproduit pas/],
+      ['Métamorph', 'Violet', 'masuda', /Métamorph ne se reproduit pas/]
     ])('%s en %s, « %s » : refusé', async (pokemon, jeu, methode, message) => {
       await expect(call('proposer_chasse', { pokemon, jeu, methode })).rejects.toThrow(message);
     });

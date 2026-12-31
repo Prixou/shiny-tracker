@@ -5,6 +5,7 @@
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
+import { DEFAULT_PACE } from '../data/pace.js';
 import { frSpaces } from '../lib/format.js';
 import { ancestorsOf, evolutionPath } from './family.js';
 import { classicOptions } from './options/classic.js';
@@ -18,7 +19,31 @@ export const perAction = o => METHOD_BY_ID[o.cfg.method]?.step || 1;
 export const actionOdds = o => (perAction(o) > 1 ? 1 / (1 - Math.pow(1 - 1 / o.odds, perAction(o))) : o.odds);
 /** Classement : taux par action, ramené aux individus qui conviennent (genre). @param {BestOption} o */
 export const optionRank = o => actionOdds(o) * (o.share || 1);
-const byRank = (a, b) => optionRank(a) - optionRank(b);
+/** Essais par heure : le rythme moyen de la méthode, sauf option bien plus lente. @param {BestOption} o */
+const speed = o => (o.perHour || DEFAULT_PACE[o.cfg.method] || 0) / perAction(o);
+/** @param {BestOption} o */
+const gen = o => GAME_BY_ID[o.game]?.gen || 0;
+// Deux taux à 1 % près se valent.
+const SAME_ODDS = 1.01;
+
+/**
+ * Du meilleur taux au moins bon. À taux égal, la méthode la plus rapide passe devant, puis le jeu le plus récent.
+ * @template {BestOption} T
+ * @param {T[]} options
+ * @returns {T[]}
+ */
+function rankOptions(options) {
+  // Chaque taux est comparé au meilleur de son groupe, pas à son voisin : sinon des écarts de 1 % s'enchaîneraient.
+  let best = 0;
+  return [...options].sort((a, b) => optionRank(a) - optionRank(b))
+    .map(o => {
+      if (optionRank(o) > best * SAME_ODDS) best = optionRank(o);
+      return { o, best };
+    })
+    .sort((a, b) => a.best - b.best || speed(b.o) - speed(a.o) || gen(b.o) - gen(a.o))
+    .map(x => x.o);
+}
+
 const isEgg = o => !!METHOD_BY_ID[o.cfg.method]?.eggs;
 // Méthodes à pleine chance : inutiles là où le jeu en offre une meilleure. (Un fossile, un cadeau ou une rencontre fixe reste
 // proposé : on n'a pas toujours de quoi faire une Masuda.)
@@ -110,7 +135,7 @@ const goOption = p => {
 };
 
 /**
- * Meilleures façons d'obtenir un Pokémon shiny, classées par taux (le meilleur d'abord) : une option par jeu, avec les autres
+ * Meilleures façons d'obtenir un Pokémon shiny, classées par `rankOptions` : une option par jeu, avec les autres
  * méthodes du jeu dans `more`. Chaque option contient une configuration de chasse prête à l'emploi (`cfg`).
  * `prefs.owns(jeu)` limite `main` aux jeux possédés (les autres vont dans `others`) ;
  * `prefs.charmFor(jeu)` indique si le Charme Chroma est compté ; `prefs.hidden` retire des méthodes.
@@ -133,11 +158,10 @@ export function bestOptions(p, data, prefs = {}) {
     byGame.get(o.game).push(o);
   }
   /** @type {RankedOption[]} */
-  const ranked = [...byGame.values()].map(list => {
-    const [best, ...more] = list.sort(byRank);
+  const ranked = rankOptions([...byGame.values()].map(list => {
+    const [best, ...more] = rankOptions(list);
     return { ...best, more };
-  });
-  ranked.sort((a, b) => byRank(a, b) || (GAME_BY_ID[b.game]?.gen || 0) - (GAME_BY_ID[a.game]?.gen || 0));
+  }));
   const go = !p.isMythical && !p.isShinyLocked && owns('pogo') ? goOption(p) : null;
   return {
     main: ranked.filter(o => owns(o.game)),
@@ -152,7 +176,7 @@ export function bestOptions(p, data, prefs = {}) {
  * @param {Array<BestOption & { more?: BestOption[] }>} options
  * @returns {BestOption | null}
  */
-export const bestDirect = options => options.flatMap(o => [o, ...(o.more || [])]).filter(o => !o.via).sort(byRank)[0] || null;
+export const bestDirect = options => rankOptions(options.flatMap(o => [o, ...(o.more || [])]).filter(o => !o.via))[0] || null;
 
 /**
  * Meilleure option pour chasser ce Pokémon lui-même, d'abord dans les jeux possédés.
