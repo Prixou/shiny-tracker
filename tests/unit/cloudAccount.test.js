@@ -45,8 +45,8 @@ describe('compte connecté sur cet appareil', () => {
     expect(say('Token has expired or is invalid', { code: 'otp_expired', status: 403 })).toContain('Code faux ou expiré');
     expect(say('For security purposes, you can only request this after 45 seconds.', { status: 429 })).toContain('attends une minute');
     expect(say('Invalid API key')).toContain('Clé publique refusée');
-    expect(say('Could not find the table \'public.shiny_data\' in the schema cache', { code: 'PGRST205' })).toContain('supabase/schema.sql');
-    expect(say('permission denied for table shiny_data', { code: '42501' })).toContain('relance supabase/schema.sql');
+    expect(say('Could not find the table \'public.shiny_data\' in the schema cache', { code: 'PGRST205' })).toMatch(/pas encore prêt.*le script de «\sConfigurer le serveur\s»/);
+    expect(say('permission denied for table shiny_data', { code: '42501' })).toMatch(/relance le script de «\sConfigurer le serveur\s»/);
     expect(say('Invalid supabaseUrl: Provided URL is malformed.')).toContain('Adresse du projet invalide');
     expect(say('JWT expired', { code: 'PGRST303' })).toContain('connexion a expiré');
     expect(cloudError('autre chose')).toBe('autre chose');

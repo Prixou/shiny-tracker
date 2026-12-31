@@ -147,7 +147,7 @@ Dans **Settings → Pages**, choisir la source **GitHub Actions**. L'app sera di
 3. Dans **Authentication → URL Configuration**, ajouter l'URL du site (ex. `https://<utilisateur>.github.io/shiny-tracker/`).
 4. Pour se connecter depuis l'app installée, ajouter le code au modèle d'e-mail **Magic Link** (`{{ .Token }}`), sinon utiliser le lien.
 5. Renseigner l'URL du projet et sa clé publique (« publishable », ou « anon » sur un projet plus ancien) :
-   - soit dans l'app (**Outils → Données → Synchronisation cloud → Configurer**),
+   - soit dans l'app (**Outils → Données → Synchronisation cloud → Configurer le serveur**, qui redonne toutes ces étapes, avec le script à copier),
    - soit au build via les secrets GitHub `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (utilisés par le workflow de déploiement).
 
 Chaque utilisateur ne peut lire et modifier que sa propre ligne. En cas de modifications simultanées sur deux appareils, les données sont fusionnées. Un projet Supabase gratuit est mis en pause après 7 jours sans activité : l'app signale alors la panne en haut de l'écran, et il suffit de relancer le projet sur supabase.com.

@@ -209,6 +209,19 @@ test('Fusionner sur un appareil neuf : les réglages du fichier sont annoncés e
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('AIza');
 });
 
+test('Configurer le serveur : les étapes sont dans l\'app, avec le script et l\'adresse à copier', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await openData(page);
+  await page.getByRole('button', { name: 'Configurer le serveur' }).click();
+  const panel = page.getByRole('dialog', { name: 'Serveur de synchronisation' });
+  await expect(panel.getByRole('listitem')).toHaveCount(5);
+  await panel.getByRole('button', { name: 'Copier le script' }).click();
+  await expect.poll(copied).toContain('create table if not exists public.shiny_data');
+  await panel.getByRole('button', { name: 'Copier l\'adresse' }).click();
+  await expect.poll(copied).toBe(new URL('/', page.url()).href);
+});
+
 test('Données : cibles d\'au moins 44 px et champs lisibles sans zoom', async ({ page, seed }) => {
   await seed({ catches });
   await openData(page);

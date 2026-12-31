@@ -32,14 +32,14 @@ export default function CloudSection() {
     <section className="card p-4 space-y-3">
       <div className="flex items-center justify-between min-h-5">
         <h3 className="label-caps flex items-center gap-2"><Cloud className="w-4 h-4" /> Synchronisation cloud</h3>
-        {cloud.config && cloud.config.source !== 'build' && (
+        {cloud.config && (
           <button onClick={() => setShowServer(true)} className="icon-btn -my-3 -mr-2 text-slate-400" aria-label="Configurer le serveur"><Settings2 className="w-4 h-4" /></button>
         )}
       </div>
 
       {status === 'off' && (
         <>
-          <p className="text-sm text-slate-400">Retrouve tes données en direct sur ton téléphone et ton PC avec un compte. Il faut d'abord relier l'app à un projet Supabase (gratuit), voir le README.</p>
+          <p className="text-sm text-slate-400">Retrouve tes données en direct sur ton téléphone et ton PC avec un compte. Il faut d'abord relier l'app à un projet Supabase gratuit&nbsp;: les étapes sont données ici.</p>
           <button className="btn-secondary w-full" onClick={() => setShowServer(true)}><Settings2 className="w-4 h-4" /> Configurer le serveur</button>
         </>
       )}

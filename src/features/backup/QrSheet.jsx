@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link2, QrCode } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { importLink } from '../../domain/backup.js';
-import { copyText } from '../../lib/share.js';
+import { appUrl, copyText } from '../../lib/share.js';
 import { Sheet, useToast } from '../../ui/index.js';
 
 /** QR code (et lien) à ouvrir sur l'autre appareil pour y importer ses données. */
@@ -14,7 +14,7 @@ export default function QrSheet({ open, onClose }) {
     if (!open) return;
     let alive = true;
     const show = next => { if (alive) setState(next); };
-    const link = importLink({ catches, hunts, wishlist, lists }, window.location.origin + window.location.pathname);
+    const link = importLink({ catches, hunts, wishlist, lists }, appUrl());
     // Bibliothèque QR chargée seulement à l'ouverture du panneau.
     import('qrcode')
       .then(({ default: QRCode }) => QRCode.toDataURL(link, { errorCorrectionLevel: 'L', margin: 2, width: 720, color: { dark: '#020617', light: '#ffffff' } }))

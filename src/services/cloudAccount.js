@@ -65,8 +65,8 @@ export function cloudError(e) {
   if (/invalid api key/i.test(text)) return 'Clé publique refusée par le serveur\u00a0: vérifie-la';
   if (/supabaseurl/i.test(text)) return 'Adresse du projet invalide\u00a0: vérifie-la';
   // Session perdue, ou table créée sans les droits que Supabase ne donne plus d'office.
-  if (e?.code === '42501') return 'Accès refusé par le cloud\u00a0: reconnecte-toi, ou relance supabase/schema.sql dans Supabase';
-  if (e?.code === 'PGRST205' || e?.code === '42P01') return 'La table «\u00a0shiny_data\u00a0» n\'existe pas\u00a0: exécute supabase/schema.sql dans Supabase';
+  if (e?.code === '42501') return 'Accès refusé par le cloud\u00a0: reconnecte-toi, ou relance le script de «\u00a0Configurer le serveur\u00a0»';
+  if (e?.code === 'PGRST205' || e?.code === '42P01') return 'Ton projet Supabase n\'est pas encore prêt\u00a0: lances-y le script de «\u00a0Configurer le serveur\u00a0»';
   if (e?.code === 'PGRST301' || /jwt/i.test(text)) return 'Ta connexion a expiré\u00a0: déconnecte-toi, puis reconnecte-toi';
   return text;
 }

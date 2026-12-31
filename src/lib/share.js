@@ -35,6 +35,9 @@ export async function shareFile(filename, text) {
   return 'downloaded';
 }
 
+/** Adresse de l'app, sans l'onglet ni le lien d'import qui la suivent parfois. */
+export const appUrl = () => window.location.origin + window.location.pathname;
+
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
