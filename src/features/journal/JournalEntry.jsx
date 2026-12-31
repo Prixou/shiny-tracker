@@ -36,7 +36,8 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
         </div>
         {rec.nickname && <div className="text-[11px] text-slate-400 -mt-0.5">{p.name}</div>}
         <div className="text-xs text-slate-400 truncate">{formatDate(rec.date)} · {game ? `${game.icon} ${game.short}` : 'Jeu inconnu'}</div>
-        <div className="text-xs text-slate-400 truncate">{method?.icon} {shortMethodName(rec.method)}{rec.count ? ` · ${countOf(rec.count, unitOf(rec))}` : ''}</div>
+        {/* Le nombre d'abord : s'il manque de place, c'est la fin du nom de la méthode qui est coupée. */}
+        <div className="text-xs text-slate-400 truncate">{rec.count ? `${countOf(rec.count, unitOf(rec))} · ` : ''}{method?.icon} {shortMethodName(rec.method)}</div>
       </div>
       <span className={`shrink-0 text-xl w-10 h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
     </button>

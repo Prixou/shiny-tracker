@@ -61,3 +61,22 @@ export const paleTexts = page => page.evaluate(top => {
   }
   return [...found];
 }, TOP);
+
+/** Nombres cachés, même en partie, par les points de suspension d'un texte trop long (seul le reste du texte peut l'être). */
+export const cutNumbers = locator => locator.evaluate(root => {
+  const found = [];
+  for (const el of root.querySelectorAll('.truncate')) {
+    if (el.scrollWidth <= el.clientWidth) continue;
+    const edge = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).fontSize); // place des points de suspension
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      for (const { index, 0: digits } of texts.currentNode.data.matchAll(/\d(?:[\d\s]*\d)?/g)) {
+        const range = document.createRange();
+        range.setStart(texts.currentNode, index);
+        range.setEnd(texts.currentNode, index + digits.length);
+        if (range.getBoundingClientRect().right > edge) found.push(`${digits} dans « ${el.textContent} »`);
+      }
+    }
+  }
+  return found;
+});
