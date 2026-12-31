@@ -5,6 +5,7 @@ import { isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
 import { defaultMethodFor, huntTotal } from '../../../domain/hunt.js';
+import { isProvisionalGift } from '../../../domain/provisional.js';
 import { countOf, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
 import { resolveOne } from './lookup.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
@@ -43,9 +44,12 @@ export const proposerCapture = {
     const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id : defaultMethodFor(g.id);
     const count = Math.round(Number(args.rencontres) || 0);
     if (count < 0) throw new Error('Argument « rencontres » : nombre positif attendu.');
+    const gift = method === 'event';
+    const provisional = gift && isProvisionalGift(p, g.id);
     const extra = {
       game: g.id,
       method,
+      ...(provisional ? { provisional } : {}),
       ...readDate(args.date),
       ...(count ? { count } : {}),
       ...(args.ball ? { ball: resolveBall(args.ball, g).id } : {}),
@@ -54,7 +58,7 @@ export const proposerCapture = {
 
     const hunt = s.hunts.find(h => h.status === 'active' && h.targetId === p.key);
     const warnings = [];
-    if (isLockedIn(p, g.id)) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu.`);
+    if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
     if (hunt) warnings.push(`Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`);
 
@@ -67,6 +71,7 @@ export const proposerCapture = {
       methode: METHOD_BY_ID[method]?.name,
       rencontres: count || null,
       date: extra.date || 'inconnue',
+      provisoire: provisional || undefined,
       exemplaires_deja_enregistres: s.catchesByKey[p.key]?.length || 0,
       non_precise: missing.length ? missing : undefined,
       alertes: warnings.length ? warnings : undefined,

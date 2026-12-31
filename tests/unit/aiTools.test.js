@@ -411,6 +411,17 @@ describe('outils de l\'assistant', () => {
       expect(actions[0].extra.method).toBe('event');
     });
 
+    it('distribution d\'un Pokémon qui ne se chasse pas : provisoire, comme depuis l\'Agenda, et sans « vérifie le jeu »', async () => {
+      const zarude = await call('proposer_capture', { pokemon: 'Zarude', jeu: 'Épée', methode: 'distribution' });
+      expect(zarude.actions[0]).toMatchObject({ extra: { game: 'swsh', method: 'event', provisional: true }, warnings: [] });
+      expect(zarude.out).toMatchObject({ provisoire: true });
+      expect(zarude.out.alertes).toBeUndefined();
+      // Chassable dans ce jeu : ce n'est qu'un exemplaire de plus.
+      const { out, actions } = await call('proposer_capture', { pokemon: 'Magicarpe', jeu: 'sv', methode: 'distribution' });
+      expect(actions[0].extra.provisional).toBeUndefined();
+      expect(out.provisoire).toBeUndefined();
+    });
+
     it('refuse une date impossible, alerte sur un Shiny Lock ou une chasse en cours', async () => {
       await expect(call('proposer_capture', { pokemon: 'Évoli', date: '2026-02-31' })).rejects.toThrow(/date/i);
       await expect(call('proposer_capture', { pokemon: 'Évoli', date: '2999-01-01' })).rejects.toThrow(/futur/);

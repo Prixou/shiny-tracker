@@ -18,7 +18,7 @@ export default function CaptureCard({ action, onChange }) {
   const { openPokemon } = useNav();
   const p = getPokemon(action.key);
   if (!p) return null;
-  const { count, date, nickname, ball = 'pokeball' } = action.extra;
+  const { count, date, nickname, provisional, ball = 'pokeball' } = action.extra;
   const game = GAME_BY_ID[action.extra.game];
   const save = () => {
     onChange(applyCard(store, () => addCatch(action.key, action.extra, 'Capture enregistrée')));
@@ -38,6 +38,7 @@ export default function CaptureCard({ action, onChange }) {
           <BallIcon id={ball} className="w-7 h-7" /> {BALL_BY_ID[ball]?.name}
         </div>
       </div>
+      {provisional && <p className="text-xs text-sky-200">Provisoire&nbsp;: à remplacer par un shiny à ton ID dès qu'il sera chassable.</p>}
       {action.status !== 'done' && action.warnings?.map(w => (
         <div key={w} className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">{frSpaces(w)}</span></div>
       ))}
