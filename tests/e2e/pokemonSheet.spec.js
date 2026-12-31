@@ -30,6 +30,30 @@ test('Fiche : la croix ferme la fiche, en haut comme après avoir défilé', asy
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('Fiche défilée : le nom reste en haut avec la croix, dans une barre qui ne laisse rien dépasser', async ({ page, seed }) => {
+  await seed({ catches: [quick('1')] });
+  const sheet = await openSheet(page, 'Bulbizarre');
+  const names = sheet.getByText('Bulbizarre', { exact: true });
+  await expect(sheet.getByRole('heading', { name: 'Bulbizarre' })).toBeInViewport();
+  await expect(names).toHaveCount(1); // le nom de la fiche seulement
+  await sheet.getByLabel('Surnom').scrollIntoViewIfNeeded();
+  await expect(sheet.getByRole('heading', { name: 'Bulbizarre' })).not.toBeInViewport();
+  await expect(names).toHaveCount(2);
+  await expect(names.first()).toBeInViewport();
+  // Sur toute la largeur, du haut de la zone qui défile jusqu'à la croix, on ne touche que la barre.
+  const covered = await sheet.getByRole('button', { name: 'Fermer' }).evaluate(cross => {
+    const bar = cross.parentElement;
+    const { left, right, top, bottom } = bar.getBoundingClientRect();
+    const start = bar.closest('.overflow-y-auto').getBoundingClientRect().top;
+    const points = [left + 2, (left + right) / 2, right - 2].flatMap(x => [start + 1, (start + bottom) / 2, bottom - 2].map(y => document.elementFromPoint(x, y)));
+    return { gap: Math.round(top - start), all: points.every(el => bar.contains(el)), opaque: getComputedStyle(bar).backgroundColor };
+  });
+  expect(covered).toMatchObject({ gap: 0, all: true });
+  expect(covered.opaque).not.toMatch(/, 0(\.\d+)?\)$|\/ 0/);
+  await sheet.getByRole('heading', { name: 'Bulbizarre' }).scrollIntoViewIfNeeded();
+  await expect(names).toHaveCount(1);
+});
+
 test('Fiche : une forme touchée s\'ouvre par le haut, avec sa région et sa génération', async ({ page, seed }) => {
   await seed({ catches: sampleCatches([{ key: '26' }, { key: '26' }]) });
   const sheet = await openSheet(page, 'Raichu');

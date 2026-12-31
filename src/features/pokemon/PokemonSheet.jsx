@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, Lock, ListPlus, X } from 'lucide-react';
+import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, Lock, ListPlus } from 'lucide-react';
 import { useActions, useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { quickAddFields } from '../../domain/catch.js';
 import { selectCatchesByKey } from '../../state/store.js';
@@ -12,6 +12,7 @@ import { feedback } from '../../lib/feedback.js';
 import CopyCard from './CopyCard.jsx';
 import { SpareNotice } from './Evolution.jsx';
 import PokemonHero from './PokemonHero.jsx';
+import SheetBar from './SheetBar.jsx';
 import { useRemoveCopies } from './useRemoveCopies.js';
 import BoxPlace from '../boxes/BoxPlace.jsx';
 import EncountersSection from './EncountersSection.jsx';
@@ -25,22 +26,21 @@ export default function PokemonSheet({ pokemonKey, onClose }) {
   const p = pokemonKey ? getPokemon(pokemonKey) : null;
   // Une forme touchée en bas de la fiche s'ouvre par le haut, sur son image et son nom.
   const body = useRef(/** @type {HTMLElement | null} */ (null));
+  const title = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => { body.current?.scrollTo({ top: 0 }); }, [p?.key]);
   return (
     <Sheet open={!!p} onClose={onClose} label={p?.name} wide bodyRef={body}>
       {p && (
         <>
-          <div className="sticky top-1 z-20 h-0 flex justify-end">
-            <button onClick={onClose} className="icon-btn mt-0.5 mr-2 bg-slate-900/90 border border-slate-800" aria-label="Fermer"><X className="w-5 h-5" /></button>
-          </div>
-          <PokemonDetails key={p.key} p={p} onClose={onClose} />
+          <SheetBar key={`barre-${p.key}`} p={p} body={body} title={title} onClose={onClose} />
+          <PokemonDetails key={p.key} p={p} titleRef={title} onClose={onClose} />
         </>
       )}
     </Sheet>
   );
 }
 
-function PokemonDetails({ p, onClose }) {
+function PokemonDetails({ p, titleRef, onClose }) {
   const { copies, wished, lists, animatedSprites } = useAppState(s => ({
     copies: selectCatchesByKey(s)[p.key] || NONE,
     wished: !!s.wishlist[p.key],
@@ -69,7 +69,7 @@ function PokemonDetails({ p, onClose }) {
       <div className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-2xl font-black text-white leading-tight">{p.name}</h2>
+            <h2 ref={titleRef} className="text-2xl font-black text-white leading-tight">{p.name}</h2>
             <p className="text-sm text-slate-400">{p.enName}</p>
           </div>
           <button onClick={() => { toggleWish(p.key); feedback.tap(); }} className={`icon-btn border ${wished ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-950 border-slate-800'}`} aria-label={wished ? 'Retirer des objectifs' : 'Ajouter aux objectifs'} aria-pressed={wished}>
