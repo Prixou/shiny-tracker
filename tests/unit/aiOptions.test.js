@@ -94,8 +94,25 @@ it('shiny assuré et versions : transmis tels quels', async () => {
   expect((await call('meilleures_options', { pokemon: 'Alakazam' })).out.shiny_assure).toBeUndefined();
 });
 
-it('horde : le taux est celui d\'un Pokémon, et le nombre par rencontre est précisé', async () => {
-  fake.ranked = [option('xy', 'horde', 1366)];
-  const { out } = await call('meilleures_options', { pokemon: 'Alakazam' });
-  expect(out.options[0]).toMatchObject({ taux: '1/1366', pokemon_par_rencontre: 5 });
+describe('horde : cinq Pokémon à la fois', () => {
+  const HORDE = option('xy', 'horde', 1366, { label: 'Hordes' });
+
+  it('le taux de chacun, et celui de la horde affiché par les écrans', async () => {
+    fake.ranked = [HORDE];
+    const rates = { taux: '1/1366', pokemon_par_rencontre: 5, taux_par_rencontre: '1/274' };
+    expect((await call('meilleures_options', { pokemon: 'Alakazam' })).out.options[0]).toMatchObject(rates);
+    expect((await call('proposer_chasse', { pokemon: 'Alakazam', jeu: 'xy' })).out).toMatchObject(rates);
+    expect((await call('ce_soir', { minutes: 60, consoles: ['3ds'] })).out.sessions[0]).toMatchObject(rates);
+  });
+
+  it('en une ligne : le taux par horde', async () => {
+    fake.ranked = [HORDE];
+    expect((await call('priorites_banque', {})).out.seulement_ds_3ds.pokemon[0].meilleur_ds_3ds).toMatch(/Hordes · 1\/274 par horde$/);
+    fake.ranked = [VIA, HORDE];
+    expect((await call('meilleures_options', { pokemon: 'Alakazam' })).out.options[0].autres_methodes).toEqual(['Hordes (1/274 par horde)']);
+  });
+
+  it('ailleurs, rien de plus', async () => {
+    expect((await call('meilleures_options', { pokemon: 'Alakazam' })).out.options[0]).not.toHaveProperty('taux_par_rencontre');
+  });
 });

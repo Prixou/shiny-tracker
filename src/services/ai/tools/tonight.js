@@ -2,12 +2,14 @@
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
 import { METHOD_BY_ID, activeOptions, unitOf } from '../../../data/methods.js';
+import { bankOpen } from '../../../domain/bank.js';
 import { personalPace } from '../../../domain/pace.js';
 import { bestOptionsPrefs } from '../../../domain/settings.js';
-import { defaultPlatforms, tonightPlan, tonightSessions } from '../../../domain/tonight.js';
-import { countOf, fmtOdds, fmtPercent, formatDuration } from '../../../lib/format.js';
+import { defaultPlatforms, rankTonight, tonightSessions, tonightSteps } from '../../../domain/tonight.js';
+import { countOf, fmtPercent, formatDuration } from '../../../lib/format.js';
+import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
-import { perEncounter, preEvolution } from './options.js';
+import { preEvolution, ratesOf } from './options.js';
 import { resolvePlatform } from './resolve.js';
 import { clampInt } from './validate.js';
 
@@ -32,11 +34,11 @@ export const ceSoir = {
     const asked = args.consoles?.length ? args.consoles : saved?.platforms?.length ? saved.platforms : defaultPlatforms(s.settings.myGames);
     const platforms = [...new Map(asked.map(q => resolvePlatform(String(q))).map(pl => [pl.id, pl])).values()];
     const data = await loadEncounters();
-    const plan = tonightPlan(data, {
-      shinies: s.shinies, prefs: bestOptionsPrefs(s.settings), hours, platforms: platforms.map(pl => pl.id),
-      personal: personalPace(s.hunts), wishlist: s.wishlist
-    });
-    const sessions = tonightSessions(plan);
+    // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.
+    const candidates = await spreadSteps(tonightSteps(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) }));
+    const sessions = tonightSessions(rankTonight(candidates, {
+      hours, platforms: platforms.map(pl => pl.id), personal: personalPace(s.hunts), wishlist: s.wishlist, bankTime: bankOpen()
+    }));
     return {
       temps: formatDuration(hours * HOUR, { short: true }),
       consoles: platforms.map(pl => pl.label),
@@ -49,9 +51,9 @@ export const ceSoir = {
           methode_id: cfg.method,
           comment: label,
           reglages: activeOptions(cfg).join(', ') || undefined,
-          taux: fmtOdds(best.option.odds),
-          pokemon_par_rencontre: perEncounter(best.option),
+          ...ratesOf(best.option),
           chance: fmtPercent(best.chance),
+          espece_au_hasard: best.option.useful != null || undefined,
           duree_moyenne: formatDuration(best.avgHours * HOUR, { short: true }),
           rythme: `${countOf(best.pace, unitOf(cfg))} par heure (${best.mine ? 'le sien' : 'estimation'})`,
           evenement_en_cours: event || undefined,
@@ -61,7 +63,7 @@ export const ceSoir = {
         };
       }),
       a_savoir: sessions.length
-        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps (ou d\'un autre qui lui manque, quand le jeu tire l\'espèce au hasard). « a_chasser » : pré-évolution à chasser, puis à faire évoluer. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
+        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps (« espece_au_hasard » : lui, ou un autre qui lui manque). « a_chasser » : pré-évolution à chasser, puis à faire évoluer. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
         : 'Rien à chasser sur ces consoles dans ses jeux : propose d\'autres consoles, ou de compléter « Mes jeux » dans les Réglages.'
     };
   }

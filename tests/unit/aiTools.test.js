@@ -91,6 +91,28 @@ describe('outils de l\'assistant', () => {
     expect(pause.actions[0]).toMatchObject({ kind: 'pause_chasse', huntId: 'h1' });
   });
 
+  it('meilleures_options dit comment obtenir un shiny qui ne se chasse pas', async () => {
+    const { out } = await call('meilleures_options', { pokemon: 'Manaphy' });
+    expect(out.a_savoir).toMatch(/Offert shiny par Pokémon HOME/);
+  });
+
+  it.each([['ce_soir', { minutes: 60 }], ['priorites_banque', {}]])('%s : calcul réparti, l\'écran ne se fige pas', async (name, args) => {
+    // Réglages neufs : rien n'est encore calculé pour eux.
+    const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] } });
+    let turns = 0;
+    let running = true;
+    const count = () => { turns++; if (running) setTimeout(count); };
+    setTimeout(count);
+    await call(name, args, s);
+    running = false;
+    expect(turns).toBeGreaterThan(1);
+  });
+
+  it('priorites_banque explique les exclusivités qui surprennent', async () => {
+    const { out } = await call('priorites_banque', { limite: 50 });
+    expect(out.seulement_ds_3ds.pokemon.find(x => x.cle === '327').remarque).toMatch(/HOME refuse le Spinda/);
+  });
+
   it('priorites_banque renvoie les deux catégories', async () => {
     const { out } = await call('priorites_banque', { limite: 3 });
     expect(out.jours_restants).toBeGreaterThanOrEqual(0);
@@ -268,6 +290,13 @@ describe('outils de l\'assistant', () => {
       expect(less.out.sessions.map(x => x.methode_id)).not.toContain(hidden);
       await expect(call('ce_soir', { consoles: ['PS5'] })).rejects.toThrow(/Console inconnue/);
     });
+
+    it('espèce tirée au hasard par le jeu : signalée, elle seule', async () => {
+      const s = store({ settings: { charm: true, myGames: ['pla'], charmGames: {}, hiddenMethods: [] } });
+      const { out } = await call('ce_soir', { minutes: 60, consoles: ['switch'] }, s);
+      expect(out.sessions.filter(x => x.espece_au_hasard).map(x => x.methode_id).sort()).toEqual(['pla_mmo', 'pla_mo']);
+      expect(out.sessions.map(x => x.methode_id)).toContain('pla_wild');
+    });
   });
 
   describe('recettes', () => {
@@ -341,6 +370,11 @@ describe('outils de l\'assistant', () => {
       expect(out.non_precise).toEqual(['jeu', 'methode', 'rencontres', 'ball', 'date']);
       const unknown = await call('proposer_capture', { pokemon: 'Évoli', date: 'inconnue' });
       expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
+    });
+
+    it('distribution : possible dans tous les jeux', async () => {
+      const { actions } = await call('proposer_capture', { pokemon: 'Miraidon', jeu: 'sv', methode: 'distribution' });
+      expect(actions[0].extra.method).toBe('event');
     });
 
     it('refuse une date impossible, alerte sur un Shiny Lock ou une chasse en cours', async () => {

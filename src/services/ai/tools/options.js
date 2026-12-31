@@ -3,8 +3,8 @@
 /** @import { BestOptionsPrefs } from '../../../domain/settings.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
 import { getPokemon } from '../../../data/pokedex.js';
-import { METHOD_BY_ID } from '../../../data/methods.js';
-import { bestOptions, huntOptions } from '../../../domain/bestOptions.js';
+import { actionOdds, bestOptions, huntOptions, perAction } from '../../../domain/bestOptions.js';
+import { fmtOdds } from '../../../lib/format.js';
 
 /**
  * Option de l'app, avec ce qu'elle peut préciser : `via`, la pré-évolution à chasser puis à faire évoluer ; `aside`, une
@@ -40,8 +40,18 @@ export function aboutForm(p, species) {
  */
 export const preEvolution = o => (o?.via && getPokemon(o.via)) || null;
 
-/** Pokémon rencontrés d'un coup (5 dans une horde), si c'est plus d'un : le taux vaut pour chacun. @param {HuntOption} o */
-export const perEncounter = o => (METHOD_BY_ID[o.cfg.method]?.step > 1 ? METHOD_BY_ID[o.cfg.method].step : undefined);
+/**
+ * Taux d'une option. Une horde montre cinq Pokémon : `taux` vaut pour chacun, `taux_par_rencontre` pour la horde entière.
+ * @param {HuntOption} o
+ * @returns {{ taux: string, pokemon_par_rencontre?: number, taux_par_rencontre?: string }}
+ */
+export const ratesOf = o => ({
+  taux: fmtOdds(o.odds),
+  ...(perAction(o) > 1 ? { pokemon_par_rencontre: perAction(o), taux_par_rencontre: fmtOdds(actionOdds(o)) } : {})
+});
+
+/** Le même taux que sur les écrans : « 1/512 », « 1/820 par horde ». @param {HuntOption} o */
+export const rateText = o => `${fmtOdds(actionOdds(o))}${perAction(o) > 1 ? ' par horde' : ''}`;
 
 /** Une seule option par méthode, la première. @param {HuntOption[]} list */
 const oncePerMethod = list => list.filter((o, i) => list.findIndex(x => x.cfg.method === o.cfg.method) === i);

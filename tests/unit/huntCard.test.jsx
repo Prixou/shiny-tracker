@@ -31,5 +31,10 @@ it('carte « Chasser » d\'une pré-évolution : c\'est elle qu\'on chasse, et l
 
 it('carte ordinaire : rien de plus', async () => {
   const { box } = await mount({ key: '65', cfg });
-  expect(box.textContent).not.toMatch(/évoluer/);
+  expect(box.textContent).not.toMatch(/évoluer|par horde/);
+});
+
+it('horde : le même taux que sur la fiche', async () => {
+  const { box } = await mount({ key: '65', cfg: { ...cfg, method: 'horde' } });
+  expect(box.textContent).toMatch(/1\/820\s*par horde/);
 });

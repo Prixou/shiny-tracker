@@ -9,13 +9,14 @@ import { oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
-import { EXCLUSIVE_NOTES, bankDaysLeft, bankPriorities, homeTransfer } from '../../../domain/bank.js';
+import { EXCLUSIVE_NOTES, bankDaysLeft, bankSteps, homeTransfer } from '../../../domain/bank.js';
 import { whyNoHunt } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
+import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, perEncounter, preEvolution } from './options.js';
+import { aboutForm, huntedSpecies, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 /** Autres méthodes d'un jeu citées à côté de la meilleure. */
@@ -32,12 +33,11 @@ function describeOption(o) {
     pokemon_a_chasser: preEvolution(o)?.name,
     methode: o.label,
     methode_id: o.cfg.method,
-    taux: fmtOdds(o.odds),
-    pokemon_par_rencontre: perEncounter(o),
+    ...ratesOf(o),
     lieux: o.locations.slice(0, 8),
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
-    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${x.label} (${fmtOdds(x.odds)})`) : undefined,
+    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${x.label} (${rateText(x)})`) : undefined,
     charme_chroma_compte: !!o.cfg.charm,
     transfert_home: homeTransfer(o.game)
   };
@@ -133,20 +133,21 @@ export const prioritesBanque = {
   async run(args, { s }) {
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();
-    const { only, easier } = bankPriorities(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) });
+    // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.
+    const { only, easier } = await spreadSteps(bankSteps(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) }));
     /** @param {BankPriority & { best: HuntOption, masked?: boolean }} e */
     const fmt = e => ({
       pokemon: e.p.name,
       cle: e.p.key,
       objectif: !!s.wishlist[e.p.key] || undefined,
       a_chasser: preEvolution(e.best)?.name,
-      meilleur_ds_3ds: `${GAME_BY_ID[e.best.game]?.short} · ${e.best.label} · ${fmtOdds(e.best.odds)}`,
+      meilleur_ds_3ds: `${GAME_BY_ID[e.best.game]?.short} · ${e.best.label} · ${rateText(e.best)}`,
       jeu_id: e.best.game,
       methode_id: e.best.cfg.method,
       methode_masquee: e.masked || undefined,
       jeu_non_possede: e.notOwned || undefined,
-      meilleur_switch: e.switchBest ? `${GAME_BY_ID[e.switchBest.game]?.short} · ${fmtOdds(e.switchBest.odds)}`
-        : e.switchElsewhere ? `aucun dans ses jeux (possible dans ${GAME_BY_ID[e.switchElsewhere.game]?.short} · ${fmtOdds(e.switchElsewhere.odds)})` : 'aucun jeu Switch',
+      meilleur_switch: e.switchBest ? `${GAME_BY_ID[e.switchBest.game]?.short} · ${rateText(e.switchBest)}`
+        : e.switchElsewhere ? `aucun dans ses jeux (possible dans ${GAME_BY_ID[e.switchElsewhere.game]?.short} · ${rateText(e.switchElsewhere)})` : 'aucun jeu Switch',
       gain: Number.isFinite(e.gain) ? `×${Math.round(e.gain * 10) / 10}` : e.switchElsewhere ? 'seul moyen dans ses jeux' : 'seul moyen',
       remarque: (!e.switchBest && !e.switchElsewhere && EXCLUSIVE_NOTES[e.p.key]) || undefined
     });

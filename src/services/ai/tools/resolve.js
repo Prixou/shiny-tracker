@@ -5,6 +5,7 @@
 import { GAMES } from '../../../data/games.js';
 import { METHODS, gameMethods } from '../../../data/methods.js';
 import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../../data/constants.js';
+import { captureMethods } from '../../../domain/catchOrigin.js';
 import { normalize } from '../../../lib/text.js';
 
 /**
@@ -144,11 +145,11 @@ export const methodsText = game => listed(huntable(gameMethods(game.id)));
 /**
  * @param {string} query
  * @param {Game} game Seules ses méthodes sont acceptées.
- * @param {{ other?: boolean }} [options] `other` : accepte aussi « Autre » (échange, évènement… : pour une capture).
+ * @param {{ other?: boolean }} [options] `other` : pour une capture, accepte aussi « Distribution » et « Autre » (échange…).
  * @returns {Method}
  */
 export function resolveMethod(query, game, { other: withOther = false } = {}) {
-  const choices = withOther ? gameMethods(game.id).map(methodChoice) : huntable(gameMethods(game.id));
+  const choices = withOther ? captureMethods(game.id).map(methodChoice) : huntable(gameMethods(game.id));
   if (!choices.length) throw new Error(`L'app ne connaît aucune méthode de chasse dans ${game.short}.`);
   if (!matching(String(query ?? ''), choices).length) {
     const [other] = matching(String(query ?? ''), ALL_METHODS);

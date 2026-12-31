@@ -6,9 +6,10 @@ import { getPokemon } from '../../data/pokedex.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
-import { fmtOdds, frSpaces } from '../../lib/format.js';
+import { frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite, useToast } from '../../ui/index.js';
+import { OptionOdds } from '../pokemon/OptionCard.jsx';
 import { applyCard } from './cardStatus.js';
 import CardFooter from './CardFooter.jsx';
 
@@ -33,7 +34,7 @@ export function HuntCard({ action }) {
         </div>
         <div className="shrink-0 text-right">
           <div className="text-[11px] font-bold uppercase text-slate-400">Taux</div>
-          <div className="text-sm font-black font-mono text-amber-400">{fmtOdds(odds)}</div>
+          <OptionOdds option={{ cfg: action.cfg, odds }} className="text-sm text-amber-400" />
         </div>
       </div>
       {wanted && <p className="text-xs text-sky-200">Plus simple à trouver&nbsp;: tu le fais évoluer ensuite en {wanted.name}.</p>}

@@ -9,15 +9,14 @@ import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
 import { canHuntWith } from '../../../domain/newHunt.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
-import { fmtOdds } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, optionsIn, preEvolution } from './options.js';
+import { aboutForm, huntedSpecies, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
 import { methodsText, resolveGame, resolveMethod } from './resolve.js';
 
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
 const NO_OPTIONS = { advised: [], known: [], elsewhere: [] };
-const optionText = o => `${o.game} · ${o.cfg.method} (${o.label}, ${fmtOdds(o.odds)})`;
+const optionText = o => `${o.game} · ${o.cfg.method} (${o.label}, ${rateText(o)})`;
 
 /**
  * Pourquoi l'app ne conseille aucune méthode dans ce jeu.
@@ -94,7 +93,7 @@ export const proposerChasse = {
       methode_id: cfg.method,
       reglages: option?.label,
       remarque: option?.note || undefined,
-      taux: fmtOdds(oddsAt(cfg, shown.chain || 0)),
+      ...ratesOf(/** @type {HuntOption} */ ({ cfg, odds: oddsAt(cfg, shown.chain || 0) })),
       charme_chroma_compte: !!cfg.charm,
       confirmee: confirmed,
       a_savoir: [

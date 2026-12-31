@@ -29,7 +29,7 @@ export const proposerCapture = {
     properties: {
       pokemon: { type: 'string', description: 'Clé interne ou nom' },
       jeu: { type: 'string', description: 'Jeu (identifiant ou nom)' },
-      methode: { type: 'string', description: 'Méthode de chasse (identifiant ou nom), « autre » pour un échange ou un évènement' },
+      methode: { type: 'string', description: 'Méthode de chasse (identifiant ou nom), « distribution » pour un évènement, « autre » pour un échange' },
       rencontres: { type: 'integer', description: 'Nombre de rencontres, d\'œufs ou de resets' },
       ball: { type: 'string', description: 'Nom français de la Ball' },
       date: { type: 'string', description: 'Date AAAA-MM-JJ, ou « inconnue » (aujourd\'hui par défaut)' },
