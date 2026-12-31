@@ -57,6 +57,11 @@ async function buildVariants({ species, types, idByName, maxId }) {
     if (!sprite) continue;
     const spId = idByName[pokemon?.species.name];
     if (!spId) continue;
+    // Femelle différente : l'app la montre déjà avec toutes les autres (« Mistigrix ♀ ») ; on garde seulement ses images à elle.
+    if (species[spId - 1].g && f.form_name === 'female') {
+      if (pokemonId > maxId) species[spId - 1].g = pokemonId;
+      continue;
+    }
     const baseFr = species[spId - 1].n;
     const formFr = fr(f.form_names);
     const name = fr(f.names) || (formFr ? `${baseFr} (${formFr})` : `${baseFr} (${f.form_name || f.name})`);

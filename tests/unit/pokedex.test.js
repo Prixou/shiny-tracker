@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GAMES } from '../../src/data/games.js';
 import { TYPE_BY_ID } from '../../src/data/constants.js';
-import { gamesFor, getPokemon, isAvailableIn, MAIN_DEX, parentKeyOf, POKEDEX } from '../../src/data/pokedex.js';
+import { currentKey, gamesFor, getPokemon, isAvailableIn, MAIN_DEX, parentKeyOf, POKEDEX, POKEMON_BY_KEY, spriteUrl } from '../../src/data/pokedex.js';
 
 const inGames = key => gamesFor(getPokemon(key)).map(g => g.id);
 
@@ -16,6 +16,21 @@ describe('Pokédex', () => {
       // Seule exception : « Arceus ??? », sans type dans les jeux non plus.
       if (p.key !== 'v-arceus-unknown') for (const t of p.types) expect(TYPE_BY_ID[t], `${p.key} ${t}`).toBeTruthy();
     }
+  });
+
+  it('aucun Pokémon en double : jamais deux fois la même image ni le même nom', () => {
+    const doubles = of => [...Map.groupBy(POKEDEX, of)].filter(([, list]) => list.length > 1).map(([what, list]) => `${what} : ${list.map(p => p.key).join(', ')}`);
+    expect(doubles(spriteUrl)).toEqual([]);
+    expect(doubles(p => p.name.replace(/ \(?Femelle\)?$/, ' ♀'))).toEqual([]);
+  });
+
+  it('ancienne clé d\'une femelle autrefois en double : mène à celle gardée', () => {
+    for (const [old, key] of [['v-meowstic-female', '678-f'], ['v-frillish-female', '592-f'], ['v-oinkologne-female', '916-f']]) {
+      expect(POKEMON_BY_KEY.has(old), old).toBe(false);
+      expect(currentKey(old)).toBe(key);
+      expect(getPokemon(old).name).toMatch(/ ♀$/);
+    }
+    expect(currentKey(25)).toBe('25');
   });
 
   it('formes régionales : génération de leur région et nom anglais officiel', () => {

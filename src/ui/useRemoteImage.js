@@ -10,8 +10,8 @@ export const isIllustration = url => /\/other\/(official-artwork|home)\//.test(u
 
 /**
  * Adresses à essayer dans l'ordre pour montrer un Pokémon : l'image demandée, puis les autres visuels du même Pokémon
- * dans les mêmes couleurs (sprite animé, illustration, petit sprite). Quelques images n'existent pas (sprites animés
- * récents, petits sprites de Paragruel ♀ et Fragroin ♀), d'autres ne sont pas encore gardées hors ligne.
+ * dans les mêmes couleurs (illustration officielle, image de Pokémon HOME, petit sprite). Quelques images n'existent pas
+ * (sprites animés et illustrations des derniers venus), d'autres ne sont pas encore gardées hors ligne.
  * Un petit sprite ordinaire existe toujours : s'il échoue, le réseau est en cause et une image plus lourde n'aiderait pas.
  * @param {string} url
  * @returns {string[]}
@@ -22,15 +22,12 @@ export function imageSources(url) {
   const [, root, kind, shiny = '', female = '', id] = m;
   const at = path => `${root}/${path}${id}.png`;
   const small = at(shiny);
-  const art = at(`other/official-artwork/${shiny}`);
-  if (female) {
-    const femaleSmall = at(`${shiny}${female}`);
-    const femaleArt = at(`other/home/${shiny}${female}`);
-    return kind ? [femaleArt, femaleSmall, art, small] : [femaleSmall, femaleArt, small];
-  }
-  if (!kind) return [url];
-  return kind === 'official-artwork' ? [url, small] : [url, art, small];
+  // Les illustrations officielles sont rangées par numéro : aucune pour une forme (« 201-b »).
+  const art = /^\d+$/.test(id) ? [at(`other/official-artwork/${shiny}`)] : [];
+  if (female) return unique([url, at(`other/home/${shiny}${female}`), at(`${shiny}${female}`), ...(kind ? art : []), small]);
+  return kind ? unique([url, ...art, at(`other/home/${shiny}`), small]) : [url];
 }
+const unique = urls => [...new Set(urls)];
 
 /**
  * Image prise sur le web : la première adresse qui se charge. Un échec n'est pas définitif : les images préférées à

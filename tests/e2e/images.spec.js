@@ -21,36 +21,69 @@ test('Fiche : sprite animé absent, puis illustration absente, puis petit sprite
   const server = await imageServer(page, ['.gif']);
   await seed({ settings: { animatedSprites: true } });
   await page.goto('/');
-  await page.getByLabel('Rechercher un Pokémon').fill('Miraidon');
-  await page.getByRole('button', { name: /^Miraidon, / }).click();
-  const sheet = page.getByRole('dialog', { name: 'Miraidon' });
-  const art = sheet.getByRole('img', { name: 'Miraidon', exact: true }).first();
+  const open = async name => {
+    await page.getByLabel('Rechercher un Pokémon').fill(name);
+    await page.getByRole('button', { name: new RegExp(`^${name}, `) }).click();
+    const sheet = page.getByRole('dialog', { name });
+    return { sheet, art: sheet.getByRole('img', { name, exact: true }).first() };
+  };
+  const { sheet, art } = await open('Miraidon');
   await expect.poll(() => shown(art)).toBe('other/official-artwork/shiny/1008.png');
   await expect(art).not.toHaveClass(/pixelated/); // une illustration reste lissée
 
+  // Sans illustration officielle : l'image de Pokémon HOME, dans les couleurs demandées.
   server.missing = ['.gif', 'official-artwork'];
   await sheet.getByRole('button', { name: 'Normal' }).click();
-  await expect.poll(() => shown(art)).toBe('1008.png'); // dans les couleurs demandées
-  await expect(art).toHaveClass(/pixelated/);
+  await expect.poll(() => shown(art)).toBe('other/home/1008.png');
+  await expect(art).not.toHaveClass(/pixelated/);
+
+  // Plus aucune grande image : le petit sprite.
+  server.missing = ['/other/'];
+  await page.goBack();
+  const koraidon = await open('Koraidon');
+  await expect.poll(() => shown(koraidon.art)).toBe('shiny/1007.png');
+  await expect(koraidon.art).toHaveClass(/pixelated/);
 
   // Plus aucune image du Pokémon : la Ball dessinée.
-  server.missing = ['1007'];
+  server.missing = ['1010'];
   await page.goBack();
-  await page.getByLabel('Rechercher un Pokémon').fill('Koraidon');
-  await page.getByRole('button', { name: /^Koraidon, / }).click();
-  await expect.poll(() => shown(page.getByRole('dialog', { name: 'Koraidon' }).getByRole('img', { name: 'Koraidon', exact: true }).first())).toBe('dessin');
+  const { art: none } = await open('Vert-de-Fer');
+  await expect.poll(() => shown(none)).toBe('dessin');
 });
 
-test('Pokédex : les femelles sans petit sprite montrent leur grande image', async ({ page, seed }) => {
-  await imageServer(page, ['/pokemon/shiny/female/902.png']);
-  await seed({ catches: sampleCatches([{ key: '902-f' }]) });
+test('Pokédex : une femelle dont le petit sprite manque montre sa grande image', async ({ page, seed }) => {
+  await imageServer(page, ['/pokemon/shiny/female/25.png']);
+  await seed({ catches: sampleCatches([{ key: '25-f' }]) });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Capturés' }).click();
-  await expect.poll(() => shown(page.getByRole('img', { name: 'Paragruel ♀' }))).toBe('other/home/shiny/female/902.png');
+  await expect.poll(() => shown(page.getByRole('img', { name: 'Pikachu ♀' }))).toBe('other/home/shiny/female/25.png');
+});
+
+test('Fiche d\'une forme ou d\'une femelle : sa propre illustration et sa propre animation', async ({ page, seed }) => {
+  await imageServer(page);
+  await seed({ catches: sampleCatches([{ key: '25-f' }, { key: 'v-unown-b' }, { key: '734' }]) });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Capturés' }).click();
+  for (const [name, art, animation] of [
+    ['Pikachu ♀', 'other/home/shiny/female/25.png', 'other/showdown/shiny/female/25.gif'],
+    ['Zarbi B', 'other/home/shiny/201-b.png', 'other/showdown/shiny/201-b.gif'],
+    // Son animation shiny est restée dans les couleurs normales : l'illustration, juste, reste affichée.
+    ['Manglouton', 'other/official-artwork/shiny/734.png', 'other/official-artwork/shiny/734.png']
+  ]) {
+    await page.getByRole('button', { name: `${name}, capturé` }).click();
+    const sheet = page.getByRole('dialog', { name });
+    const img = sheet.getByRole('img', { name, exact: true }).first();
+    await expect.poll(() => shown(img)).toBe(art);
+    await expect(img).not.toHaveClass(/pixelated/);
+    await sheet.getByRole('button', { name: 'Sprite animé' }).click();
+    await expect.poll(() => shown(img)).toBe(animation);
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
 });
 
 test('Hors ligne : la fiche montre le petit sprite, puis l\'illustration au retour du réseau ; les Balls reviennent aussi', async ({ page, seed }) => {
-  const server = await imageServer(page, ['official-artwork', '/items/']);
+  const server = await imageServer(page, ['/other/', '/items/']);
   await seed({ catches: sampleCatches([{ key: '6', ball: 'luxeball' }]) });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Capturés' }).click();

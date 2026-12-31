@@ -7,24 +7,42 @@ const short = url => url.replace(/^.*\/sprites\/pokemon\//, '');
 const chain = url => imageSources(url).map(short);
 
 describe('images de secours', () => {
-  it('sprite animé, puis illustration, puis petit sprite', () => {
+  it('sprite animé, puis illustration, puis image de Pokémon HOME, puis petit sprite', () => {
     const miraidon = getPokemon('1008');
-    expect(chain(animatedUrl(miraidon))).toEqual(['other/showdown/shiny/1008.gif', 'other/official-artwork/shiny/1008.png', 'shiny/1008.png']);
-    expect(chain(animatedUrl(miraidon, false))).toEqual(['other/showdown/1008.gif', 'other/official-artwork/1008.png', '1008.png']);
+    expect(chain(animatedUrl(miraidon))).toEqual(['other/showdown/shiny/1008.gif', 'other/official-artwork/shiny/1008.png', 'other/home/shiny/1008.png', 'shiny/1008.png']);
+    expect(chain(animatedUrl(miraidon, false))).toEqual(['other/showdown/1008.gif', 'other/official-artwork/1008.png', 'other/home/1008.png', '1008.png']);
   });
 
-  it('illustration absente (Méga-Carchacrok Z) : petit sprite', () => {
+  it('illustration officielle absente (Méga-Carchacrok Z) : celle de Pokémon HOME, puis le petit sprite', () => {
     const mega = POKEDEX.find(p => p.name === 'Méga-Carchacrok Z');
-    expect(chain(artworkUrl(mega))).toEqual([short(artworkUrl(mega)), short(spriteUrl(mega))]);
+    expect(chain(artworkUrl(mega))).toEqual([short(artworkUrl(mega)), `other/home/shiny/${mega.pokeId}.png`, short(spriteUrl(mega))]);
     expect(chain(artworkUrl(mega, false)).at(-1)).toBe(short(normalSpriteUrl(mega)));
   });
 
-  it('femelles sans petit sprite (Paragruel ♀, Fragroin ♀) : leur grande image, puis celle de l\'espèce', () => {
-    for (const id of [902, 916]) {
-      const female = getPokemon(`${id}-f`);
-      expect(chain(spriteUrl(female))).toEqual([`shiny/female/${id}.png`, `other/home/shiny/female/${id}.png`, `shiny/${id}.png`]);
-      expect(chain(artworkUrl(female))).toEqual([`other/home/shiny/female/${id}.png`, `shiny/female/${id}.png`, `other/official-artwork/shiny/${id}.png`, `shiny/${id}.png`]);
-    }
+  it('formes : leur image de Pokémon HOME et leur propre animation, jamais celles de l\'espèce', () => {
+    const letter = getPokemon('v-unown-b');
+    expect(chain(artworkUrl(letter))).toEqual(['other/home/shiny/201-b.png', 'shiny/201-b.png']);
+    expect(chain(animatedUrl(letter, false))).toEqual(['other/showdown/201-b.gif', 'other/home/201-b.png', '201-b.png']);
+    expect(chain(animatedUrl(getPokemon('v-charizard-mega-x')))[0]).toBe('other/showdown/shiny/10034.gif');
+  });
+
+  it('femelles : leur image, leur animation, et l\'espèce en dernier recours', () => {
+    const female = getPokemon('25-f');
+    expect(chain(spriteUrl(female))).toEqual(['shiny/female/25.png', 'other/home/shiny/female/25.png', 'shiny/25.png']);
+    expect(chain(artworkUrl(female))).toEqual(['other/home/shiny/female/25.png', 'shiny/female/25.png', 'other/official-artwork/shiny/25.png', 'shiny/25.png']);
+    expect(chain(animatedUrl(female)).slice(0, 2)).toEqual(['other/showdown/shiny/female/25.gif', 'other/home/shiny/female/25.png']);
+    // Mistigrix, Wimessir, Paragruel et Fragroin : des images à leur propre numéro.
+    expect(['678-f', '876-f', '902-f', '916-f'].map(key => short(spriteUrl(getPokemon(key))))).toEqual(['shiny/10025.png', 'shiny/10186.png', 'shiny/10248.png', 'shiny/10254.png']);
+    expect(short(artworkUrl(getPokemon('902-f')))).toBe('other/official-artwork/shiny/10248.png');
+  });
+
+  it('animations restées dans les couleurs normales : jamais montrées pour un shiny', () => {
+    const wrong = POKEDEX.filter(p => !animatedUrl(p)).map(p => p.key);
+    expect(wrong).toContain('734');
+    expect(wrong.filter(key => key !== '734').every(key => key.startsWith('v-arceus-'))).toBe(true);
+    expect(wrong).toHaveLength(19);
+    expect(short(animatedUrl(getPokemon('734'), false))).toBe('other/showdown/734.gif');
+    expect(short(animatedUrl(getPokemon('493')))).toBe('other/showdown/shiny/493.gif');
   });
 
   it('un petit sprite ordinaire existe toujours : son échec vient du réseau, inutile de demander une image plus lourde', () => {
@@ -34,7 +52,8 @@ describe('images de secours', () => {
 
   it('jamais les couleurs normales à la place du shiny, ni l\'inverse ; l\'image demandée vient toujours en premier', () => {
     for (const p of POKEDEX) {
-      for (const [url, shiny] of [[spriteUrl(p), true], [animatedUrl(p), true], [artworkUrl(p), true], [normalSpriteUrl(p), false], [animatedUrl(p, false), false], [artworkUrl(p, false), false]]) {
+      const wanted = [[spriteUrl(p), true], [animatedUrl(p), true], [artworkUrl(p), true], [normalSpriteUrl(p), false], [animatedUrl(p, false), false], [artworkUrl(p, false), false]];
+      for (const [url, shiny] of wanted.filter(w => w[0])) {
         const urls = imageSources(url);
         expect(urls[0]).toBe(url);
         expect(new Set(urls).size, url).toBe(urls.length);

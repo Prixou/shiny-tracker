@@ -32,7 +32,7 @@ import { normalize } from '../lib/text.js';
  */
 
 /**
- * Espèce de pokedex.json : `g` femelle différente, `l` légendaire, `m` fabuleux, `b` bébé, `ne` ne se reproduit pas, `f` pré-évolution.
+ * Espèce de pokedex.json : `g` femelle différente (son identifiant PokéAPI, ou 1 si elle partage celui de l'espèce), `l` légendaire, `m` fabuleux, `b` bébé, `ne` ne se reproduit pas, `f` pré-évolution.
  * @typedef {{ id: number, n: string, e: string, t: string[], g?: number, l?: number, m?: number, b?: number, ne?: number, f?: number }} RawSpecies
  */
 /** @type {Map<number, RawSpecies>} */
@@ -101,10 +101,11 @@ const variants = [
     }, base);
   }),
   ...raw.species.filter(s => s.g).map(s => build({
-    key: `${s.id}-f`, id: s.id, baseId: s.id, pokeId: s.id, spritePath: `shiny/female/${s.id}.png`,
+    key: `${s.id}-f`, id: s.id, baseId: s.id, pokeId: s.g > 1 ? s.g : s.id,
+    spritePath: s.g > 1 ? `shiny/${s.g}.png` : `shiny/female/${s.id}.png`,
     name: `${s.n} ♀`, enName: `${s.e} female`, types: s.t,
     region: regionForId(s.id), gen: genForId(s.id),
-    isForm: false, isVariant: true, variantKind: 'gender', hasArtwork: false
+    isForm: false, isVariant: true, variantKind: 'gender', hasArtwork: s.g > 1
   }, s))
 ];
 export { VARIANT_LABELS };
@@ -114,8 +115,21 @@ const order = p => (p.isVariant ? 2 : p.isForm ? 1 : 0);
 export const POKEDEX = [...species, ...forms, ...variants].sort((a, b) => a.id - b.id || order(a) - order(b) || a.key.localeCompare(b.key));
 export const MAIN_DEX = POKEDEX.filter(p => !p.isVariant);
 export const POKEMON_BY_KEY = new Map(POKEDEX.map(p => [p.key, p]));
+
+/** Femelles autrefois présentes deux fois (« Mistigrix Femelle » et « Mistigrix ♀ ») : la clé retirée mène à celle gardée. */
+const RENAMED_KEYS = new Map([
+  ['v-frillish-female', '592-f'], ['v-jellicent-female', '593-f'], ['v-pyroar-female', '668-f'], ['v-meowstic-female', '678-f'],
+  ['v-indeedee-female', '876-f'], ['v-basculegion-female', '902-f'], ['v-oinkologne-female', '916-f']
+]);
+/**
+ * Clé actuelle d'un Pokémon, d'après celle d'une donnée enregistrée par n'importe quelle version de l'app.
+ * @param {string | number} key
+ * @returns {string}
+ */
+export const currentKey = key => RENAMED_KEYS.get(String(key)) || String(key);
+
 /** @returns {Pokemon | undefined} */
-export const getPokemon = key => POKEMON_BY_KEY.get(String(key));
+export const getPokemon = key => POKEMON_BY_KEY.get(currentKey(key));
 
 /**
  * Clé de la pré-évolution directe (null : aucune).
@@ -158,13 +172,26 @@ export function isAvailableIn(p, gameId) {
 
 export const gamesFor = p => GAMES.filter(g => g.dexes && isAvailableIn(p, g.id));
 
-export const spriteUrl = p => (p?.spritePath ? `${SPRITES}/pokemon/${p.spritePath}` : `${SPRITES}/pokemon/shiny/${p?.pokeId ?? 0}.png`);
-export const normalSpriteUrl = p => (p?.spritePath ? `${SPRITES}/pokemon/${p.spritePath.replace(/^shiny\//, '')}` : `${SPRITES}/pokemon/${p?.pokeId ?? 0}.png`);
-export const animatedUrl = (p, shiny = true) => `${SPRITES}/pokemon/other/showdown/${shiny ? 'shiny/' : ''}${p?.pokeId ?? 0}.gif`;
+/** Fichier d'un Pokémon chez PokéAPI, le même dans chaque dossier d'images : « shiny/25.png », « female/25.png », « 201-b.png ». */
+const imageFile = (p, shiny) => (p?.spritePath || `shiny/${p?.pokeId ?? 0}.png`).slice(shiny ? 0 : 'shiny/'.length);
+/** Animations « shiny » restées dans les couleurs normales : Manglouton et les Arceus d'un autre type. */
+const MISCOLORED_ANIMATION = /^shiny\/(734|493-\w+)\.png$/;
+
+/** Petit sprite shiny. */
+export const spriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, true)}`;
+export const normalSpriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, false)}`;
+/**
+ * Sprite animé, ou null quand il ne montrerait pas les bonnes couleurs. Quelques Pokémon n'en ont pas : voir `imageSources`.
+ * @param {Pokemon} p
+ * @param {boolean} [shiny]
+ * @returns {string | null}
+ */
+export function animatedUrl(p, shiny = true) {
+  const file = imageFile(p, shiny);
+  return MISCOLORED_ANIMATION.test(file) ? null : `${SPRITES}/pokemon/other/showdown/${file.replace(/png$/, 'gif')}`;
+}
+/** Grande image : illustration officielle, ou celle de Pokémon HOME pour les formes et les femelles qui n'en ont pas. */
 export function artworkUrl(p, shiny = true) {
-  if (p?.variantKind === 'gender') return `${SPRITES}/pokemon/other/home/${shiny ? 'shiny/' : ''}female/${p.baseId}.png`;
-  if (p?.isVariant && !p.hasArtwork) return shiny ? spriteUrl(p) : normalSpriteUrl(p);
+  if (p?.isVariant && !p.hasArtwork) return `${SPRITES}/pokemon/other/home/${imageFile(p, shiny)}`;
   return `${SPRITES}/pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${p?.pokeId ?? 0}.png`;
 }
-// Les sprites « pixel art » n'existent qu'en petite taille : on les agrandit sans lissage.
-export const isPixelArtwork = p => !!(p?.isVariant && !p.hasArtwork && p.variantKind !== 'gender');
