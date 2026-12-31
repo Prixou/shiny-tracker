@@ -11,7 +11,8 @@ import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { mergeItems } from '../domain/sync.js';
 import { isObject } from '../lib/json.js';
 import { applyChange } from '../lib/merge.js';
-import { shrinkCloudMemory } from '../services/cloudMemory.js';
+import { createCloudMemory, shrinkCloudMemory } from '../services/cloudMemory.js';
+import { forgetAside, setAside } from './unreadable.js';
 
 export const KEYS = {
   catches: 'shp:catches',
@@ -65,11 +66,22 @@ const dropChat = () => {
   return true;
 };
 
+/** Données de l'utilisateur, par opposition aux réglages et à l'interface. */
+const DATA = ['catches', 'hunts', 'wishlist', 'lists'];
+/** Données illisibles : mises de côté, et la place est rendue vide (sinon les clés d'une très ancienne version la prendraient). */
+function setAsideUnreadable() {
+  const lost = DATA.filter(key => setAside(KEYS[key]));
+  for (const key of lost) writeRaw(KEYS[key], JSON.stringify(PARSE[key](undefined)));
+  // Lien avec le cloud oublié : la prochaine synchro rend ces données, au lieu de les y supprimer.
+  if (lost.length) createCloudMemory().save({});
+}
+
 /**
  * État initial lu depuis l'appareil, au format actuel.
  * @returns {AppData & { settings: Settings, ui: Record<string, any>, stamp: number }}
  */
 export function loadState() {
+  setAsideUnreadable();
   let catches = read(KEYS.catches);
   const migrated = catches === undefined;
   if (migrated) {
@@ -108,6 +120,7 @@ export const storedBackup = () => JSON.stringify({
 export const clearAll = () => {
   Object.values(KEYS).forEach(k => localStorage.removeItem(k));
   Object.values(LEGACY).forEach(k => localStorage.removeItem(k));
+  forgetAside();
   localStorage.removeItem(AI_CHAT_KEY);
 };
 

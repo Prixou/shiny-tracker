@@ -37,6 +37,13 @@ export const plural = (n, one, many) => (n >= 2 ? many : one);
 
 export const fmtNumber = n => new Intl.NumberFormat('fr-FR').format(Math.round(n || 0));
 
+/**
+ * Énumération : « tes jeux, tes Charmes Chroma et tes méthodes masquées ».
+ * @param {string[]} names
+ * @returns {string}
+ */
+export const joinNames = names => [names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' et ');
+
 /** Unité accordée : « 1 reset », « 96 resets ». */
 export const unitFor = (n, unit = 'rencontres') => (n > 1 ? unit : unit.replace(/s$/, ''));
 export const countOf = (n, unit = 'rencontres') => `${fmtNumber(n)} ${unitFor(n, unit)}`;

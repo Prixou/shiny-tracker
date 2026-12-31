@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { loadState, clearAll, attachPersistence } from '../../src/state/persistence.js';
+import { textsAside } from '../../src/state/unreadable.js';
 import { createAppStore } from '../../src/state/store.js';
 import { normalizeCatch } from '../../src/domain/catch.js';
 import { normalizeHunt } from '../../src/domain/hunt.js';
@@ -59,6 +60,45 @@ describe('migration des anciennes sauvegardes', () => {
     expect(h.customOdds).toBe(100);
     expect(normalizeHunt({ targetId: '25', game: 'sv', method: 'sv_wild', odds: 4096, opts: {} }).customOdds).toBe(null);
     expect(normalizeHunt({})).toBe(null);
+  });
+});
+
+describe('données illisibles (stockage du téléphone abîmé)', () => {
+  const cut = JSON.stringify([{ id: 'a', key: '25', notes: 'coupée au milieu' }]).slice(0, 30);
+
+  it('leur texte est mis de côté : ni le premier changement ni une réouverture ne l\'effacent', () => {
+    localStorage.setItem('shp:catches', cut);
+    localStorage.setItem('shp:hunts', JSON.stringify([{ id: 'h', targetId: '133', game: 'sv', method: 'sv_wild', count: 40 }]));
+    localStorage.setItem('shp:shinies', JSON.stringify({ 1: { caught: true } })); // très ancienne version : ne prend pas la place
+    const store = createAppStore(loadState());
+    const { flush, detach } = attachPersistence(store);
+    expect(store.getState().catches).toEqual([]);
+    expect(store.getState().hunts).toMatchObject([{ id: 'h', count: 40 }]);
+    store.getState().actions.addCatch('4');
+    flush();
+    detach();
+    expect(textsAside()).toEqual({ 'shp:catches': cut });
+    expect(loadState().catches.map(c => c.key)).toEqual(['4']);
+    expect(textsAside()).toEqual({ 'shp:catches': cut });
+  });
+
+  it('le lien avec le cloud est oublié : la synchro rend ces données au lieu de les y supprimer', () => {
+    const link = { userId: 'u1', remoteStamp: 5, pushedStamp: 5 };
+    createCloudMemory().save(link);
+    localStorage.setItem('shp:catches', '[]');
+    loadState();
+    expect(createCloudMemory().load()).toMatchObject(link);
+    localStorage.setItem('shp:catches', cut);
+    loadState();
+    expect(createCloudMemory().load().userId).toBeUndefined();
+  });
+
+  it('effacer cet appareil efface aussi le texte mis de côté', () => {
+    localStorage.setItem('shp:lists', '[{');
+    loadState();
+    expect(textsAside()).toEqual({ 'shp:lists': '[{' });
+    clearAll();
+    expect(Object.keys({ ...localStorage })).toEqual(['shp:cloud-meta']);
   });
 });
 

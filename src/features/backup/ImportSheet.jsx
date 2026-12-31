@@ -5,7 +5,7 @@ import { useCloud } from '../../state/cloud.jsx';
 import { isEmptyData } from '../../domain/appData.js';
 import { parseImport } from '../../domain/backup.js';
 import { settingNames, settingsToTake } from '../../domain/importSettings.js';
-import { countOf, fmtNumber } from '../../lib/format.js';
+import { countOf, fmtNumber, joinNames } from '../../lib/format.js';
 import { Sheet } from '../../ui/index.js';
 import { POINTS_PLACE, usePoints } from './usePoints.js';
 
@@ -13,7 +13,6 @@ const read = code => {
   if (!code) return {};
   try { return { data: parseImport(code) }; } catch (e) { return { error: e.message }; }
 };
-const joined = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0]);
 
 // `code` : lien/QR (#import=…) ou JSON (collé, ou lu dans un fichier).
 export default function ImportSheet({ code, onClose }) {
@@ -63,7 +62,7 @@ export default function ImportSheet({ code, onClose }) {
             <p>Sur cet appareil&nbsp;: <strong>{fmtNumber(catches)}</strong> shiny et <strong>{countOf(hunts, 'chasses')}</strong>.</p>
             <p>
               La <strong>fusion</strong> garde tout et ajoute ce qui manque&nbsp;; une fiche présente des deux côtés garde sa version la plus récente.
-              {taken.length > 0 && ` Elle reprend aussi ${joined(taken)}, encore à régler ici.`}
+              {taken.length > 0 && ` Elle reprend aussi ${joinNames(taken)}, encore à régler ici.`}
             </p>
             <p>
               Le <strong>remplacement</strong> efface les données actuelles{user ? ', ici, dans le cloud et sur tes autres appareils' : ''}. {points === null ? 'Tu pourras annuler juste après.' : `Une copie est gardée dans ${POINTS_PLACE}.`}

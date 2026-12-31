@@ -7,6 +7,7 @@ import { onUpdateReady, reloadApp } from './updates.js';
 import { useToast } from '../ui/index.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import Header from './Header.jsx';
+import DamageAlert from './DamageAlert.jsx';
 import SaveAlert from './SaveAlert.jsx';
 import BottomNav from './BottomNav.jsx';
 import Tabs from './Tabs.jsx';
@@ -78,6 +79,7 @@ export default function App({ start }) {
         {/* Marge basse : la fin de page se dégage du bouton flottant de l'assistant (absent des chasses). */}
         <main className={`relative max-w-6xl mx-auto px-4 pt-4 md:pb-24 ${tab === 'hunts' ? 'pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)]' : 'pb-[calc(var(--nav-h)+var(--safe-bottom)+88px)]'}`}>
           <CloudAlert />
+          <DamageAlert />
           <SaveAlert />
           <Tabs tab={tab} opened={opened} />
         </main>

@@ -49,8 +49,10 @@ export function useTabs(asked) {
 
   const goTo = useCallback(next => {
     closePanels();
-    if (next !== tabRef.current) change(next, true);
-    else window.scrollTo({ top: 0 });
+    if (next !== tabRef.current) return change(next, true);
+    // Déjà affiché : un bouton posé par-dessus (alerte, panneau) vient peut-être de changer son réglage.
+    if (SETUP[next]) setTabs(s => ({ ...s, opened: { ...s.opened, [next]: s.opened[next] + 1 } }));
+    window.scrollTo({ top: 0 });
   }, [change]);
 
   useLayoutEffect(() => { window.scrollTo({ top: nextY.current }); }, [tab]);
