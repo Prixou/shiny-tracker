@@ -1,0 +1,156 @@
+import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+import { paleTexts, smallTargets } from './measure.js';
+
+// Chaque écran, au pouce et en plein jour : zones à toucher d'au moins 44 px, contraste suffisant (et, comme partout,
+// ni erreur ni défilement horizontal). Un nouvel écran s'ajoute à la liste.
+
+const dialog = page => page.getByRole('dialog').last();
+const button = (page, name) => page.getByRole('button', { name });
+const hunt = (id, targetId, extra) => ({
+  id, targetId, game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 1700, step: 1, elapsedMs: 5_400_000,
+  phases: [{ key: '25', count: 41, at: TODAY.getTime() - 86_400_000, note: 'mauvais sexe' }], startedAt: null, status: 'active',
+  createdAt: 1, updatedAt: 1, finishedAt: null, notes: '', ...extra
+});
+const collection = {
+  hunts: [hunt('h1', '92'), hunt('h2', '94', { game: 'xy', method: 'radar', createdAt: 2 }), hunt('h3', '1', { status: 'done', finishedAt: TODAY.getTime() })],
+  catches: sampleCatches([
+    { key: '92', nickname: 'Brume', gender: 'f', method: 'masuda', count: 812, odds: 512, nature: 'Timide' }, { key: '1' },
+    { key: '148', game: 'usum', method: 'sos', count: 2400, odds: 273 }, { key: '148', game: 'usum' }, { key: '716', game: 'za', method: 'event', provisional: true },
+    { key: '150', method: 'event', provisional: true },
+    { key: '133', dateUnknown: true, date: '', timestamp: 0 }, { key: '37-alola', game: 'sm' }
+  ], TODAY.getTime()),
+  wishlist: { 149: true },
+  lists: [{ id: 'l1', name: 'À faire en Z-A avant la fin de l\'été', emoji: '📌', keys: { 92: true, 149: true }, updatedAt: 1 }, { id: 'l2', name: 'Préférés', emoji: '❤️', keys: {}, updatedAt: 1 }],
+  settings: { myGames: ['sv', 'xy', 'usum'], defaultGame: 'sv' },
+  ui: { activeHuntId: 'h1' }
+};
+
+const FILTERS = { regions: ['kanto'], types: ['electric'], game: 'mine' };
+
+const openSheet = async (page, name) => {
+  await page.getByLabel('Rechercher un Pokémon').fill(name);
+  await page.getByRole('button', { name: new RegExp(`^${name}, `) }).first().click();
+};
+const density = async (page, name) => {
+  await page.getByLabel('Tri et affichage').click();
+  await dialog(page).getByRole('tab', { name }).click();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+const loaded = (page, text) => expect(page.locator('main')).toContainText(text);
+
+/**
+ * L'onglet (ou la section d'Outils), puis ce qu'il faut faire pour arriver à l'écran. Sans `panel: false`, un panneau
+ * est attendu quand il y a quelque chose à toucher.
+ */
+const SCREENS = {
+  'Pokédex': { tab: 'dex', panel: false, open: page => loaded(page, /Banque\s: J-/) },
+  'Pokédex, affichage compact': { tab: 'dex', panel: false, open: page => density(page, 'Compacte') },
+  'Pokédex, grandes cartes': { tab: 'dex', panel: false, open: page => density(page, 'Grande') },
+  'Pokédex filtré': { tab: 'dex', panel: false, ui: { dexFilters: FILTERS }, open: page => expect(button(page, /^Pikachu, /).first()).toBeVisible() },
+  'Pokédex, filtres': { tab: 'dex', ui: { dexFilters: FILTERS }, open: page => page.getByLabel(/^Filtres/).click() },
+  'Pokédex, tri': { tab: 'dex', open: page => page.getByLabel('Tri et affichage').click() },
+  'Pokédex, provisoires à remplacer': { tab: 'dex', open: page => button(page, /^2 provisoires/).click() },
+  'fiche capturée': { tab: 'dex', open: async page => {
+    await openSheet(page, 'Draco');
+    await expect(dialog(page)).toContainText('Meilleures options shiny');
+    // Les deux exemplaires et tous leurs détails.
+    const closed = dialog(page).locator('section', { hasText: /^Mes exemplaires/ }).locator('button[aria-expanded="false"]');
+    while (await closed.count()) await closed.first().click();
+    await expect(dialog(page).getByLabel('Insigne ou ruban')).toHaveCount(2);
+  } },
+  'fiche manquante': { tab: 'dex', open: async page => {
+    await openSheet(page, 'Dracolosse');
+    await expect(dialog(page)).toContainText('Tu as 2 Draco shiny');
+    await expect(dialog(page)).toContainText('Meilleures options shiny');
+    await button(dialog(page), /autres? méthodes? dans ce jeu/).first().click();
+  } },
+  'fiche Shiny Lock': { tab: 'dex', open: async page => { await openSheet(page, 'Mew'); await expect(dialog(page)).toContainText(/Fabuleux/); } },
+  'plan de la Banque, à faire': { tab: 'dex', open: async page => { await button(page, /^Banque : J-/).click(); await expect(dialog(page)).toContainText('Draco'); } },
+  'plan de la Banque, priorités': { tab: 'dex', open: async page => {
+    await button(page, /^Banque : J-/).click();
+    await expect(dialog(page).getByRole('button', { name: /^Chasser / }).first()).toBeVisible();
+  } },
+  'journal': { tab: 'journal', panel: false, open: page => loaded(page, 'Brume') },
+  'journal, sélection': { tab: 'journal', panel: false, open: async page => {
+    await page.getByLabel('Sélectionner plusieurs shiny').click();
+    await page.getByRole('main').getByRole('button', { name: /Bulbizarre/ }).first().click();
+    await expect(page.getByRole('toolbar', { name: 'Sélection' })).toBeVisible();
+  } },
+  'journal, modification groupée': { tab: 'journal', open: async page => {
+    await page.getByLabel('Sélectionner plusieurs shiny').click();
+    await page.getByRole('main').getByRole('button', { name: /Bulbizarre/ }).first().click();
+    await page.getByRole('toolbar', { name: 'Sélection' }).getByRole('button', { name: /Modifier/ }).click();
+    await button(dialog(page), 'Choisir').click();
+  } },
+  'journal, dates à corriger': { tab: 'journal', catches: Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, key: String(i + 1), date: '2026-10-01', timestamp: TODAY.getTime() - 7 * 86_400_000, count: 0, method: 'other', game: '', ball: 'pokeball' })),
+    open: page => button(page, /Corrige les dates/).click() },
+  'statistiques': { tab: 'stats', panel: false, open: page => loaded(page, 'Par région') },
+  'chasse en cours': { tab: 'hunts', panel: false, open: page => expect(button(page, /^Ajouter 1 /).first()).toBeVisible() },
+  'chasse à la chaîne': { tab: 'hunts', panel: false, open: async page => {
+    await button(page, /^Ectoplasma/).click();
+    await expect(page.getByRole('heading', { name: 'Ectoplasma' })).toBeVisible();
+  } },
+  'nouvelle chasse, choix du Pokémon': { tab: 'hunts', open: page => button(page, 'Nouvelle').click() },
+  'nouvelle chasse, réglages': { tab: 'hunts', open: async page => {
+    await button(page, 'Nouvelle').click();
+    await dialog(page).getByPlaceholder(/Rechercher/).fill('Fantominus');
+    await dialog(page).getByRole('button', { name: /Fantominus/ }).first().click();
+    await expect(dialog(page).getByRole('region', { name: 'Meilleures options' })).toBeVisible();
+  } },
+  'paramètres de la chasse': { tab: 'hunts', open: page => button(page, 'Paramètres de la chasse').click() },
+  'nouvelle phase': { tab: 'hunts', open: page => page.getByRole('button', { name: 'Phase', exact: true }).click() },
+  'shiny trouvé': { tab: 'hunts', open: page => button(page, 'Shiny trouvé !').click() },
+  'ajouter du temps': { tab: 'hunts', open: page => button(page, /par durée$/).click() },
+  'chasses terminées': { tab: 'hunts', open: page => button(page, /Chasses terminées/).click() },
+  'que chasser ce soir ?': { tab: 'hunts', open: async page => {
+    await button(page, 'Que chasser ce soir ?').click();
+    await expect(dialog(page).getByRole('article').first()).toBeVisible();
+    await expect(dialog(page)).toContainText('Sans chasser');
+  } },
+  'carte': { tool: 'map', panel: false, open: page => loaded(page, /shiny/) },
+  'carte, une zone': { tool: 'map', open: async page => {
+    await page.getByLabel('Jeu').selectOption('usum');
+    await page.getByLabel('Rechercher une zone').fill('Route 1');
+    await page.getByRole('main').getByRole('button', { name: /Route 1/ }).first().click();
+  } },
+  'boîtes': { tool: 'boxes', panel: false, open: page => expect(page.getByRole('region', { name: /^Boîte / })).toBeVisible() },
+  'tirage': { tool: 'random', panel: false, open: async page => {
+    await expect(page.getByText(/Pokémon possibles$/)).toBeVisible();
+    await button(page, 'Lancer le tirage').click();
+    await expect(button(page, 'Relancer')).toBeEnabled();
+  } },
+  'probas': { tool: 'odds', panel: false, open: page => expect(page.getByRole('slider')).toBeVisible() },
+  'agenda': { tool: 'agenda', panel: false, open: page => loaded(page, 'Banque Pokémon') },
+  'tutos': { tool: 'guides', panel: false, open: page => loaded(page, 'Méthode Masuda') },
+  'un tuto': { tool: 'guides', open: async page => {
+    await button(page, /Méthode Masuda/).first().click();
+    await expect(dialog(page)).toContainText('Pokémon disponibles');
+    await expect(dialog(page).getByRole('button', { name: /^Voir les Pokémon/ }).first()).toBeVisible();
+  } },
+  'recettes de sandwichs': { tool: 'recipes', panel: false, open: page => loaded(page, 'Brillance') },
+  'recettes sans épice': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Sans épice/ }).click() },
+  'recettes de donuts': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Z-A/ }).click() },
+  'réglages': { tool: 'settings', panel: false, open: page => expect(page.getByRole('switch').first()).toBeVisible() },
+  'mes listes': { tool: 'settings', open: async page => {
+    await button(page, 'Gérer mes listes').click();
+    await button(page, 'Renommer Préférés').click();
+  } },
+  'mes jeux': { tool: 'settings', open: page => button(page, /Mes jeux et Charmes Chroma/).click() },
+  'confirmation avant d\'effacer': { tool: 'settings', open: page => button(page, 'Effacer toutes les données').click() }
+};
+
+for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, panel = true, open }] of Object.entries(SCREENS)) {
+  test(`Zones de 44 px et textes lisibles : ${name}`, async ({ page, seed }) => {
+    await page.clock.setFixedTime(TODAY);
+    await seed({ ...collection, catches, ui: { ...collection.ui, toolsSection: tool, ...ui } });
+    await page.goto(`/?tab=${tab}`);
+    await open(page);
+    if (panel) await expect(dialog(page)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).length), 'animations d\'ouverture finies').toBe(0);
+    // Seule exception : les 12 barres du graphique des captures par mois, étroites mais hautes de plus de 100 px.
+    const small = (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
+    expect.soft(small, 'zones à toucher trop petites').toEqual([]);
+    expect.soft(await paleTexts(page), 'textes trop pâles').toEqual([]);
+  });
+}

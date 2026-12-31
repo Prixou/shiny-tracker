@@ -88,6 +88,16 @@ test('Tirage : la chasse s\'ouvre dans le jeu choisi, avec sa meilleure méthode
   await expect(hunt.getByLabel('Méthode')).toHaveValue('radar');
 });
 
+test('Tirage interrompu par un changement d\'onglet : il se relance au retour', async ({ page }) => {
+  await openTool(page, 'Tirage');
+  await expect(page.getByText(/Pokémon possibles$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Lancer le tirage' }).click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Journal' }).click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Outils' }).click();
+  await page.getByRole('button', { name: 'Lancer le tirage' }).click();
+  await expect(page.getByRole('button', { name: 'Relancer' })).toBeEnabled();
+});
+
 test('Tirage : ni région vide, ni Pokémon impossible à chasser, listes lisibles en entier', async ({ page, seed }) => {
   // Jirachi et Mew : Fabuleux, aucune chasse possible. Un ancien filtre « Génération 10 » ne bloque plus le tirage.
   await seed({ wishlist: { 151: true, 385: true, 433: true }, ui: { randomOpts: { pool: 'wish', region: 'gen10' } } });

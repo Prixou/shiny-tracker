@@ -14,6 +14,24 @@ async function scrollToEnd(page) {
   return cards.count();
 }
 
+test('Pokédex : jamais bloqué aux premiers Pokémon quand le navigateur regroupe ses avis', async ({ page }) => {
+  // Chaque avis « visible ou non » arrive avec l'avis contraire juste avant, comme après un défilement rapide.
+  await page.addInitScript(() => {
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(callback, options) {
+        super((entries, io) => callback(entries.flatMap(e => [{ target: e.target, isIntersecting: !e.isIntersecting }, e]), io), options);
+      }
+    };
+  });
+  await page.goto('/');
+  const cards = page.getByRole('button', { name: /^(Marquer .+ capturé|Retirer .+)$/ });
+  await expect(cards.first()).toBeVisible();
+  const before = await cards.count();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => cards.count()).toBeGreaterThan(before);
+});
+
 /** Nombre total de Pokémon des résultats, lu dans le compteur « obtenus/total · % ». */
 const totalShown = async page => Number((await page.locator('text=/^\\d+\\/\\d+ · \\d+\\s%$/').first().innerText()).split('/')[1].split(' ')[0]);
 

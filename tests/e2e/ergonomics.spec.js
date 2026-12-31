@@ -1,7 +1,7 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
-import { paleTexts, smallTargets } from './measure.js';
 
-// Au pouce, en plein jour, au clavier ou avec un lecteur d'écran : zones à toucher, contraste, focus, mouvement réduit.
+// Au pouce, au clavier ou avec un lecteur d'écran : composants communs, texte agrandi, focus, mouvement réduit.
+// (Zones de 44 px et contraste de chaque écran : screens.spec.js.)
 
 const dialog = page => page.getByRole('dialog');
 const button = (page, name) => page.getByRole('button', { name });
@@ -17,47 +17,6 @@ const collection = {
   settings: { myGames: ['sv', 'xy', 'usum'], defaultGame: 'sv' },
   ui: { activeHuntId: 'h1' }
 };
-
-/** Écrans à mesurer : l'onglet, puis ce qu'il faut toucher pour y arriver. */
-const SCREENS = {
-  'chasse en cours': { tab: 'hunts' },
-  'chasse à la chaîne': { tab: 'hunts', open: page => button(page, /^Ectoplasma/).click() },
-  'nouvelle chasse, choix du Pokémon': { tab: 'hunts', open: page => button(page, 'Nouvelle').click() },
-  'nouvelle chasse, réglages': { tab: 'hunts', open: async page => {
-    await button(page, 'Nouvelle').click();
-    await dialog(page).getByPlaceholder(/Rechercher/).fill('Fantominus');
-    await dialog(page).getByRole('button', { name: /Fantominus/ }).first().click();
-    await expect(dialog(page).getByRole('region', { name: 'Meilleures options' })).toBeVisible();
-  } },
-  'paramètres de la chasse': { tab: 'hunts', open: page => button(page, 'Paramètres de la chasse').click() },
-  'nouvelle phase': { tab: 'hunts', open: page => page.getByRole('button', { name: 'Phase', exact: true }).click() },
-  'shiny trouvé': { tab: 'hunts', open: page => button(page, 'Shiny trouvé !').click() },
-  'ajouter du temps': { tab: 'hunts', open: page => button(page, /par durée$/).click() },
-  'chasses terminées': { tab: 'hunts', open: page => button(page, /Chasses terminées/).click() },
-  'que chasser ce soir ?': { tab: 'hunts', open: async page => {
-    await button(page, 'Que chasser ce soir ?').click();
-    await expect(dialog(page).getByRole('article').first()).toBeVisible();
-  } },
-  'réglages': { tab: 'tools' },
-  'mes jeux': { tab: 'tools', open: page => button(page, /Mes jeux et Charmes Chroma/).click() },
-  'confirmation avant d\'effacer': { tab: 'tools', open: page => button(page, 'Effacer toutes les données').click() }
-};
-
-for (const [name, { tab, open }] of Object.entries(SCREENS)) {
-  test(`Zones de 44 px et textes lisibles : ${name}`, async ({ page, seed }) => {
-    await page.clock.setFixedTime(TODAY);
-    await seed({ ...collection, ui: { ...collection.ui, toolsSection: 'settings' } });
-    await page.goto(`/?tab=${tab}`);
-    if (open) {
-      await open(page);
-      await expect(tab === 'hunts' && name === 'chasse à la chaîne' ? page.getByRole('heading', { name: 'Ectoplasma' }) : dialog(page)).toBeVisible();
-    } else await expect(page.getByRole('switch').or(button(page, /^Ajouter 1 /)).first()).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length), 'animations d\'ouverture finies').toBe(0);
-    expect(await smallTargets(page), 'zones à toucher trop petites').toEqual([]);
-    // Sauf les numéros de la liste de choix d'un Pokémon (features/pokemon/PokemonPicker.jsx), encore en gris foncé.
-    expect((await paleTexts(page)).filter(t => !/ : \d{4}$/.test(t)), 'textes trop pâles').toEqual([]);
-  });
-}
 
 test('Composants communs : onglets, puces, en-tête et « Annuler » du message font 44 px', async ({ page }) => {
   await page.goto('/');
