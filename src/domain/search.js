@@ -1,8 +1,10 @@
 // Recherche d'un Pokémon par son nom ou son numéro : une seule règle pour le Pokédex, le Journal et le choix d'un Pokémon.
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { getPokemon } from '../data/pokedex.js';
 import { normalize } from '../lib/text.js';
 
 // Mots qu'on tape pour une forme sans qu'ils soient écrits dans son nom.
+const MALE = '♂ male';
 const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
   [/\balola\b/, 'alolan'],
   [/\bgalar\b/, 'galarian'],
@@ -10,7 +12,7 @@ const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
   [/\bpaldea\b/, 'paldean'],
   [/\bgmax\b/, 'gigantamax'],
   [/♀/, '♀ femelle female'],
-  [/♂/, '♂ male']
+  [/♂/, MALE]
 ]);
 
 /** @type {WeakMap<Pokemon, string>} */
@@ -24,7 +26,10 @@ const texts = new WeakMap();
 function searchableText(p) {
   let text = texts.get(p);
   if (text === undefined) {
-    text = [p.search, ...OTHER_WORDS.filter(([when]) => when.test(p.search)).map(([, words]) => words)].join(' ');
+    const words = OTHER_WORDS.filter(([when]) => when.test(p.search)).map(([, w]) => w);
+    // Quand la femelle a sa fiche, celle de l'espèce est la fiche du mâle.
+    if (getPokemon(`${p.key}-f`)) words.push(MALE);
+    text = [p.search, ...words].join(' ');
     texts.set(p, text);
   }
   return text;
@@ -52,9 +57,9 @@ export function pokemonSearch(query = '') {
   const useful = typed.filter(w => !LINK_WORDS.has(w));
   const words = useful.length ? useful : typed;
   // Parmi plusieurs mots, un mot d'une ou deux lettres (« zarbi b », « ho oh ») doit commencer un mot : ailleurs, il se
-  // trouverait presque partout.
+  // trouverait presque partout. « male » aussi, sinon « female » le contient.
   const several = words.length + numbers.length > 1;
-  const parts = words.map(w => (several && w.length < 3 ? ` ${w}` : w));
+  const parts = words.map(w => ((several && w.length < 3) || w === 'male' ? ` ${w}` : w));
   return (p, ...extra) => {
     const own = extra.map(normalize).join(' ');
     const text = ` ${searchableText(p)} ${own}`;

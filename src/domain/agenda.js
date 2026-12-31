@@ -9,6 +9,7 @@ import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { getPokemon } from '../data/pokedex.js';
 import { NBSP, daysUntil, todayIso } from '../lib/format.js';
+import { isProvisionalGift } from './provisional.js';
 import { hasCharm } from './settings.js';
 
 /** @typedef {'live' | 'soon' | 'past'} EventStatus */
@@ -160,7 +161,7 @@ export function giftCatch(gift) {
     date: todayIso(),
     ball: gift.ball || 'pokeball',
     ...(gift.level ? { level: gift.level } : {}),
-    provisional: isLockedIn(p, gift.game) || !!p.isShinyLocked || !!p.isMythical
+    provisional: isProvisionalGift(p, gift.game)
   };
 }
 

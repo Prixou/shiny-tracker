@@ -4,9 +4,18 @@
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { needsLostItem } from '../data/fixed.js';
+import { isLockedIn } from '../data/games.js';
 import { getPokemon } from '../data/pokedex.js';
 import { bestOptions } from './bestOptions.js';
 import { placeKey } from './places.js';
+
+/**
+ * Reçu par distribution, ce shiny est-il provisoire ? Oui s'il ne se chasse pas dans ce jeu.
+ * @param {Pokemon} p
+ * @param {string} gameId
+ * @returns {boolean}
+ */
+export const isProvisionalGift = (p, gameId) => isLockedIn(p, gameId) || p.isShinyLocked || p.isMythical;
 
 /**
  * Possède-t-on un exemplaire « à soi » (non provisoire) de ce Pokémon ?

@@ -15,7 +15,7 @@ describe('recherche d\'un Pokémon', () => {
     ['alolan raichu', 'Raichu d\'Alola'], ['raichu alolan', 'Raichu d\'Alola'], ['galarian ponyta', 'Ponyta de Galar'],
     ['hisuian zorua', 'Zorua de Hisui'], ['paldean wooper', 'Axoloto de Paldea'],
     ['gigamax pikachu', 'Pikachu Gigamax'], ['gigantamax pikachu', 'Pikachu Gigamax'], ['pikachu gmax', 'Pikachu Gigamax'],
-    ['pikachu femelle', 'Pikachu ♀'], ['nidoran femelle', 'Nidoran♀'], ['nidoran male', 'Nidoran♂']
+    ['pikachu femelle', 'Pikachu ♀'], ['nidoran femelle', 'Nidoran♀'], ['nidoran male', 'Nidoran♂'], ['pikachu ♂', 'Pikachu']
   ])('« %s » trouve %s', (query, name) => {
     expect(names(query)).toContain(name);
   });
@@ -29,6 +29,13 @@ describe('recherche d\'un Pokémon', () => {
     // Une lettre seule doit commencer un mot, sinon « a » serait trouvé dans « Zarbi ».
     expect(names('zarbi b')).toEqual(['Zarbi B']);
     expect(names('dracaufeu fer')).toEqual([]);
+  });
+
+  it('« mâle » ne trouve jamais une femelle ; la fiche de base est celle du mâle quand la femelle a la sienne', () => {
+    expect(names('nidoran mâle')).toEqual(['Nidoran♂']);
+    expect(names('pikachu mâle')).toEqual(['Pikachu']);
+    expect(names('Paragruel male')).toEqual(['Paragruel']);
+    expect(names('mâle').filter(n => /♀/.test(n))).toEqual([]);
   });
 
   it('un mot à la fois, comme avant : le texte peut être au milieu du nom', () => {

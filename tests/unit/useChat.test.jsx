@@ -244,6 +244,20 @@ describe('assistant : arrêt, coupure, reprise', () => {
 });
 
 describe('assistant : cartes', () => {
+  it('capture enregistrée, puis « Réessayer » : la carte reste, et la nouvelle prévient', async () => {
+    const evoli = () => claudeTool('proposer_capture', { pokemon: 'Évoli', jeu: 'Violet' });
+    mockApi(evoli, streamed([messageStart()], { cut: true }), evoli, claudeText('Appuie sur « Enregistrer ».'));
+    const { chat, store } = await mount();
+    await ask(chat, 'J\'ai eu Évoli dans Violet');
+    expect(last(chat).error).toMatch(/Connexion coupée/);
+    const { key, extra } = last(chat).actions[0];
+    await act(async () => { chat.current.setAction(1, 0, applyCard(store, () => store.getState().actions.addCatch(key, extra))); });
+    await act(async () => { chat.current.retry(); });
+    await until(() => !chat.current.busy);
+    expect(last(chat).actions.map(a => [a.status, a.warnings])).toEqual([['done', []], [undefined, ['Déjà enregistré aujourd\'hui dans ce jeu.']]]);
+    expect(chat.current.items.map(i => i.role)).toEqual(['user', 'assistant']);
+  });
+
   it('une carte appliquée le reste quand la suivante arrive, et suit l\'annulation', async () => {
     let next;
     const second = new Promise(resolve => { next = resolve; });

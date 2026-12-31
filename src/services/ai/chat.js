@@ -88,13 +88,14 @@ export function openChat(chat, target, { lines, system }) {
  * @param {Chat} chat
  * @param {string} text
  * @param {StateLine[]} lines État actuel de l'app.
+ * @param {ToolAction[]} [kept] Cartes déjà appliquées, quand la question est reposée (voir `rewind`).
  * @returns {{ chat: Chat, id: string, note: string | null, history: any[] }} `history` : ce qui précède la question.
  */
-export function startTurn(chat, text, lines) {
+export function startTurn(chat, text, lines, kept = []) {
   const id = uid();
   const note = stateNote(chat.sent, lines, { cut: chat.cut });
   /** @type {Item[]} */
-  const items = [...chat.items, { role: 'user', text }, { role: 'assistant', id, text: '', actions: [], pending: true }];
+  const items = [...chat.items, { role: 'user', text }, { role: 'assistant', id, text: '', actions: kept, pending: true }];
   return {
     id,
     note,
@@ -141,7 +142,7 @@ export function finishTurn(chat, id, res, text) {
   return patchItem(next, id, {
     text, pending: false, tool: null, usage: res.usage,
     sources: res.sources.length ? res.sources : undefined,
-    end: res.refused ? 'refused' : res.empty && !item.actions?.length ? 'empty' : res.truncated ? 'truncated' : null
+    end: res.refused ? 'refused' : res.empty && !item.actions?.some(a => !a.kept) ? 'empty' : res.truncated ? 'truncated' : null
   });
 }
 
@@ -161,9 +162,9 @@ export function cutTurn(chat, id, { text = findItem(chat, id)?.text, end = null,
 }
 
 /**
- * Retour avant la dernière question, pour la reposer (« Réessayer »).
+ * Retour avant la dernière question, pour la reposer (« Réessayer »). Ce qui a déjà été appliqué reste affiché : `kept`.
  * @param {Chat | null} chat
- * @returns {{ chat: Chat, text: string } | null}
+ * @returns {{ chat: Chat, text: string, kept: ToolAction[] } | null}
  */
 export function rewind(chat) {
   const last = chat?.items.findLastIndex(it => it.role === 'user') ?? -1;
@@ -171,6 +172,7 @@ export function rewind(chat) {
   const { before, ...rest } = chat;
   return {
     text: chat.items[last].text,
+    kept: chat.items.slice(last).flatMap(it => it.actions || []).filter(a => a.status === 'done').map(a => ({ ...a, kept: true })),
     chat: { ...rest, native: chat.native.slice(0, before.native), sent: before.sent, cut: before.cut, items: chat.items.slice(0, last) }
   };
 }

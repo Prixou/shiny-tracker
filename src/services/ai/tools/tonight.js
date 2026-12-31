@@ -58,12 +58,12 @@ export const ceSoir = {
           rythme: `${countOf(best.pace, unitOf(cfg))} par heure (${best.mine ? 'le sien' : 'estimation'})`,
           evenement_en_cours: event || undefined,
           avant_fermeture_banque: bank || undefined,
-          pokemon: items.slice(0, POKEMON_PER_SESSION).map(o => ({ cle: o.p.key, nom: o.p.name, a_chasser: preEvolution(o.option)?.name, objectif: o.wished || undefined })),
+          pokemon: items.slice(0, POKEMON_PER_SESSION).map(o => ({ cle: o.p.key, nom: o.p.name, a_chasser: preEvolution(o.option)?.name, versions: o.option.versions || undefined, objectif: o.wished || undefined })),
           autres_pokemon: Math.max(0, items.length - POKEMON_PER_SESSION) || undefined
         };
       }),
       a_savoir: sessions.length
-        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps (« espece_au_hasard » : lui, ou un autre qui lui manque). « a_chasser » : pré-évolution à chasser, puis à faire évoluer. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
+        ? '« chance » : probabilité de trouver le shiny du premier Pokémon de la session dans ce temps (« espece_au_hasard » : lui, ou un autre qui lui manque). « a_chasser » : pré-évolution à chasser, puis à faire évoluer. « versions » : les seules versions du jeu où il se trouve. L\'écran « Que chasser ce soir ? » (onglet Chasses) montre la suite.'
         : 'Rien à chasser sur ces consoles dans ses jeux : propose d\'autres consoles, ou de compléter « Mes jeux » dans les Réglages.'
     };
   }

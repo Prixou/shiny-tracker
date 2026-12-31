@@ -38,3 +38,9 @@ it('horde : le même taux que sur la fiche', async () => {
   const { box } = await mount({ key: '65', cfg: { ...cfg, method: 'horde' } });
   expect(box.textContent).toMatch(/1\/820\s*par horde/);
 });
+
+it('Pokémon propre à une version : elle est écrite sur la carte', async () => {
+  const { box } = await mount({ key: '228', cfg, versions: ['X'] });
+  expect(box.textContent).toContain('X seulement');
+  expect((await mount({ key: '65', cfg })).box.textContent).not.toContain('seulement');
+});

@@ -9,7 +9,7 @@ import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
+import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 const NOW = Date.now();
 const store = (patch = {}) => ({
@@ -146,6 +146,40 @@ describe('outils de l\'assistant', () => {
     expect(out.jeu_id).toBe('sv');
     expect(out.methodes.find(m => m.id === 'masuda').masquee).toBe(true);
     expect(out.methodes.find(m => m.id === 'sv_wild').masquee).toBeUndefined();
+  });
+
+  describe('Pokémon propre à une version', () => {
+    it('proposer_chasse : la version sur la carte et dans la réponse, et un avertissement si ce n\'est pas celle demandée', async () => {
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Fort-Ivoire', jeu: 'Violet' });
+      expect(actions[0].versions).toEqual(['Écarlate']);
+      expect(out.versions).toEqual(['Écarlate']);
+      expect(out.a_savoir).toMatch(/Fort-Ivoire .*Écarlate seulement, pas dans Violet/);
+      for (const jeu of ['Pokémon Écarlate', 'Scarlet', 'sv']) {
+        const right = await call('proposer_chasse', { pokemon: 'Fort-Ivoire', jeu });
+        expect(right.out.versions, jeu).toEqual(['Écarlate']);
+        expect(right.out.a_savoir, jeu).toBeUndefined();
+      }
+      const both = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'Violet' });
+      expect(both.out.versions).toBeUndefined();
+      expect(both.actions[0].versions).toBeUndefined();
+    });
+
+    it('proposer_chasse : une méthode possible dans la version demandée passe d\'abord', async () => {
+      const violet = await call('proposer_chasse', { pokemon: 'Embrylex', jeu: 'Violet' });
+      expect(violet.out).toMatchObject({ methode_id: 'masuda', a_savoir: expect.stringMatching(/Écarlate seulement, pas dans Violet/) });
+      expect((await call('proposer_chasse', { pokemon: 'Embrylex', jeu: 'Écarlate' })).out).toMatchObject({ methode_id: 'sv_wild', versions: ['Écarlate'] });
+    });
+
+    it('ce_soir et priorites_banque : la version de chaque Pokémon', async () => {
+      const missing = (key, myGames) => store({
+        settings: { charm: true, myGames, charmGames: {}, hiddenMethods: [] },
+        shinies: Object.fromEntries(MAIN_DEX.filter(p => p.key !== key).map(p => [p.key, { key: p.key }]))
+      });
+      const tonight = await call('ce_soir', { minutes: 60, consoles: ['switch'] }, missing('246', ['sv']));
+      expect(tonight.out.sessions[0].pokemon).toEqual([{ cle: '246', nom: 'Embrylex', versions: ['Écarlate'] }]);
+      const bank = await call('priorites_banque', {}, missing('228', ['xy', 'sv']));
+      expect(bank.out.bien_plus_faciles.pokemon).toMatchObject([{ pokemon: 'Malosse', jeu_id: 'xy', versions: ['X'] }]);
+    });
   });
 
   describe('proposer_chasse n\'invente ni méthode ni taux', () => {
@@ -373,9 +407,27 @@ describe('outils de l\'assistant', () => {
       expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
     });
 
+    it('sans méthode : la même que « Nouvelle chasse », possible pour ce Pokémon', async () => {
+      const method = async (pokemon, jeu) => (await call('proposer_capture', { pokemon, jeu })).actions[0].extra.method;
+      expect(await method('Évoli', 'Épée')).toBe('masuda');
+      expect(await method('Pikachu', 'xy')).toBe('radar');
+      for (const [pokemon, jeu] of [['Lugia', 'HeartGold'], ['Rayquaza', 'usum'], ['Dialga', 'bdsp'], ['Mewtwo', 'letsgo']]) expect(await method(pokemon, jeu)).toBe('reset');
+    });
+
     it('distribution : possible dans tous les jeux', async () => {
       const { actions } = await call('proposer_capture', { pokemon: 'Miraidon', jeu: 'sv', methode: 'distribution' });
       expect(actions[0].extra.method).toBe('event');
+    });
+
+    it('distribution d\'un Pokémon qui ne se chasse pas : provisoire, comme depuis l\'Agenda, et sans « vérifie le jeu »', async () => {
+      const zarude = await call('proposer_capture', { pokemon: 'Zarude', jeu: 'Épée', methode: 'distribution' });
+      expect(zarude.actions[0]).toMatchObject({ extra: { game: 'swsh', method: 'event', provisional: true }, warnings: [] });
+      expect(zarude.out).toMatchObject({ provisoire: true });
+      expect(zarude.out.alertes).toBeUndefined();
+      // Chassable dans ce jeu : ce n'est qu'un exemplaire de plus.
+      const { out, actions } = await call('proposer_capture', { pokemon: 'Magicarpe', jeu: 'sv', methode: 'distribution' });
+      expect(actions[0].extra.provisional).toBeUndefined();
+      expect(out.provisoire).toBeUndefined();
     });
 
     it('refuse une date impossible, alerte sur un Shiny Lock ou une chasse en cours', async () => {
@@ -389,6 +441,14 @@ describe('outils de l\'assistant', () => {
       expect(hunt.actions[0].warnings[0]).toMatch(/Shiny trouvé/);
       expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);
     });
+
+    it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {
+      const warnings = async (args, s) => (await call('proposer_capture', { pokemon: 'Pikachu', jeu: 'sv', ...args }, s)).actions[0].warnings;
+      expect(await warnings({ date: '2026-10-01' })).toEqual([`Déjà enregistré le ${formatDate('2026-10-01')} dans ce jeu.`]);
+      expect(await warnings({}, store({ catches: [{ id: 'c1', key: '25', date: todayIso(), game: 'sv' }] }))).toEqual(['Déjà enregistré aujourd\'hui dans ce jeu.']);
+      for (const other of [{ date: '2026-10-02' }, { date: '2026-10-01', jeu: 'xy' }, { date: '2026-10-01', pokemon: 'Raichu' }]) expect(await warnings(other)).toEqual([]);
+      expect(await warnings({ date: 'inconnue' }, store({ catches: [{ id: 'c1', key: '25', date: '', game: 'sv' }] }))).toEqual([]);
+    });
   });
 
   it('le contexte de départ résume la collection et les règles', () => {
@@ -398,5 +458,18 @@ describe('outils de l\'assistant', () => {
     expect(ctx).toMatch(/recherche web/);
     expect(ctx).toMatch(/Pas de Pokémon GO\./);
     expect(buildContext(store(), '')).toMatch(/pas accès au web/);
+  });
+
+  it('mêmes règles de collection que les écrans : à son ID, sans échange, Pokémon GO à part, distribution provisoire', async () => {
+    const ctx = buildContext(store(), '');
+    expect(ctx).toMatch(/shiny doit porter l'ID de l'utilisateur.*ne conseille pas d'échange/);
+    expect(ctx).toMatch(/Shiny Lock reçu par distribution.*« provisoire »/);
+    expect(ctx).toMatch(/Pokémon GO.*living dex/);
+    // Aucun outil ne suggère l'inverse.
+    expect(JSON.stringify(TOOL_DEFS)).not.toMatch(/échange/);
+    const none = await call('meilleures_options', { pokemon: 'Méga-Zygarde' });
+    expect(none.out.a_savoir).toMatch(/aucune façon de le chasser/);
+    expect(none.out.a_savoir).not.toMatch(/échange/);
+    expect((await call('priorites_banque', {})).out.a_savoir).not.toMatch(/échange/);
   });
 });

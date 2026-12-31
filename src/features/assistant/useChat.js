@@ -68,7 +68,7 @@ export function useChat(cfg, open) {
 
   useEffect(() => store.subscribe((s, prev) => update(c => followUndo(c, prev, s), true)), [store, update]);
 
-  const send = async text => {
+  const send = async (text, kept = []) => {
     if (running.current) return;
     const target = targetOf(cfg);
     const { provider, model, webSearch } = target;
@@ -77,7 +77,7 @@ export function useChat(cfg, open) {
     const snapshot = () => selectSnapshot(store.getState());
     const lines = stateLines(snapshot(), profile, now);
     const system = () => buildContext(snapshot(), profile, { webSearch, now });
-    const { chat: started, id, history, note } = startTurn(openChat(latest.current, target, { lines, system }), text, lines);
+    const { chat: started, id, history, note } = startTurn(openChat(latest.current, target, { lines, system }), text, lines, kept);
     update(() => started, true);
 
     let received = '';
@@ -141,7 +141,7 @@ export function useChat(cfg, open) {
     const back = running.current ? null : rewind(latest.current);
     if (!back) return;
     update(() => back.chat);
-    send(back.text);
+    send(back.text, back.kept);
   };
   /** Demande la suite d'une réponse interrompue. Une nouvelle conversation n'en saurait rien : la question est reposée. */
   const goOn = () => (renewReason(latest.current, targetOf(cfg)) ? retry() : send(CONTINUE));
