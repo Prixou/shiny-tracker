@@ -40,15 +40,15 @@ import { normalize } from '../lib/text.js';
 const speciesById = new Map(raw.species.map(s => [s.id, s]));
 
 const PUNCTUATED = /[-.:'’]/;
-/** Nom, nom anglais et numéro ; les noms à ponctuation se cherchent aussi d'un bloc (« hooh », « porygonz »). */
-const searchText = p => normalize([p.name, p.enName, p.baseId].join(' ')) +
+/** Noms, numéro et identifiant PokéAPI (« venusaur-gmax ») ; les noms à ponctuation se cherchent aussi d'un bloc (« hooh », « porygonz »). */
+const searchText = (p, slug = '') => normalize([p.name, p.enName, slug, p.baseId].join(' ')) +
   [p.name, p.enName].filter(n => PUNCTUATED.test(n)).map(n => ` ${normalize(n).replace(/ /g, '')}`).join('');
 
 /** Métamorph fait pondre les autres, mais aucun œuf ne donne un Métamorph. */
 const DITTO = 132;
 
 /** @returns {Pokemon} */
-const build = (base, extra) => {
+const build = (base, extra, slug) => {
   const p = {
     ...base,
     isStarter: STARTER_IDS.has(base.baseId),
@@ -58,7 +58,7 @@ const build = (base, extra) => {
     canBreed: !extra.ne && !extra.l && !extra.m && base.baseId !== DITTO,
     isShinyLocked: SHINY_LOCKED_IDS.has(base.baseId) || SHINY_LOCKED_KEYS.has(base.key)
   };
-  p.search = searchText(p);
+  p.search = searchText(p, slug);
   return p;
 };
 
@@ -91,6 +91,27 @@ const forms = REGIONAL_FORMS.map(f => {
   }, base);
 });
 
+// Formes dont le nom anglais ne se déduit pas mot à mot de l'identifiant.
+const ENGLISH_LOOKS = {
+  exclamation: '!', question: '?', 'poke-ball': 'Poké Ball', pau: 'Pa\'u', 'pom-pom': 'Pom-Pom', 'family-of-three': 'Family of Three',
+  '10-power-construct': '10% Power Construct', '50-power-construct': '50% Power Construct'
+};
+const ENGLISH_KINDS = { mega: 'Mega ', gmax: 'Gigantamax ' };
+/**
+ * Nom anglais d'une variante, d'après son identifiant PokéAPI : « raichu-mega-x » → « Mega Raichu X »,
+ * « urshifu-rapid-strike-gmax » → « Gigantamax Urshifu (Rapid Strike) », « deerling-autumn » → « Deerling (Autumn) ».
+ * @param {{ e: string, c: string }} v
+ * @param {Partial<RawSpecies>} base
+ * @returns {string}
+ */
+const englishVariant = (v, base) => {
+  const words = v.e.split('-').slice(base.e.split(/[ -]/).length);
+  const kind = words.indexOf(v.c); // « mega » ou « gmax », suivi de X, Y ou Z s'il y en a plusieurs
+  const [look, letter] = kind < 0 ? [words, []] : [words.slice(0, kind), words.slice(kind + 1)];
+  const label = ENGLISH_LOOKS[look.join('-')] || look.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  return [(ENGLISH_KINDS[v.c] || '') + base.e, ...letter.map(l => l.toUpperCase()), label.length > 1 ? `(${label})` : label].filter(Boolean).join(' ');
+};
+
 // Variantes : formes alternatives, Méga-Évolutions, Gigamax et différences mâle/femelle.
 const VARIANT_LABELS = { mega: 'Méga', gmax: 'Gigamax', form: 'Forme', gender: 'Femelle' };
 const variants = [
@@ -99,15 +120,15 @@ const variants = [
     const base = speciesById.get(v.b) || {};
     return build({
       key: v.k, id: v.b, baseId: v.b, pokeId: v.p || v.b, spritePath: v.s,
-      name: frSpaces(v.n), enName: v.e.replace(/-/g, ' '), types: v.t.length ? v.t : base.t,
+      name: frSpaces(v.n), enName: englishVariant(v, base), types: v.t.length ? v.t : base.t,
       region: regionForId(v.b), gen: genForId(v.b),
       isForm: false, isVariant: true, variantKind: v.c, hasArtwork: !!v.p
-    }, base);
+    }, base, v.e);
   }),
   ...raw.species.filter(s => s.g).map(s => build({
     key: `${s.id}-f`, id: s.id, baseId: s.id, pokeId: s.g > 1 ? s.g : s.id,
     spritePath: s.g > 1 ? `shiny/${s.g}.png` : `shiny/female/${s.id}.png`,
-    name: `${s.n} ♀`, enName: `${s.e} female`, types: s.t,
+    name: `${s.n} ♀`, enName: `${s.e} (Female)`, types: s.t,
     region: regionForId(s.id), gen: genForId(s.id),
     isForm: false, isVariant: true, variantKind: 'gender', hasArtwork: s.g > 1
   }, s))
