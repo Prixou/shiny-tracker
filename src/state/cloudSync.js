@@ -101,7 +101,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   /**
    * Retient un envoi qui part : les derniers, et toujours celui qui est arrivé (`arrived`), sur lequel le cloud s'appuie.
    * @param {SentVersion} next
-   * @param {{ rev: string }} [arrived]
+   * @param {SentVersion} [arrived]
    */
   function keepSent(next, arrived) {
     const sent = memory.load().sent || [];

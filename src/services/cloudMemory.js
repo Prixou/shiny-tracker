@@ -7,6 +7,7 @@ import { normalizeHunts } from '../domain/hunt.js';
 import { normalizeKeys } from '../domain/keys.js';
 import { normalizeLists } from '../domain/lists.js';
 import { isChanged, versionsOf } from '../domain/sync.js';
+import { uid } from '../lib/id.js';
 import { isObject } from '../lib/json.js';
 
 const META_KEY = 'shp:cloud-meta';
@@ -15,6 +16,7 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
 
 /**
  * @typedef {object} CloudMemory
+ * @property {string} [device] Nom de cet appareil dans le document (au hasard).
  * @property {string | null} [userId] Compte lié à cet appareil.
  * @property {boolean} [hasLeft] Déconnexion voulue : le lien reste connu, pour reprendre sans question.
  * @property {number} [remoteStamp] Dernière version du cloud connue ici.
@@ -25,8 +27,8 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  */
 /**
  * Envoi : signature, et données de cet appareil à ce moment-là. S'il est arrivé, ce sont elles la version commune ;
- * sans cela, leurs rencontres compteraient deux fois.
- * @typedef {{ rev: string, base: SyncBase }} SentVersion
+ * sans cela, leurs rencontres compteraient deux fois. `isChoice` : réponse de l'utilisateur à « À décider ».
+ * @typedef {{ rev: string, base: SyncBase, isChoice?: boolean }} SentVersion
  */
 
 const parse = text => {
@@ -88,8 +90,9 @@ export function shrinkCloudMemory(storage = globalThis.localStorage) {
  * @param {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} [storage]
  */
 export function createCloudMemory(storage = globalThis.localStorage) {
+  let device = uid();
   /** @type {CloudMemory} */
-  let current = {};
+  let current = { device };
   // Textes lus ou écrits en dernier : un autre onglet a pu les remplacer.
   let metaText = null;
   let catchesText = null;
@@ -112,13 +115,15 @@ export function createCloudMemory(storage = globalThis.localStorage) {
     if (meta === metaText && catches === catchesText) return current;
     [metaText, catchesText] = [meta, catches];
     const m = parse(meta);
+    if (typeof m?.device === 'string') device = m.device;
     const base = isObject(m?.base) ? readBase({ ...m.base, catches: parse(catches) || m.base.catches }) : null;
     current = isObject(m) ? {
       ...m,
+      device,
       base,
       sent: (Array.isArray(m.sent) ? m.sent : []).filter(x => x?.rev && isObject(x.base))
-        .map(({ rev, base: { catches: changes, ...rest } }) => ({ rev, base: { ...readBase(rest), catches: withChanges(base?.catches, changes) } }))
-    } : {};
+        .map(x => ({ ...x, base: { ...readBase(x.base), catches: withChanges(base?.catches, x.base.catches) } }))
+    } : { device };
     saved = catches == null ? null : current.base?.catches;
     return current;
   }
@@ -128,6 +133,7 @@ export function createCloudMemory(storage = globalThis.localStorage) {
    * @param {{ persist?: boolean }} [options] `persist` à faux : retenu pour cette fois, sans l'écrire.
    */
   function save(next, { persist = true } = {}) {
+    next = { ...next, device };
     current = next;
     if (!persist) return;
     const catches = next.base?.catches;
@@ -138,7 +144,7 @@ export function createCloudMemory(storage = globalThis.localStorage) {
     }
     // Plus de place pour les captures : leurs dates suffisent à reconnaître les suppressions.
     const kept = saved ? undefined : Array.isArray(catches) ? datesOf(catches) : catches;
-    const sent = next.sent?.map(({ rev, base }) => ({ rev, base: { ...base, catches: changesOf(base.catches, catches) } }));
+    const sent = next.sent?.map(x => ({ ...x, base: { ...x.base, catches: changesOf(x.base.catches, catches) } }));
     if (!write(META_KEY, JSON.stringify({ ...next, base: next.base && { ...next.base, catches: kept }, sent }))) {
       write(META_KEY, JSON.stringify({ ...next, base: null, sent: [] }));
     }

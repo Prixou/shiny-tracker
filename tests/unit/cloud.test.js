@@ -270,6 +270,20 @@ describe('ce que chacun a compté s\'additionne', () => {
     for (const d of [again, pc]) expect(d.get().hunts[0].count).toBe(126);
   });
 
+  it('réponse perdue, puis une soirée entière sur l\'autre appareil : l\'envoi reste reconnu', async () => {
+    const { db, phone, pc, reopen, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.increment(id, 40);
+    db.loseReply = true;
+    await phone.exchange();
+    for (let i = 0; i < 60; i++) {
+      pc.a.increment(id, 1);
+      await pc.exchange();
+    }
+    const again = reopen(phone);
+    await again.exchange();
+    expect(again.get().hunts[0].count).toBe(200);
+  });
+
   it('chasse finie sur l\'autre appareil : le temps du chrono d\'ici arrive jusqu\'à lui', async () => {
     const { db, phone, pc, made: id, wait } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
     phone.a.toggleTimer(id);
@@ -436,6 +450,32 @@ describe('premier lien : décision', () => {
     expect(phone.status()).toBe('conflict');
   });
 
+  it('« Fusionner », réponse perdue, app fermée : rien de ce que chacun avait ne manque', async () => {
+    const { db, phone, pc, reopen } = await undecided();
+    pc.a.createList({ name: 'Liste du PC', keys: { 1: true } });
+    pc.a.createHunt({ targetId: '25', count: 900 });
+    pc.a.toggleWish('150');
+    await pc.exchange();
+    phone.a.createHunt({ targetId: '7', count: 12 });
+    await phone.exchange();
+    db.loseReply = true;
+    expect(await phone.sync.resolve('merge')).toBe(null);
+    // La question est encore affichée. Une chasse abandonnée entre-temps ne revient pas avec un deuxième appui.
+    phone.a.deleteHunt(phone.get().hunts.find(h => h.targetId === '7').id);
+    db.loseReply = true;
+    expect(await phone.sync.resolve('merge')).toBe(null);
+    const again = reopen(phone);
+    // La décision est prise : la question ne revient pas.
+    expect(await again.exchange()).toBe('merge');
+    await pc.exchange();
+    for (const d of [again, pc]) {
+      expect(keys(d)).toEqual(['133', '25', '4']);
+      expect(d.get().hunts.map(h => [h.targetId, h.count])).toEqual([['25', 900]]);
+      expect(d.get().lists.map(l => l.name)).toEqual(['Liste du PC']);
+      expect(d.get().wishlist).toEqual({ 150: true });
+    }
+  });
+
   it('« Garder seulement le cloud » : copie gardée ; annulé, la question revient et le cloud est intact', async () => {
     const { db, phone, pc } = await undecided();
     await phone.sync.resolve('cloud');
@@ -510,7 +550,7 @@ describe('document et mémoire', () => {
 
   it('ni réglages ni clé d\'API dans le document', () => {
     const state = { ...NO_DATA, settings: { apiKey: 'AIza' }, ui: { tab: 'dex' } };
-    expect(Object.keys(toDoc(state)).sort()).toEqual(['catches', 'hunts', 'lists', 'past', 'rev', 'v', 'wishlist']);
+    expect(Object.keys(toDoc(state)).sort()).toEqual(['catches', 'hunts', 'lists', 'seen', 'v', 'wishlist']);
   });
 
   it('relue après un redémarrage, même quand la place manque', () => {
@@ -531,7 +571,7 @@ describe('document et mémoire', () => {
     expect(Object.keys(sent.base.catches)).toHaveLength(300);
     expect(sent.base.catches.m9).toBe(10);
     expect(storage.map.get('shp:cloud-meta').length).toBeLessThan(10_000);
-    storage.full = 80;
+    storage.full = 120;
     createCloudMemory(storage).save({ ...next, remoteStamp: 8, base: { ...next.base, hunts: [{ id: 'h1', targetId: '25', notes: c.notes }] } });
     expect(createCloudMemory(storage).load()).toMatchObject({ remoteStamp: 8, base: null });
   });

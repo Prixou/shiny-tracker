@@ -19,7 +19,8 @@ function dice(seed) {
 }
 
 const GESTURES = ['count', 'count', 'count', 'timer', 'timer', 'phase', 'unphase', 'finish', 'hunt', 'catch', 'remove', 'wish', 'list'];
-const NETWORK = ['sync', 'sync', 'sync', 'lost', 'lost', 'down', 'upload', 'race', 'close'];
+const NETWORK = ['sync', 'sync', 'sync', 'lost', 'lost', 'down', 'upload', 'race'];
+const DEVICE = ['close', 'clock'];
 const byId = items => Object.fromEntries(items.map(x => [x.id, x]));
 
 async function scenario(seed, steps = 60) {
@@ -28,7 +29,8 @@ async function scenario(seed, steps = 60) {
   let t = Date.parse('2026-12-31T20:00:00Z');
   const db = fakeDb();
   // Horloges : à l'heure, en avance, en retard.
-  const clocks = [0, pick([0, 5_000, 3_600_000]), pick([0, -5_000, -3_600_000])].map(skew => () => t + skew);
+  const skews = [0, pick([0, 5_003, 3_600_007]), pick([0, -5_011, -3_600_013])];
+  const clocks = skews.map((_, n) => () => t + skews[n]);
   const devices = clocks.map(clock => device(db, clock));
 
   /** Ce que chacun doit retrouver à la fin. */
@@ -51,14 +53,18 @@ async function scenario(seed, steps = 60) {
   for (let i = 0; i < 2; i++) createHunt(devices[0], 100);
   const list = devices[0].a.createList({ name: 'Z-A', keys: { 1: true } });
   for (const key of ['1', '4', '7']) kept.catches.add(devices[0].a.addCatch(key));
+  // Un appareil peut arriver avec ses propres données : il choisira « Fusionner ».
+  if (random() < 0.3) { createHunt(devices[2], 20); kept.catches.add(devices[2].a.addCatch(newKey())); }
   for (const d of devices) await d.exchange();
+  const send = d => d.exchange({ force: d.status() === 'conflict' ? 'merge' : null });
 
   const log = [];
   for (let i = 0; i < steps; i++) {
     t += pick([1, 700, 9_000]); // moins d'un quart d'heure en tout : aucun chrono « oublié »
     const n = Math.floor(random() * devices.length);
     const d = devices[n];
-    const what = pick(random() < 0.6 ? GESTURES : NETWORK);
+    const chance = random();
+    const what = pick(chance < 0.6 ? GESTURES : chance < 0.95 ? NETWORK : DEVICE);
     log.push(`${n}:${what}`);
     const hunt = pick(d.get().hunts.filter(h => h.status === 'active'));
     const had = new Set(d.get().catches.map(c => c.id));
@@ -78,25 +84,27 @@ async function scenario(seed, steps = 60) {
     if (hunt && what === 'finish' && random() < 0.4) { d.a.finishHunt(hunt.id); caught(d, had); }
     if (what === 'hunt') createHunt(d, 5);
     if (what === 'catch') kept.catches.add(d.a.addCatch(newKey()));
-    if (what === 'remove' && d.get().catches.length) {
+    if (what === 'remove' && d.get().catches.length > 1) { // vidé, l'appareil poserait la question
       const { id } = pick(d.get().catches);
       d.a.removeCatch(id);
       kept.catches.delete(id);
     }
     if (what === 'wish') { const key = newKey(); d.a.toggleWish(key); kept.wishes.add(key); }
-    if (what === 'list') { const key = newKey(); d.a.setInList(list, [key], true); kept.listed.add(key); }
+    if (what === 'list' && d.get().lists.length) { const key = newKey(); d.a.setInList(list, [key], true); kept.listed.add(key); }
 
     // Échange réussi ; réponse perdue après l'écriture ; serveur injoignable ; lecture possible mais pas l'envoi ;
     // un autre appareil écrit au même moment.
     if (what === 'lost') db.loseReply = true;
     if (what === 'down') db.down = true;
     if (what === 'upload') db.beforeWrite = () => { db.down = true; };
-    if (what === 'race') db.beforeWrite = () => pick(devices.filter(x => x !== d)).exchange();
-    if (NETWORK.includes(what) && what !== 'close') await d.exchange();
+    if (what === 'race') db.beforeWrite = () => send(pick(devices.filter(x => x !== d)));
+    if (NETWORK.includes(what)) await send(d);
     Object.assign(db, { loseReply: false, down: false, beforeWrite: null });
+    if (DEVICE.includes(what)) d.a.pauseAll();
+    // Heure changée d'un jour ou deux dans les réglages du téléphone.
+    if (what === 'clock') skews[n] += pick([-2, -1, 1, 2]) * 86_400_000;
     if (what === 'close') {
       // Fermée puis rouverte : il ne reste que ce qui est enregistré sur l'appareil.
-      d.a.pauseAll();
       const { catches, hunts, lists, wishlist, stamp } = JSON.parse(JSON.stringify(d.get()));
       devices[n] = device(db, clocks[n], { storage: d.storage, initial: { catches, hunts, lists, wishlist, stamp } });
     }
@@ -109,11 +117,11 @@ async function scenario(seed, steps = 60) {
     });
   }
   devices.forEach((d, m) => {
-    t += 1;
+    t += 977;
     d.a.pauseAll();
     for (const [id, since] of running[m]) elapsed[id] += t - since;
   });
-  for (let round = 0; round < 3; round++) for (const d of devices) { t += 1; await d.exchange(); }
+  for (let round = 0; round < 4; round++) for (const d of devices) { t += 1; await send(d); }
 
   return {
     log: log.join(' '),

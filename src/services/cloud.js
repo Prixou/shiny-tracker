@@ -1,7 +1,7 @@
 // Synchronisation cloud (Supabase) : une ligne par utilisateur dans `shiny_data` contient tout le document.
 // Compte et connexion : voir cloudAccount.js.
 /** @import { AppData } from '../domain/types.js' */
-/** @import { CloudMemory } from './cloudMemory.js' */
+/** @import { CloudMemory, SentVersion } from './cloudMemory.js' */
 import { dataOf, isEmptyData, normalizeData } from '../domain/appData.js';
 import { pauseHunt } from '../domain/hunt.js';
 import { isWiped, mergeData } from '../domain/sync.js';
@@ -10,26 +10,29 @@ import { isObject, sameJson } from '../lib/json.js';
 
 export const TABLE = 'shiny_data';
 
-/** Versions passées citées dans le document : largement de quoi reconnaître un envoi resté sans réponse. */
-const PAST = 30;
+/** Appareils cités dans le document : les plus récents suffisent. */
+const MAX_DEVICES = 20;
+/** @typedef {[device: string, rev: string]} Seen Dernier envoi d'un appareil que le document contient. */
+/** @type {(doc: any) => Seen[]} */
+const seenIn = doc => (Array.isArray(doc?.seen) ? doc.seen.filter(Array.isArray) : []);
+
 /**
  * Document envoyé (les réglages restent propres à chaque appareil). Un chrono en marche y est arrêté à `now`, son temps
  * compté. Ce que cette version de l'app ne connaît pas dans le document remplacé y est laissé tel quel.
  *
- * `rev` signe cette version et `past` cite les précédentes. L'heure (`client_stamp`) n'y suffit pas : deux appareils
- * dont l'horloge retarde peuvent numéroter pareil deux versions différentes.
+ * `seen` cite le dernier envoi repris de chaque appareil : resté sans réponse, un appareil y voit si le sien est arrivé,
+ * même après beaucoup d'autres. L'heure (`client_stamp`) n'y suffirait pas : deux appareils dont l'horloge retarde
+ * peuvent numéroter pareil deux versions différentes.
  * @param {AppData} data
- * @param {{ now?: number, previous?: any, rev?: string }} [options] `previous` : document remplacé.
+ * @param {{ now?: number, previous?: any, from?: Seen }} [options] `previous` : document remplacé ; `from` : cet envoi.
  */
-export function toDoc({ catches, hunts, wishlist, lists }, { now = Date.now(), previous = null, rev = uid() } = {}) {
-  const { v, past, rev: replaced, ...others } = isObject(previous) ? previous : {};
+export function toDoc({ catches, hunts, wishlist, lists }, { now = Date.now(), previous = null, from } = {}) {
+  const { v, ...others } = isObject(previous) ? previous : {};
   return {
-    ...others, v: Math.max(3, Number(v) || 0), rev, catches, hunts: hunts.map(h => pauseHunt(h, now)), wishlist, lists,
-    past: [...(Array.isArray(past) ? past : []), replaced].filter(Boolean).slice(-PAST)
+    ...others, v: Math.max(3, Number(v) || 0), catches, hunts: hunts.map(h => pauseHunt(h, now)), wishlist, lists,
+    seen: from ? [...seenIn(previous).filter(([device]) => device !== from[0]), from].slice(-MAX_DEVICES) : seenIn(previous)
   };
 }
-/** Cet envoi est-il dans le cloud, tel quel ou sous les versions écrites depuis ? */
-const isIn = (doc, rev) => doc?.rev === rev || (Array.isArray(doc?.past) && doc.past.includes(rev));
 
 export async function pullRemote(client, userId) {
   const { data, error } = await client.from(TABLE).select('doc, client_stamp, updated_at').eq('user_id', userId).maybeSingle();
@@ -72,8 +75,8 @@ export async function pushRemote(client, userId, doc, stamp, known) {
  * @property {string} userId
  * @property {() => Device} read Appelé après la réponse du cloud : pendant l'attente, on a pu compter, ou synchroniser
  *   dans un autre onglet.
- * @property {(sent: { rev: string, base: AppData }, arrived?: { rev: string }) => void} [remember] Appelé juste avant
- *   chaque envoi. `arrived` : l'envoi précédent dont le cloud descend.
+ * @property {(sent: SentVersion, arrived?: SentVersion) => void} [remember] Appelé juste avant chaque envoi.
+ *   `arrived` : l'envoi précédent dont le cloud descend.
  * @property {'local' | 'cloud' | 'merge' | null} [force] Décision de l'utilisateur.
  * @property {() => number} [now]
  */
@@ -116,17 +119,18 @@ async function attempt({ client, userId, read, remember = () => {}, force = null
   const { local, dirty, memory } = read();
   const t = now();
   // Envoi précédent resté sans réponse, mais bien arrivé : le cloud en descend.
-  const sent = memory.sent?.findLast(x => isIn(row?.doc, x.rev));
+  const arrived = seenIn(row?.doc).find(([device]) => device === memory.device)?.[1];
+  const sent = memory.sent?.find(x => x.rev === arrived);
 
   /** @type {(data: AppData, action: 'push' | 'merge') => Promise<CycleResult | null>} */
   const push = async (data, action) => {
     const rev = uid();
-    const doc = toDoc(data, { now: t, previous: row?.doc, rev });
+    const doc = toDoc(data, { now: t, previous: row?.doc, from: [memory.device, rev] });
     // Toujours plus grand que la version remplacée, même si l'horloge de cet appareil retarde.
     const stamp = Math.max(t, (known || 0) + 1);
     const base = dataOf(doc);
     // Sans réponse, cet appareil n'aura rien repris du cloud : il repartira de ce qu'il a maintenant, pas de la fusion.
-    remember({ rev, base: data === local ? base : dataOf(toDoc(local, { now: t })) }, sent);
+    remember({ rev, isChoice: !!force, base: data === local ? base : dataOf(toDoc(local, { now: t })) }, sent);
     return await pushRemote(client, userId, doc, stamp, known) ? { action, stamp, base, remote, ...(action === 'merge' ? { doc: data } : {}) } : null;
   };
   /** @type {(doc: AppData) => CycleResult} */
@@ -145,8 +149,10 @@ async function attempt({ client, userId, read, remember = () => {}, force = null
   // Différente, et pas seulement plus récente : les horloges des appareils ne sont pas à la même heure.
   const isChanged = known !== Number(memory.remoteStamp || 0);
   if (!isChanged && !force) return dirty ? push(local, 'push') : { action: 'none', stamp: known };
-  // Fusion demandée : rien n'est supprimé. Rien à envoyer : les données d'ici sont la dernière version commune.
-  const base = force || !isLinked ? null : (sent || memory).base || (dirty ? null : local);
+  // Fusion demandée : rien n'est supprimé. Demandée une deuxième fois alors que la première est bien arrivée, c'est une
+  // fusion ordinaire. Rien à envoyer : les données d'ici sont la dernière version commune.
+  const isFirst = !isLinked || (force && !sent?.isChoice);
+  const base = isFirst ? null : (sent || memory).base || (dirty ? null : local);
   const merged = mergeData(local, remote, base, t);
   // Un chrono en marche ne compte pas comme une modification. Arrêté par la fusion (chasse finie ailleurs), son temps part.
   const isStopped = merged.hunts.some(h => !h.startedAt && local.hunts.some(x => x.id === h.id && x.startedAt));
