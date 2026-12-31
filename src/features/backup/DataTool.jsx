@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, Share2, Copy, QrCode, ScanLine, ClipboardPaste, CloudOff, Smartphone, HardDrive, Link2, CalendarX } from 'lucide-react';
+import { Download, Upload, Share2, Copy, QrCode, ScanLine, ClipboardPaste, Smartphone, Link2, CalendarX } from 'lucide-react';
 import { useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
-import { MAIN_DEX, spriteUrl } from '../../data/pokedex.js';
-import { POKE_BALLS, ballSprite } from '../../data/constants.js';
 import { buildExport, backupFilename, importLink } from '../../domain/backup.js';
 import { downloadFile, shareFile, copyText } from '../../lib/share.js';
-import { useInstallPrompt } from '../../lib/hooks.js';
 import ImportSheet from './ImportSheet.jsx';
 import QrScanner from './QrScanner.jsx';
 import CloudSection from './CloudSection.jsx';
+import OfflineSection from './OfflineSection.jsx';
 import DateFixSheet from '../journal/DateFixSheet.jsx';
 import { Sheet, useToast } from '../../ui/index.js';
 
@@ -140,57 +138,5 @@ function QrSheet({ open, onClose }) {
         </div>
       )}
     </Sheet>
-  );
-}
-
-function OfflineSection() {
-  const toast = useToast();
-  const { canInstall, installed, prompt } = useInstallPrompt();
-  const [progress, setProgress] = useState(null);
-  const [storage, setStorage] = useState(null);
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-
-  useEffect(() => {
-    navigator.storage?.estimate?.().then(e => setStorage(e)).catch(() => {});
-  }, [progress]);
-
-  const cacheSprites = async () => {
-    const urls = [...MAIN_DEX.map(p => spriteUrl(p)), ...POKE_BALLS.map(b => ballSprite(b.id))];
-    let done = 0;
-    setProgress(0);
-    const queue = [...urls];
-    await Promise.all(Array.from({ length: 8 }, async () => {
-      while (queue.length) {
-        const url = queue.shift();
-        try { await fetch(url, { mode: 'cors' }); } catch { /* ignoré */ }
-        done++;
-        if (done % 20 === 0 || done === urls.length) setProgress(done / urls.length);
-      }
-    }));
-    setProgress(null);
-    toast('Sprites disponibles hors ligne');
-  };
-
-  return (
-    <section className="card p-4 space-y-3">
-      <h3 className="label-caps flex items-center gap-2"><CloudOff className="w-4 h-4" /> Application & hors ligne</h3>
-      {!installed && (canInstall ? (
-        <button className="btn-primary w-full" onClick={prompt}><Smartphone className="w-4 h-4" /> Installer l'application</button>
-      ) : (
-        <p className="text-sm text-slate-400">
-          {isIos ? 'Pour installer l\'app : bouton Partager de Safari → « Sur l\'écran d\'accueil ».' : 'Pour installer l\'app : menu du navigateur → « Installer l\'application » / « Ajouter à l\'écran d\'accueil ».'}
-        </p>
-      ))}
-      {installed && <p className="text-sm text-emerald-300">✓ Application installée</p>}
-      <button className="btn-secondary w-full" onClick={cacheSprites} disabled={progress != null}>
-        <Download className="w-4 h-4" /> {progress != null ? `Téléchargement… ${Math.round(progress * 100)} %` : 'Télécharger tous les sprites (hors ligne)'}
-      </button>
-      {progress != null && (
-        <div className="h-2 bg-slate-800 rounded-full overflow-hidden"><div className="h-full bg-amber-500 transition-all" style={{ width: `${progress * 100}%` }} /></div>
-      )}
-      {storage?.usage != null && (
-        <p className="text-xs text-slate-500 flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> Espace utilisé : {(storage.usage / 1048576).toFixed(1).replace('.', ',')} Mo</p>
-      )}
-    </section>
   );
 }
