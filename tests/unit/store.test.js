@@ -165,6 +165,24 @@ describe('store : chasses', () => {
     expect('idleMs' in h()).toBe(false);
   });
 
+  it('chrono oublié : celui d\'une chasse où l\'on vient de compter ou de relancer le chrono continue', () => {
+    const { a, get, now } = setup();
+    const ids = ['133', '25', '4'].map(targetId => a.createHunt({ targetId }));
+    const isRunning = () => ids.map(id => !!get().hunts.find(h => h.id === id).startedAt);
+    a.increment(ids[0], 1);
+    // Une longue pause, puis la partie reprend : ce chrono-là vient de partir.
+    now.set(now.peek() + 90 * 60_000);
+    a.toggleTimer(ids[1]);
+    a.stopIdleTimers();
+    expect(isRunning()).toEqual([false, true, false]);
+    now.set(now.peek() + 50 * 60_000);
+    a.increment(ids[1], 1);
+    now.set(now.peek() + 50 * 60_000);
+    a.stopIdleTimers();
+    expect(isRunning()).toEqual([false, true, false]);
+    expect(get().hunts.map(h => 'idleMs' in h)).toEqual([false, false, true]);
+  });
+
   it('chrono oublié deux fois sans répondre : les deux temps sont proposés ensemble', () => {
     const { a, get, now } = setup();
     const id = a.createHunt({ targetId: '133' });

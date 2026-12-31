@@ -98,6 +98,8 @@ export const withoutIdle = h => {
   return rest;
 };
 
+/** Rien compté depuis ce temps, chrono en marche : il est sans doute oublié. */
+export const IDLE_MS = 60 * 60000;
 /** Une chasse à laquelle on n'a pas touché depuis ce temps, alors qu'on compte sur une autre, est finie pour ce soir. */
 export const FORGOTTEN_MS = 15 * 60000;
 /**

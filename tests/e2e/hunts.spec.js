@@ -171,6 +171,49 @@ test('Chrono oublié : arrêté après une heure sans appui, ce temps se retire'
   await expect(page.getByText('rien compté pendant')).toHaveCount(0);
 });
 
+test('Chrono : le premier +1 après une longue pause le démarre', async ({ page, seed }) => {
+  await page.clock.install({ time: Date.now() });
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await expect(page.getByRole('button', { name: 'Démarrer le chrono' })).toContainText('10:00');
+  await page.clock.runFor(11 * 60000);
+  await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+  await page.clock.runFor(3 * 60000);
+  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toContainText('13:0');
+});
+
+for (const back of ['téléphone déverrouillé', 'app rouverte']) {
+  test(`Chrono oublié sans pause automatique : une nuit de veille se retire (${back})`, async ({ page, seed }) => {
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.addInitScript(() => {
+      let state = 'visible';
+      Object.defineProperty(document, 'visibilityState', { get: () => state });
+      window.show = next => { state = next; document.dispatchEvent(new Event('visibilitychange')); };
+    });
+    await seed({ hunts: [running({ id: 'h1' })], settings: { autoPause: false }, ui: { activeHuntId: 'h1' } });
+    await page.goto('/?tab=hunts');
+    await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+    const inProgress = page.getByRole('button', { name: 'Mettre le chrono en pause' });
+    await expect(inProgress).toBeVisible();
+    const sleep = async ms => {
+      await page.evaluate(() => window.show('hidden'));
+      await page.clock.setSystemTime(now + ms); // page gelée : aucune minuterie ne passe
+      if (back === 'app rouverte') await page.reload();
+      else await page.evaluate(() => window.show('visible'));
+    };
+    // Une demi-heure sans compter : la chasse continue peut-être.
+    await sleep(30 * 60000);
+    await expect(inProgress).toContainText('40:0');
+    await sleep(8 * 3600000);
+    const chrono = page.getByRole('button', { name: 'Démarrer le chrono' });
+    await expect(chrono).toContainText(/8:(09|10):/);
+    await expect(page.getByRole('status')).toContainText(/Chrono arrêté\s: rien compté pendant (7 h 59|8 h 00)/);
+    await page.getByRole('button', { name: /^Retirer (7|8) h/ }).click();
+    await expect(chrono).toContainText('10:0');
+  });
+}
+
 test('Chrono oublié : la question suit le chrono, et disparaît quand le temps est saisi ou remis à zéro', async ({ page, seed }) => {
   await seed({ hunts: [running({ id: 'h1', elapsedMs: 2 * 3600000, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');

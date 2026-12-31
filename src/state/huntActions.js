@@ -4,7 +4,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
-import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
+import { IDLE_MS, createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { setKeys, withoutKey } from '../domain/lists.js';
 
 /**
@@ -54,13 +54,14 @@ export function createHuntActions(get, commit, now) {
       commit(null, s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h.startedAt ? pauseHunt(h, now()) : { ...h, startedAt: now() }), updatedAt: now() } : h)) }));
     },
     /**
-     * L'écran n'a plus été touché depuis longtemps : les chronos s'arrêtent. Le temps passé sans rien compter n'est
-     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose, avec celui d'un arrêt resté sans réponse.
+     * Arrête les chronos oubliés, et eux seuls. Le temps passé sans rien compter n'est pas retiré d'office (on peut
+     * chasser sans compter) : la chasse le propose, avec celui d'un arrêt resté sans réponse.
      */
     stopIdleTimers() {
-      if (!get().hunts.some(h => h.startedAt)) return;
       const t = now();
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: (h.idleMs || 0) + t - lastActivity(h), updatedAt: t } : h)) }));
+      const isIdle = h => h.startedAt && t - lastActivity(h) >= IDLE_MS;
+      if (!get().hunts.some(isIdle)) return;
+      commit(null, s => ({ hunts: s.hunts.map(h => (isIdle(h) ? { ...pauseHunt(h, t), idleMs: (h.idleMs || 0) + t - lastActivity(h), updatedAt: t } : h)) }));
     },
     /**
      * Réponse à la proposition : retire du chrono le temps passé sans rien compter, ou le garde.

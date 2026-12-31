@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Timer, Plus, History, ChevronRight, Moon } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
+import { IDLE_MS } from '../../domain/hunt.js';
 import { useNow, useRecentActivity, useWakeLock } from '../../lib/hooks.js';
 import { EmptyState } from '../../ui/index.js';
 import Celebration from './Celebration.jsx';
@@ -9,8 +10,7 @@ import ActiveHunt from './ActiveHunt.jsx';
 import HistorySheet from './HistorySheet.jsx';
 import HuntChips from './HuntChips.jsx';
 
-/** Sans aucun appui pendant ce temps : écran laissé libre de s'éteindre, et chronos arrêtés s'ils tournaient. */
-const IDLE_RUNNING = 60 * 60000;
+/** Chronos en pause et aucun appui pendant ce temps : l'écran est laissé libre de s'éteindre. */
 const IDLE_PAUSED = 10 * 60000;
 
 export default function HuntsView() {
@@ -27,10 +27,16 @@ export default function HuntsView() {
   const current = active.find(h => h.id === activeHuntId) || active.reduce((last, h) => (last?.updatedAt >= h.updatedAt ? last : h), null);
   const anyRunning = hunts.some(h => h.startedAt);
   const now = useNow(anyRunning);
-  const idleLimit = anyRunning ? IDLE_RUNNING : IDLE_PAUSED;
-  const recent = useRecentActivity(idleLimit, current?.updatedAt);
+  const recent = useRecentActivity(anyRunning ? IDLE_MS : IDLE_PAUSED, current?.updatedAt);
   const wakeLocked = useWakeLock(keepAwake && !!current && recent);
-  useEffect(() => { if (!recent && anyRunning) stopIdleTimers(); }, [recent, anyRunning, stopIdleTimers]);
+  // Chrono oublié : cherché quand l'écran n'est plus touché, et à chaque retour sur l'onglet ou sur l'app (une page en
+  // veille ne voit pas passer l'heure).
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === 'visible') stopIdleTimers(); };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [recent, stopIdleTimers]);
 
   return (
     <div className="space-y-4">
