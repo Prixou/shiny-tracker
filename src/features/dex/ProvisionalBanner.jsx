@@ -36,7 +36,7 @@ export default function ProvisionalBanner() {
           <RefreshCw className="w-4 h-4 text-sky-300 shrink-0" />
           <span className="flex-1 min-w-0 text-sm text-slate-200 truncate">
             {list.length === 1
-              ? <><strong className="text-sky-200">{list[0].p.name}</strong> provisoire : chassable</>
+              ? <><strong className="text-sky-200">{list[0].p.name}</strong> provisoire&nbsp;: chassable</>
               : <><strong className="text-sky-200">{list.length} provisoires</strong> chassables</>}
           </span>
           <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
@@ -53,7 +53,7 @@ export default function ProvisionalBanner() {
                   <span className="block text-sm font-bold text-slate-100 truncate">{p.name}</span>
                   <span className="block text-[11px] text-slate-400 truncate">{GAME_BY_ID[option.game]?.short} · {option.label} · {fmtOdds(option.odds)}</span>
                 </span>
-                <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
             </li>
           ))}

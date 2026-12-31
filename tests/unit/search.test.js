@@ -1,0 +1,90 @@
+import { describe, it, expect } from 'vitest';
+import { pokemonSearch, searchPokemon } from '../../src/domain/search.js';
+import { filterPokedex, DEFAULT_FILTERS } from '../../src/domain/dexFilter.js';
+import { journalEntries, journalList } from '../../src/domain/journal.js';
+import { createCatch } from '../../src/domain/catch.js';
+import { MAIN_DEX, POKEDEX } from '../../src/data/pokedex.js';
+
+const names = (query, dex = POKEDEX) => dex.filter(p => pokemonSearch(query)(p)).map(p => p.name);
+
+describe('recherche d\'un Pokémon', () => {
+  it.each([
+    ['roue de fer', 'Roue-de-Fer'], ['ho oh', 'Ho-Oh'], ['hooh', 'Ho-Oh'], ['porygon z', 'Porygon-Z'], ['type 0', 'Type:0'],
+    ['m mime', 'M. Mime'], ['wo chien', 'Chongjian'], ['goupix alola', 'Goupix d\'Alola'], ['goupix de alola', 'Goupix d\'Alola'],
+    ['mega dracaufeu', 'Méga-Dracaufeu X'], ['dracaufeu mega', 'Méga-Dracaufeu Y'], ['tauros aquatique', 'Tauros de Paldea (Aquatique)'],
+    ['alolan raichu', 'Raichu d\'Alola'], ['raichu alolan', 'Raichu d\'Alola'], ['galarian ponyta', 'Ponyta de Galar'],
+    ['hisuian zorua', 'Zorua de Hisui'], ['paldean wooper', 'Axoloto de Paldea'],
+    ['gigamax pikachu', 'Pikachu Gigamax'], ['gigantamax pikachu', 'Pikachu Gigamax'], ['pikachu gmax', 'Pikachu Gigamax'],
+    ['pikachu femelle', 'Pikachu ♀'], ['nidoran femelle', 'Nidoran♀'], ['nidoran male', 'Nidoran♂']
+  ])('« %s » trouve %s', (query, name) => {
+    expect(names(query)).toContain(name);
+  });
+
+  it('chaque mot compte : rien d\'autre que ce qui est demandé', () => {
+    expect(names('goupix alola')).toEqual(['Goupix d\'Alola']);
+    expect(names('raichu alolan')).toEqual(['Raichu d\'Alola']);
+    expect(names('ho oh')).toEqual(['Ho-Oh']);
+    expect(names('type 0')).toEqual(['Type:0']);
+    expect(names('mega dracaufeu')).toEqual(['Méga-Dracaufeu X', 'Méga-Dracaufeu Y']);
+    // Une lettre seule doit commencer un mot, sinon « a » serait trouvé dans « Zarbi ».
+    expect(names('zarbi b')).toEqual(['Zarbi B']);
+    expect(names('dracaufeu fer')).toEqual([]);
+  });
+
+  it('un mot à la fois, comme avant : le texte peut être au milieu du nom', () => {
+    expect(names('chu', MAIN_DEX)).toEqual(expect.arrayContaining(['Pikachu', 'Raichu', 'Pichu']));
+    expect(names('  ÉVOLI ', MAIN_DEX)).toEqual(['Évoli']);
+    expect(names('')).toHaveLength(POKEDEX.length);
+    expect(names(undefined)).toHaveLength(POKEDEX.length);
+    expect(names('#')).toHaveLength(POKEDEX.length);
+  });
+
+  it('numéro : « #25 », « n° 25 » et « 0025 » donnent le n° 25, « 25 » donne aussi 125 et 250', () => {
+    for (const query of ['#25', '# 25', 'n°25', 'N° 25', '0025', '025', '#0025']) expect(names(query, MAIN_DEX), query).toEqual(['Pikachu']);
+    expect(names('25', MAIN_DEX).slice(0, 2)).toEqual(['Pikachu', 'Élektek']);
+    expect(names('raichu #26', MAIN_DEX)).toEqual(['Raichu', 'Raichu d\'Alola']);
+    expect(names('pikachu #26', MAIN_DEX)).toEqual([]);
+    // Zéros en cours de frappe (« 0025 ») : pas encore un numéro.
+    expect(names('00', MAIN_DEX)).toContain('Voltorbe');
+  });
+});
+
+describe('résultats du choix d\'un Pokémon', () => {
+  const first = query => searchPokemon(POKEDEX, query).map(p => p.name);
+  it('le nom exact, puis les noms qui commencent ainsi, puis les autres', () => {
+    expect(first('mew').slice(0, 2)).toEqual(['Mew', 'Mewtwo']);
+    expect(first('dracaufeu')).toEqual(['Dracaufeu', 'Dracaufeu Gigamax', 'Méga-Dracaufeu X', 'Méga-Dracaufeu Y']);
+    expect(first('charizard')[0]).toBe('Dracaufeu');
+    expect(first('#25')[0]).toBe('Pikachu');
+    expect(first('0025')[0]).toBe('Pikachu');
+  });
+});
+
+describe('la même recherche partout', () => {
+  const dex = query => filterPokedex({ filters: DEFAULT_FILTERS, query, shinies: {}, catchesByKey: {}, wishlist: {}, lists: [] }).map(p => p.name);
+  const entries = journalEntries([
+    createCatch('37-alola', { nickname: 'Flocon', notes: 'œuf trouvé à la pension' }),
+    createCatch('v-charizard-mega-x', { notes: 'boîte 25' }),
+    createCatch('25', { nickname: 'Éclair' }),
+    createCatch('125', {})
+  ]);
+  const journal = query => journalList(entries, { query }).map(e => e.p.name);
+
+  it('Pokédex', () => {
+    expect(dex('goupix alola')).toEqual(['Goupix d\'Alola']);
+    expect(dex('alolan raichu')).toEqual(['Raichu d\'Alola']);
+    expect(dex('#25')).toEqual(['Pikachu']);
+  });
+
+  it('Journal : nom, numéro, surnom et notes, dans n\'importe quel ordre', () => {
+    expect(journal('goupix alola')).toEqual(['Goupix d\'Alola']);
+    expect(journal('dracaufeu mega')).toEqual(['Méga-Dracaufeu X']);
+    expect(journal('#25')).toEqual(['Pikachu']);
+    expect(journal('0025')).toEqual(['Pikachu']);
+    expect(journal('flocon')).toEqual(['Goupix d\'Alola']);
+    expect(journal('pension goupix')).toEqual(['Goupix d\'Alola']);
+    expect(journal('oeuf')).toEqual(['Goupix d\'Alola']);
+    expect(journal('eclair')).toEqual(['Pikachu']);
+    expect(journal('boite 25')).toEqual(['Méga-Dracaufeu X']);
+  });
+});
