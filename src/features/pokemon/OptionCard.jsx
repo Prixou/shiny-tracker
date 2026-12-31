@@ -10,7 +10,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 const PLACES = 3;
 
 /** « Expédition Dynamax · Épée seulement · Charme Chroma » */
-const describe = o => [
+export const describeOption = o => [
   o.label,
   o.versions && `${o.versions.join(' / ')} seulement`,
   o.cfg.charm && charmAvailable(o.cfg.game, o.cfg.method, o.cfg.opts) && 'Charme Chroma'
@@ -45,7 +45,7 @@ export function OptionOdds({ option, className = '' }) {
 export function OptionRow({ option, onHunt, title = null }) {
   return (
     <button onClick={() => onHunt(option)} className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-11 rounded-2xl bg-slate-900 border border-slate-800 text-left active:bg-slate-800">
-      <span className="text-xs text-slate-300 min-w-0">{title && <strong className="text-slate-100">{title} · </strong>}{describe(option)}</span>
+      <span className="text-xs text-slate-300 min-w-0">{title && <strong className="text-slate-100">{title} · </strong>}{describeOption(option)}</span>
       <OptionOdds option={option} className="text-sm text-slate-200" />
     </button>
   );
@@ -63,7 +63,7 @@ export default function OptionCard({ option, rank, onHunt }) {
         <span className="text-lg leading-none mt-0.5 w-6 text-center shrink-0">{MEDALS[rank] || <span className="text-sm font-black text-slate-400">{rank + 1}.</span>}</span>
         <div className="flex-1 min-w-0">
           <div className="text-sm font-black text-slate-100">{game?.icon} {game?.name}</div>
-          <div className="text-xs text-slate-300">{describe(option)}</div>
+          <div className="text-xs text-slate-300">{describeOption(option)}</div>
         </div>
         <OptionOdds option={option} className={`text-lg ${first ? 'text-amber-300' : 'text-slate-100'}`} />
       </div>

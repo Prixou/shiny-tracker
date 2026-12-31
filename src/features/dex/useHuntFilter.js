@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useEncounters } from '../../state/encounters.js';
-import { useHuntIndex } from './useHuntIndex.js';
+import { useHuntIndex } from '../../state/huntIndex.js';
 
 const NONE = new Set();
 

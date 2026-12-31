@@ -23,10 +23,10 @@ export default function MyGamesSheet({ open, onClose }) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Mes jeux" subtitle={mine.size ? `${mine.size} jeu${mine.size > 1 ? 'x' : ''} coché${mine.size > 1 ? 's' : ''}` : 'Aucun jeu coché : tous les jeux sont proposés'} icon={<Gamepad2 className="w-5 h-5" />}>
+    <Sheet open={open} onClose={onClose} title="Mes jeux" subtitle={mine.size ? `${mine.size} jeu${mine.size > 1 ? 'x' : ''} coché${mine.size > 1 ? 's' : ''}` : 'Aucun jeu coché\u00a0: tous les jeux sont proposés'} icon={<Gamepad2 className="w-5 h-5" />}>
       <div className="space-y-5">
         <p className="text-sm text-slate-400 leading-relaxed">
-          Coche les jeux que tu possèdes et indique où tu as le Charme Chroma. Les meilleures options, les nouvelles chasses, le filtre « Dans mes jeux » du Pokédex et l'assistant en tiennent compte.
+          Coche les jeux que tu possèdes et indique où tu as le Charme Chroma. Les meilleures options, les nouvelles chasses, le filtre «&nbsp;Dans mes jeux&nbsp;» du Pokédex et l'assistant en tiennent compte.
         </p>
         {PLATFORMS.map(pl => {
           const games = GAMES.filter(g => g.platform === pl.id && g.id !== 'other');
@@ -40,7 +40,7 @@ export default function MyGamesSheet({ open, onClose }) {
                 return (
                   <div key={g.id} className={`flex items-center gap-2 p-1.5 pl-3 rounded-2xl border ${owned ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-950 border-slate-800'}`}>
                     <button onClick={() => toggleGame(g.id)} aria-pressed={owned} className="flex-1 min-w-0 flex items-center gap-3 min-h-11 text-left">
-                      <span className={`w-6 h-6 shrink-0 rounded-lg border flex items-center justify-center ${owned ? 'bg-amber-500 border-amber-400 text-slate-950' : 'border-slate-600'}`}>
+                      <span className={`w-6 h-6 shrink-0 rounded-lg border flex items-center justify-center ${owned ? 'bg-amber-500 border-amber-400 text-slate-950' : 'border-slate-500'}`}>
                         {owned && <Check className="w-4 h-4" strokeWidth={3} />}
                       </span>
                       <span className="min-w-0">

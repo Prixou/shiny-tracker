@@ -37,7 +37,8 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
     <div className="space-y-4">
       <BallPicker value={value.ball} onChange={ball => onChange({ ball })} />
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* Texte agrandi : la date passe au-dessus du sexe plutôt que d'être coupée. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
         <CaptureDate value={value} onChange={onChange} />
         <Field group label="Sexe">
           <div className="flex gap-1.5">
@@ -60,7 +61,7 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
 
       {viaBank(value.game) && (
         <div className="card px-4">
-          <Toggle checked={!!value.inHome} onChange={inHome => onChange({ inHome })} label="Transféré dans Pokémon HOME" desc={`Via Pokémon Banque (possible jusqu'au ${BANK_DEADLINE_SHORT})`} />
+          <Toggle checked={!!value.inHome} onChange={inHome => onChange({ inHome })} label="Transféré dans Pokémon HOME" desc={`Via la Banque Pokémon (possible jusqu'au ${BANK_DEADLINE_SHORT})`} />
         </div>
       )}
 
@@ -128,8 +129,8 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
               </select>
             </Field>
           </div>
-          <Field label="Marque / ruban">
-            <input type="text" className="input" value={value.mark || ''} maxLength={40} placeholder="Ex.&nbsp;: Marque de l'Aube" onChange={set('mark')} />
+          <Field label="Insigne ou ruban">
+            <input type="text" className="input" value={value.mark || ''} maxLength={40} placeholder="Ex.&nbsp;: Insigne Rareté" onChange={set('mark')} />
           </Field>
           <div className="card px-4">
             <Toggle checked={!!value.alpha} onChange={alpha => onChange({ alpha })} label="Baron (Alpha)" desc="Pokémon Baron de Légendes Arceus ou Z-A" />

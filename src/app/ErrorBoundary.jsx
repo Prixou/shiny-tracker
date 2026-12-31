@@ -7,21 +7,21 @@ import { reloadApp } from './updates.js';
 
 /**
  * Écran de secours : une erreur d'affichage ne laisse jamais l'app vide, et les données restent récupérables.
- * `resetKey` : l'erreur est oubliée quand cette valeur change (onglet) ; `onClose` : ferme le panneau en erreur.
+ * `resetKey` : l'erreur est oubliée quand cette valeur change (onglet quitté puis rouvert) ; `onClose` : ferme le panneau en erreur.
  */
 export default class ErrorBoundary extends Component {
-  state = { error: null };
+  state = { error: null, resetKey: this.props.resetKey };
 
   static getDerivedStateFromError(error) {
     return { error: error || new Error('Erreur inconnue') };
   }
 
-  componentDidCatch(error, info) {
-    console.error('Affichage impossible', error, info?.componentStack);
+  static getDerivedStateFromProps({ resetKey }, state) {
+    return resetKey === state.resetKey ? null : { error: null, resetKey };
   }
 
-  componentDidUpdate(prev) {
-    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
+  componentDidCatch(error, info) {
+    console.error('Affichage impossible', error, info?.componentStack);
   }
 
   close = () => {
@@ -47,7 +47,7 @@ export default class ErrorBoundary extends Component {
           <button className="btn-primary" onClick={reloadApp}><RotateCcw className="w-4 h-4" /> Recharger l'app</button>
           <button className="btn-secondary" onClick={() => downloadFile(backupFilename(), storedBackup())}><Download className="w-4 h-4" /> Enregistrer une sauvegarde</button>
         </div>
-        <p className="text-xs text-slate-500 break-words">Détail : {String(error.message || error)}</p>
+        <p className="text-xs text-slate-400 break-words">Détail&nbsp;: {String(error.message || error)}</p>
       </div>
     );
     return onClose ? <div className="fixed inset-0 z-50 flex items-center p-4 bg-slate-950/80">{card}</div> : <div className="px-4 py-10">{card}</div>;

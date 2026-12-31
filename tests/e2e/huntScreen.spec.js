@@ -1,0 +1,166 @@
+import { test, expect } from './fixtures.js';
+
+// Écran Chasses : rangée des chasses, saisie gardée, clavier, chrono, texte agrandi.
+
+const chips = page => page.getByRole('group', { name: 'Chasses en cours' }).getByRole('button');
+const plus = page => page.getByRole('button', { name: /^Ajouter 1 / });
+const dialog = page => page.getByRole('dialog');
+const hunt = (id, targetId, extra) => ({
+  id, targetId, game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 12, step: 1, phases: [],
+  elapsedMs: 0, startedAt: null, status: 'active', createdAt: 1, updatedAt: 1, finishedAt: null, notes: '', ...extra
+});
+const one = { hunts: [hunt('h1', '133')], ui: { activeHuntId: 'h1' } };
+
+test('Rangée des chasses : ordre fixe, chasse choisie toujours visible, « Nouvelle » à portée', async ({ page, seed }) => {
+  // Créées de la première à la dernière, mais jouées dans le désordre.
+  const targets = ['133', '217', '131', '443', '702', '25'];
+  await seed({ hunts: targets.map((key, i) => hunt(`h${i}`, key, { createdAt: i + 1, updatedAt: 100 - i * i })), ui: { activeHuntId: 'h0' } });
+  await page.goto('/?tab=hunts');
+  const names = ['Pikachu', 'Dedenne', 'Griknot', 'Lokhlass', 'Ursaring', 'Évoli'];
+  await expect(chips(page)).toHaveText(names.map(n => new RegExp(`^${n}`)));
+  // La plus ancienne est au bout de la rangée : elle est pourtant visible, comme le bouton « Nouvelle ».
+  const chip = name => chips(page).filter({ hasText: name });
+  const newHunt = page.getByRole('button', { name: 'Nouvelle' });
+  await expect(chip('Évoli')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip('Évoli')).toBeInViewport({ ratio: 0.98 });
+  await expect(newHunt).toBeInViewport({ ratio: 0.98 });
+
+  // Compter ne déplace rien.
+  await plus(page).click();
+  await expect(plus(page)).toContainText('13');
+  await expect(chips(page)).toHaveText(names.map(n => new RegExp(`^${n}`)));
+  await expect(chip('Évoli')).toBeInViewport({ ratio: 0.98 });
+
+  // Une autre chasse, touchée au bord de l'écran, vient se placer au milieu de la rangée.
+  await chip('Lokhlass').click();
+  await expect(chip('Lokhlass')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip('Évoli')).toHaveAttribute('aria-pressed', 'false');
+  await expect(chip('Lokhlass')).toBeInViewport({ ratio: 0.98 });
+  await expect(newHunt).toBeInViewport({ ratio: 0.98 });
+});
+
+test('« Shiny trouvé ! » fermé par mégarde : la saisie est retrouvée, puis repart de zéro une fois enregistrée', async ({ page, seed }) => {
+  await seed({ ...one, hunts: [hunt('h1', '133'), hunt('h2', '25', { updatedAt: 0 })] });
+  await page.goto('/?tab=hunts');
+  const open = () => page.getByRole('button', { name: 'Shiny trouvé !' }).click();
+  const nickname = dialog(page).getByLabel('Surnom');
+  await open();
+  await dialog(page).getByRole('button', { name: 'Honor Ball' }).click();
+  await nickname.fill('Tonnerre');
+  await dialog(page).getByLabel('Notes').fill('Sous la pluie');
+  await page.touchscreen.tap(200, 20); // à côté du panneau
+  await expect(dialog(page)).toHaveCount(0);
+  await open();
+  await expect(nickname).toHaveValue('Tonnerre');
+  await expect(dialog(page).getByRole('button', { name: 'Honor Ball' })).toHaveAttribute('aria-pressed', 'true');
+  // Même après un tour sur une autre chasse, dont le panneau est vide.
+  await page.goBack();
+  await chips(page).filter({ hasText: 'Pikachu' }).click();
+  await open();
+  await expect(dialog(page)).toContainText('Pikachu shiny !');
+  await expect(nickname).toHaveValue('');
+  await page.goBack();
+  await chips(page).filter({ hasText: 'Évoli' }).click();
+  await open();
+  await expect(nickname).toHaveValue('Tonnerre');
+  await expect(dialog(page).getByLabel('Notes')).toHaveValue('Sous la pluie');
+  await dialog(page).getByRole('button', { name: 'Enregistrer la capture' }).click();
+  await page.getByRole('button', { name: /^Félicitations !/ }).click();
+
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Journal' }).click();
+  await expect(page.getByRole('button', { name: /Évoli/ })).toContainText('Tonnerre');
+  // Capture annulée : la chasse revient, et son panneau est vide.
+  await page.getByRole('button', { name: 'Annuler : Capture enregistrée' }).click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: /^Chasses|Chasses$/ }).click();
+  await chips(page).filter({ hasText: 'Évoli' }).click();
+  await open();
+  await expect(nickname).toHaveValue('');
+});
+
+test('Phase : la note tapée est retrouvée si le panneau se ferme avant d\'enregistrer', async ({ page, seed }) => {
+  await seed(one);
+  await page.goto('/?tab=hunts');
+  const open = () => page.getByRole('button', { name: 'Phase', exact: true }).click();
+  const note = dialog(page).getByLabel('Note (facultatif)');
+  await open();
+  await note.fill('mauvais sexe');
+  await page.goBack();
+  await expect(dialog(page)).toHaveCount(0);
+  await open();
+  await expect(note).toHaveValue('mauvais sexe');
+  await dialog(page).getByRole('button', { name: 'Enregistrer sans préciser le Pokémon' }).click();
+  await expect(page.getByText('mauvais sexe')).toBeVisible();
+  await open();
+  await expect(note).toHaveValue('');
+});
+
+test('Clavier : Entrée et Espace activent le bouton visé, et comptent partout ailleurs', async ({ page, seed }) => {
+  await seed(one);
+  await page.goto('/?tab=hunts');
+  const count = n => expect(plus(page)).toHaveAccessibleName(`Ajouter 1 œuf, compteur à ${n}`);
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return el === document.body ? '' : (el.getAttribute('aria-label') || el.textContent).replace(/\s+/g, ' ');
+  });
+  const tabTo = async name => {
+    for (let i = 0; i < 40 && !(await focused()).includes(name); i++) await page.keyboard.press('Tab');
+    expect(await focused()).toContain(name);
+  };
+  // Rien de visé : la barre d'espace compte.
+  await count(12);
+  await page.keyboard.press('Space');
+  await count(13);
+  await tabTo('Paramètres de la chasse');
+  await page.keyboard.press('Space');
+  await expect(dialog(page)).toHaveAccessibleName('Paramètres de la chasse');
+  await page.keyboard.press('Escape');
+  await tabTo('Shiny trouvé !');
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toHaveAccessibleName('Évoli shiny !');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await count(13);
+  await tabTo('Ajouter 1 œuf');
+  await page.keyboard.press('Enter');
+  await count(14);
+  // Un bouton seulement touché du doigt : la télécommande Bluetooth (Entrée) continue de compter.
+  await page.getByRole('button', { name: 'Retirer 1' }).tap();
+  await count(13);
+  await page.keyboard.press('Enter');
+  await count(14);
+  await page.keyboard.press('ArrowDown');
+  await count(13);
+  await tabTo('Journal');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Journal vide')).toBeVisible();
+});
+
+test('Chrono en marche : l\'écran n\'est redessiné qu\'une ou deux fois par seconde', async ({ page, seed }) => {
+  await seed({ ...one, hunts: [hunt('h1', '133', { startedAt: Date.now(), updatedAt: Date.now() }), hunt('h2', '25')], settings: { autoPause: false } });
+  await page.goto('/?tab=hunts');
+  await expect(chips(page).filter({ hasText: 'Évoli' })).toHaveAccessibleName(/chrono en marche/);
+  // Une animation sans fin redessine l'écran à chaque image, sauf si elle avance par paliers.
+  const endless = await page.evaluate(() => document.getAnimations().map(a => a.effect).filter(e => e.getTiming().iterations === Infinity)
+    .map(e => ({ seconds: e.getTiming().duration / 1000, steps: Number(getComputedStyle(e.target).animationTimingFunction.match(/^steps\((\d+)/)?.[1]) || Infinity })));
+  for (const { seconds, steps } of endless) expect(steps / seconds, 'images par seconde').toBeLessThanOrEqual(2);
+});
+
+test('Grand nombre et texte agrandi à 130 % : aucun chiffre coupé', async ({ page, seed }) => {
+  await seed({ hunts: [hunt('h1', '133', { count: 1234567, phases: [{ key: '25', count: 41, at: 1, note: 'Chaîne cassée par un orage' }], elapsedMs: 432_000_000 })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  /** Largeur des textes comparée à celle de l'écran et de leur bouton. */
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter(el => {
+    if (!el.getClientRects().length || ![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) return false;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = range.getBoundingClientRect();
+    const frame = (el.closest('button, .card') || document.body).getBoundingClientRect();
+    return box.left < frame.left - 1 || box.right > frame.right + 1 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible';
+  }).map(el => el.textContent));
+  expect(await cut()).toEqual([]);
+  const size = () => plus(page).getByText(/^1.234.567$/).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(await size()).toBeGreaterThan(55);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+  expect(await cut()).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(412);
+});

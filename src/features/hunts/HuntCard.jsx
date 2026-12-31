@@ -47,7 +47,7 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
       <div className="flex items-center gap-2">
         <button onClick={() => { toggleTimer(hunt.id); feedback.tap(); }}
           className={`flex-1 flex items-center justify-center gap-2 min-h-12 rounded-2xl border font-mono text-lg font-bold ${hunt.startedAt ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-300'}`}
-          aria-label={hunt.startedAt ? 'Mettre le chrono en pause' : 'Démarrer le chrono'}>
+          aria-label={`${hunt.startedAt ? 'Mettre le chrono en pause' : 'Démarrer le chrono'}\u00a0: ${formatDuration(elapsed)}`}>
           {hunt.startedAt ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           {formatDuration(elapsed)}
         </button>

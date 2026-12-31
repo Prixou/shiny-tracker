@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { huntIndexSteps, knownHuntIndex } from '../../domain/huntIndex.js';
-import { useSteps } from '../../lib/useSteps.js';
+import { huntIndexSteps, knownHuntIndex } from '../domain/huntIndex.js';
+import { useSteps } from '../lib/useSteps.js';
 
 /**
  * Pokémon de chaque méthode de chasse (null : lieux ou calcul en cours). Calculé une fois, sans figer l'écran.
- * @param {ReturnType<typeof import('../../state/encounters.js').useEncounters>} data
+ * @param {ReturnType<typeof import('./encounters.js').useEncounters>} data
  */
 export function useHuntIndex(data) {
   const ready = data && !data.error ? data : null;

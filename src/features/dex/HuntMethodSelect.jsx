@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { useShinies } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
+import { useHuntIndex } from '../../state/huntIndex.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { caughtIn, huntMethodLabel } from '../../domain/huntIndex.js';
 import { RetryNotice } from '../../ui/index.js';
-import { useHuntIndex } from './useHuntIndex.js';
 
 /**
  * Filtre « Chassable avec » : une méthode dans un jeu, avec pour chacune tes shiny déjà obtenus sur le total.

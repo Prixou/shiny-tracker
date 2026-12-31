@@ -1,5 +1,7 @@
 import { registerSW } from 'virtual:pwa-register';
+import { appUpdate } from '../lib/appUpdate.js';
 import { getRemoteState } from '../lib/mediaRemote.js';
+import { keepFirstImages } from './firstImages.js';
 import { moveOldImages } from './imageCache.js';
 
 // Mises à jour de l'app. Une nouvelle version s'installe en arrière-plan et remplace les fichiers de l'ancienne.
@@ -12,9 +14,6 @@ const RETRY_AFTER = 20_000;
 /** Laisse d'abord s'afficher les images de l'écran d'accueil. */
 const MOVE_IMAGES_AFTER = 4_000;
 
-let ready = false;
-const listeners = new Set();
-
 const isBusy = () => document.documentElement.classList.contains('sheet-open') || getRemoteState().active;
 
 export const reloadApp = () => window.location.reload();
@@ -25,19 +24,17 @@ export const reloadApp = () => window.location.reload();
  * @returns {() => void} Désabonnement.
  */
 export function onUpdateReady(fn) {
-  listeners.add(fn);
-  if (ready) fn();
-  return () => { listeners.delete(fn); };
+  const tell = () => { if (appUpdate.getStatus() === 'ready') fn(); };
+  tell();
+  return appUpdate.subscribe(tell);
 }
 
 function updateInstalled() {
-  if (ready) return;
-  ready = true;
-  if (document.visibilityState === 'hidden' && !isBusy()) { reloadApp(); return; }
-  listeners.forEach(fn => fn());
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && !isBusy()) reloadApp();
-  });
+  if (appUpdate.getStatus() === 'ready') return;
+  appUpdate.setReady();
+  const reloadIfHidden = () => { if (document.visibilityState === 'hidden' && !isBusy()) reloadApp(); };
+  reloadIfHidden();
+  document.addEventListener('visibilitychange', reloadIfHidden);
 }
 
 let placesFailed = false;
@@ -57,9 +54,10 @@ function onMissingFile(e) {
   reloadApp();
 }
 
-/** À appeler une fois au démarrage : service worker, fichiers manquants, images d'une ancienne version. */
+/** À appeler une fois au démarrage : service worker, fichiers manquants, images à garder hors ligne. */
 export function startUpdates() {
   window.addEventListener('vite:preloadError', onMissingFile);
-  registerSW({ immediate: true, onNeedReload: updateInstalled });
+  keepFirstImages();
+  registerSW({ immediate: true, onNeedReload: updateInstalled, onRegisteredSW: (_url, registration) => appUpdate.attach(registration) });
   setTimeout(() => moveOldImages().catch(() => {}), MOVE_IMAGES_AFTER);
 }

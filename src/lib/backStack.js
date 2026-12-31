@@ -2,14 +2,21 @@
 // ferme celui du dessus au lieu de quitter l'app.
 
 /**
+ * @typedef {object} BackStack
+ * @property {(close: () => void, options?: { page?: boolean }) => () => void} open Déclare un panneau ouvert ; renvoie la
+ *   fonction à appeler à sa fermeture. `page` : un onglet, toujours sous les panneaux.
+ * @property {() => void} closePanels Ferme tous les panneaux ouverts, du plus récent au plus ancien ; l'onglet reste.
+ */
+
+/**
  * Tient l'historique du navigateur au niveau des panneaux ouverts. Les changements d'un même instant (un panneau en
  * remplace un autre, trois se ferment à la fois) sont regroupés : il n'en reste jamais d'étape sans effet.
  * @param {{ history: Pick<History, 'state' | 'pushState' | 'go'>, onPop: (listener: () => void) => void }} env
- * @returns {(close: () => void) => () => void} Déclare un panneau ouvert ; renvoie la fonction à appeler à sa fermeture.
+ * @returns {BackStack}
  */
 export function createBackStack({ history, onPop }) {
-  /** @type {Array<() => void>} Fermetures des panneaux ouverts, du plus ancien au plus récent. */
-  const open = [];
+  /** @type {Array<{ close: () => void, page: boolean }>} Ce qui est ouvert, du plus ancien au plus récent. */
+  const layers = [];
   // Étapes de l'app présentes dans l'historique (l'état de chaque étape porte son rang, retrouvé après un rechargement).
   let steps = history.state?.step || 0;
   let moving = false;
@@ -18,11 +25,11 @@ export function createBackStack({ history, onPop }) {
   const sync = () => {
     planned = false;
     if (moving) return; // repris quand le navigateur aura fini de reculer
-    if (steps > open.length) {
+    if (steps > layers.length) {
       moving = true;
-      history.go(open.length - steps);
+      history.go(layers.length - steps);
     }
-    while (steps < open.length) history.pushState({ step: ++steps }, '');
+    while (steps < layers.length) history.pushState({ step: ++steps }, '');
   };
   const plan = () => {
     if (planned) return;
@@ -33,18 +40,24 @@ export function createBackStack({ history, onPop }) {
   onPop(() => {
     steps = history.state?.step || 0;
     // Retour demandé par l'utilisateur : ferme ce qui est au-dessus. Un panneau qui refuse retrouve son étape.
-    if (!moving) for (const close of open.slice(steps).reverse()) close();
+    if (!moving) for (const layer of layers.slice(steps).reverse()) layer.close();
     moving = false;
     plan();
   });
   if (steps) plan();
 
-  return close => {
-    open.push(close);
-    plan();
-    return () => {
-      open.splice(open.indexOf(close), 1);
+  return {
+    open(close, { page = false } = {}) {
+      const layer = { close, page };
+      if (page) layers.unshift(layer); else layers.push(layer);
       plan();
-    };
+      return () => {
+        layers.splice(layers.indexOf(layer), 1);
+        plan();
+      };
+    },
+    closePanels() {
+      for (const layer of [...layers].reverse()) if (!layer.page) layer.close();
+    }
   };
 }

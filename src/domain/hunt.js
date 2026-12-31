@@ -67,7 +67,7 @@ export function remoteInfo(h) {
   return {
     title: `${p?.name || 'Chasse'} · ${fmtNumber(h.count)}`,
     artist: `${fmtOdds(huntOdds(h))} · ${fmtPercent(huntChance(h))} de chance cumulée`,
-    album: 'Shiny Hunter · 1 appui : +1 · 3 appuis : −1',
+    album: 'Shiny Hunter · 1 appui\u00a0: +1 · 3 appuis\u00a0: −1',
     image: p ? spriteUrl(p) : undefined
   };
 }

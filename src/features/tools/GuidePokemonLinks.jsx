@@ -3,10 +3,11 @@ import { ChevronRight } from 'lucide-react';
 import { useActions, useShinies } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { useEncounters } from '../../state/encounters.js';
+import { useHuntIndex } from '../../state/huntIndex.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { DEFAULT_FILTERS } from '../../domain/dexFilter.js';
-import { caughtIn, huntMethodIndex } from '../../domain/huntIndex.js';
+import { caughtIn } from '../../domain/huntIndex.js';
 import { RetryNotice } from '../../ui/index.js';
 
 /** Dans un tuto : les Pokémon qu'on peut chasser avec ses méthodes, jeu par jeu ; ouvre le Pokédex filtré. */
@@ -15,9 +16,8 @@ export default function GuidePokemonLinks({ guide, onClose }) {
   const shinies = useShinies();
   const { setUiValue } = useActions();
   const { goTo } = useNav();
-  const entries = useMemo(() => (data && !data.error
-    ? huntMethodIndex(data).entries.filter(e => guide.methods.includes(e.method) && guide.games.includes(e.game))
-    : []), [data, guide]);
+  const index = useHuntIndex(data);
+  const entries = useMemo(() => index?.entries.filter(e => guide.methods.includes(e.method) && guide.games.includes(e.game)) || [], [index, guide]);
 
   const show = id => {
     setUiValue('dexFilters', { ...DEFAULT_FILTERS, hunt: id });
@@ -25,8 +25,8 @@ export default function GuidePokemonLinks({ guide, onClose }) {
     goTo('dex');
   };
 
-  if (!data) return <p className="text-xs text-slate-400">Chargement des Pokémon disponibles…</p>;
-  if (data.error) return <RetryNotice onRetry={data.retry}>Pokémon disponibles&nbsp;: données de lieux pas chargées.</RetryNotice>;
+  if (data?.error) return <RetryNotice onRetry={data.retry}>Pokémon disponibles&nbsp;: données de lieux pas chargées.</RetryNotice>;
+  if (!index) return <p className="text-xs text-slate-400">Chargement des Pokémon disponibles…</p>;
   if (!entries.length) return null;
   const multiMethod = new Set(entries.map(e => e.method)).size > 1;
   return (

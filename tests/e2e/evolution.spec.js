@@ -28,7 +28,7 @@ test('Évolutions multiples : on choisit, jamais sans une action de plus', async
   await expect(sheet.getByRole('button', { name: /^Il a évolué en / })).toHaveCount(8);
   await sheet.getByRole('button', { name: 'Il a évolué en Nymphali' }).click();
   await expect(page.getByRole('dialog', { name: 'Nymphali' })).toContainText('Mes exemplaires (1)');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches')).map(c => c.key))).toEqual(['700']);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches')).map(c => c.key))).toEqual(['700']);
 });
 
 test('Ce soir : les shiny à obtenir sans chasser', async ({ page, seed }) => {

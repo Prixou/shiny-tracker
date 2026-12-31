@@ -25,7 +25,7 @@ export default function CountButton({ onCount, onTakeBack, label, children }) {
   // Clavier et lecteur d'écran : un clic sans doigt posé juste avant.
   const click = e => { if (e.detail === 0 || e.timeStamp - last.current > 700) onCount(); };
   return (
-    <button type="button" aria-label={label} onPointerDown={down} onPointerUp={up} onPointerCancel={cancel} onClick={click} onContextMenu={e => e.preventDefault()}
+    <button type="button" data-counter aria-label={label} onPointerDown={down} onPointerUp={up} onPointerCancel={cancel} onClick={click} onContextMenu={e => e.preventDefault()}
       className="relative w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-2xl shadow-amber-500/25 active:scale-[0.985] transition-transform select-none touch-none! min-h-[36dvh] flex flex-col items-center justify-center gap-1">
       {children}
     </button>

@@ -102,19 +102,61 @@ test('Écran indisponible : message clair, sauvegarde possible, reste de l\'app 
   await expect(page.getByRole('button', { name: /Pikachu/ })).toBeVisible();
 });
 
-for (const { id, last } of [
-  { id: 'dex', last: page => page.getByRole('button', { name: /^Marquer .* capturé$/ }).last() },
-  { id: 'tools', last: page => page.getByRole('switch').last() }
-]) {
-  test(`Fin de page dégagée du bouton de l'assistant (${id})`, async ({ page, seed }) => {
-    await seed({ ui: { toolsSection: 'settings', dexFilters: { regions: ['kanto'] } } });
-    await page.goto(`/?tab=${id}`);
-    await expect(last(page)).toBeVisible();
+test('Fin de page dégagée du bouton de l\'assistant, sur tous les onglets', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches(Array.from({ length: 30 }, (_, i) => ({ key: String(i + 1) }))), ui: { dexFilters: { regions: ['kanto'] } } });
+  await page.goto('/');
+  const fab = page.getByRole('button', { name: 'Assistant de chasse' });
+  /** Page défilée jusqu'en bas (les longues listes se complètent en route) : ce que le bouton recouvre encore. */
+  const covered = async () => {
+    let height = 0;
     await expect(async () => {
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const fab = await page.getByRole('button', { name: 'Assistant de chasse' }).boundingBox();
-      const box = await last(page).boundingBox();
-      expect(box.y + box.height).toBeLessThanOrEqual(fab.y);
-    }).toPass();
+      const before = height;
+      height = await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return document.documentElement.scrollHeight; });
+      expect(height).toBe(before);
+    }).toPass({ intervals: [150] });
+    const top = (await fab.boundingBox()).y;
+    return page.evaluate(limit => {
+      const texts = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const found = [];
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode);
+        const { width, bottom } = range.getBoundingClientRect();
+        if (width && bottom > limit) found.push(texts.currentNode.textContent.trim());
+      }
+      return found.concat([...document.querySelectorAll('main button, main input, main select, main a')]
+        .filter(el => el.getClientRects().length && el.getBoundingClientRect().bottom > limit).map(el => el.getAttribute('aria-label') || el.textContent));
+    }, top);
+  };
+  for (const name of ['Pokédex', 'Journal', 'Stats']) {
+    await tab(page, name).click();
+    await expect(fab).toBeVisible();
+    expect(await covered(), name).toEqual([]);
+  }
+  await tab(page, 'Outils').click();
+  const sections = page.getByRole('tablist').first().getByRole('tab');
+  await expect(sections).toHaveCount(9);
+  for (const section of await sections.all()) {
+    await section.click();
+    await page.waitForLoadState('networkidle');
+    expect(await covered(), await section.textContent()).toEqual([]);
+  }
+});
+
+test('« Installer l\'application » : la proposition arrivée au démarrage attend l\'ouverture de Données', async ({ page }) => {
+  // Chrome l'envoie une seule fois, juste après le chargement.
+  await page.addInitScript(() => {
+    window.addEventListener('load', () => {
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: () => { window.asked = true; },
+        userChoice: Promise.resolve({ outcome: 'accepted' })
+      }));
+    });
   });
-}
+  await page.goto('/?tab=tools');
+  await page.getByRole('tab', { name: 'Données' }).click();
+  await page.getByRole('button', { name: 'Installer l\'application' }).click();
+  expect(await page.evaluate(() => window.asked)).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(page.getByText('Application installée')).toBeVisible();
+});

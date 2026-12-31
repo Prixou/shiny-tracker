@@ -9,8 +9,8 @@ export const LUCK_TIERS = [
   { id: 'lucky', max: 0.75, name: 'Chatteux du Dimanche', desc: 'Franchement rapide et indécent\u00a0!', emoji: '✨', color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/40' },
   { id: 'fair', max: 1.25, name: 'Respectueux des Stats', desc: 'Pile dans les probabilités, comme dans un livre.', emoji: '⚖️', color: 'text-sky-400', bg: 'bg-sky-500/15 border-sky-500/40' },
   { id: 'sweat', max: 2, name: 'Début de Transpiration', desc: 'La patience commence à s\'effriter sévère…', emoji: '🫠', color: 'text-orange-400', bg: 'bg-orange-500/15 border-orange-500/40' },
-  { id: 'suffer', max: 3, name: 'Suffer Squad', desc: 'Plus du double des odds. Lâchez une larme.', emoji: '💀', color: 'text-rose-400', bg: 'bg-rose-500/15 border-rose-500/40' },
-  { id: 'forgotten', max: Infinity, name: 'Arceus t\'a Oublié', desc: 'Over Odds mythique, tu mérites une statue de seum.', emoji: '🗿', color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/40' }
+  { id: 'suffer', max: 3, name: 'Suffer Squad', desc: 'Plus du double du taux. Lâche une larme.', emoji: '💀', color: 'text-rose-400', bg: 'bg-rose-500/15 border-rose-500/40' },
+  { id: 'forgotten', max: Infinity, name: 'Arceus t\'a Oublié', desc: 'Taux pulvérisé, tu mérites une statue de seum.', emoji: '🗿', color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/40' }
 ];
 
 /**

@@ -1,14 +1,15 @@
 // Explorateur par zones : lieux d'un jeu et Pokémon qu'on y rencontre, avec la progression shiny.
 /** @import { Catch, EncounterData, OddsConfig } from './types.js' */
-/** @import { BestOptionsPrefs } from './settings.js' */
+/** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { getPokemon } from '../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { encounterMethodName } from '../data/encounterMethods.js';
 import { collator } from '../lib/text.js';
-import { bestOptions } from './bestOptions.js';
+import { directOption } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';
 import { canShine, versionsOf } from './places.js';
+import { hasCharm, huntPrefs } from './settings.js';
 
 /**
  * Un Pokémon rencontré dans une zone.
@@ -129,14 +130,10 @@ export function missingInGame(zones, shinies) {
  * @param {Pokemon} p
  * @param {string} gameId
  * @param {EncounterData} data
- * @param {BestOptionsPrefs} prefs
- * @param {boolean} charm Charme Chroma dans ce jeu.
+ * @param {Partial<Settings>} settings
  * @returns {OddsConfig}
  */
-export function huntConfigIn(p, gameId, data, prefs, charm) {
-  const { main, others } = bestOptions(p, data, prefs);
-  const best = [...main, ...others].find(o => o.game === gameId);
-  // Le Pokémon lui-même est dans la zone : pas de détour par sa pré-évolution.
-  const option = best && [best, ...best.more].find(o => !o.via);
-  return option ? option.cfg : { game: gameId, method: defaultMethodFor(gameId), opts: {}, charm };
+export function huntConfigIn(p, gameId, data, settings) {
+  const option = directOption(p, data, huntPrefs(settings), gameId);
+  return option ? option.cfg : { game: gameId, method: defaultMethodFor(gameId), opts: {}, charm: hasCharm(settings, gameId) };
 }

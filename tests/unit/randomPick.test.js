@@ -3,10 +3,12 @@ import data from '../../src/data/encounters.json';
 import { GAMES, GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { MAIN_DEX, getPokemon } from '../../src/data/pokedex.js';
 import { huntOptions } from '../../src/domain/bestOptions.js';
+import { huntMethodIndex } from '../../src/domain/huntIndex.js';
 import { RANDOM_REGIONS, huntableKeys, isRandomGame, randomHunt, randomOptions, randomPool } from '../../src/domain/randomPick.js';
 
+const huntable = (game, hidden) => huntableKeys(huntMethodIndex(data), game, hidden);
 const opts = extra => randomOptions({ pool: 'all', ...extra });
-const ctx = (game = null, extra = {}) => ({ shinies: {}, wishlist: {}, huntable: huntableKeys(data, game), ...extra });
+const ctx = (game = null, extra = {}) => ({ shinies: {}, wishlist: {}, huntable: huntable(game), ...extra });
 const names = list => list.map(p => p.name);
 
 describe('tirage : Pokémon possibles', () => {
@@ -33,8 +35,8 @@ describe('tirage : Pokémon possibles', () => {
   });
 
   it('méthodes masquées des Réglages : un Pokémon qui n\'a plus d\'option n\'est plus tiré', () => {
-    const visible = huntableKeys(data, 'dpp', []);
-    const hidden = huntableKeys(data, 'dpp', ['masuda', 'radar', 'wild', 'reset']);
+    const visible = huntable('dpp', []);
+    const hidden = huntable('dpp', ['masuda', 'radar', 'wild', 'reset']);
     expect(visible.size).toBeGreaterThan(100);
     expect(hidden.size).toBe(0);
   });
@@ -49,12 +51,10 @@ describe('tirage : Pokémon possibles', () => {
   });
 
   it('lieux de capture indisponibles : on écarte au moins les Shiny Lock', () => {
-    for (const missing of [null, { error: true }]) {
-      expect(huntableKeys(missing, 'za')).toBe(null);
-      const pool = randomPool(opts({ game: 'za' }), { shinies: {}, wishlist: {}, huntable: null });
-      expect(pool.length).toBeGreaterThan(200);
-      expect(pool.every(p => !isLockedIn(p, 'za'))).toBe(true);
-    }
+    expect(huntableKeys(null, 'za')).toBe(null);
+    const pool = randomPool(opts({ game: 'za' }), { shinies: {}, wishlist: {}, huntable: null });
+    expect(pool.length).toBeGreaterThan(200);
+    expect(pool.every(p => !isLockedIn(p, 'za'))).toBe(true);
   });
 });
 
@@ -66,7 +66,7 @@ describe('tirage : filtres proposés', () => {
     const list = GAMES.filter(isRandomGame).map(g => g.id);
     expect(list).toContain('xy');
     for (const id of ['champions', 'rbj', 'pogo', 'other']) expect(list).not.toContain(id);
-    for (const id of list) expect(huntableKeys(data, id).size, GAME_BY_ID[id].short).toBeGreaterThan(0);
+    for (const id of list) expect(huntable(id).size, GAME_BY_ID[id].short).toBeGreaterThan(0);
   });
   it('filtre enregistré qui n\'existe plus : ignoré', () => {
     expect(randomOptions({ region: 'gen10', game: 'champions', type: 'inconnu', pool: 'wish', noLock: false }))

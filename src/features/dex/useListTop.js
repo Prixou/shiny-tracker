@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 /**
  * Ramène en haut de la page quand la liste affichée change (recherche, onglet, filtre, tri) : sinon la nouvelle liste
@@ -8,8 +8,6 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
  */
 export function useListTop(key) {
   const shown = useRef(key);
-  // Fermer le panneau des filtres défait une étape de l'historique : le navigateur remettrait l'ancienne hauteur.
-  useEffect(() => { window.history.scrollRestoration = 'manual'; }, []);
   useLayoutEffect(() => {
     if (shown.current === key) return;
     shown.current = key;

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createBackStack } from './backStack.js';
+import { installPrompt } from './installPrompt.js';
 
 // Re-rend le composant chaque seconde tant que `active` est vrai (affichage des chronomètres).
 export function useNow(active, interval = 1000) {
@@ -75,7 +76,7 @@ export function useWakeLock(enabled) {
   return active;
 }
 
-const openLayer = typeof window === 'undefined' ? null
+const backStack = typeof window === 'undefined' ? null
   : createBackStack({ history: window.history, onPop: listener => window.addEventListener('popstate', listener) });
 
 /**
@@ -83,35 +84,22 @@ const openLayer = typeof window === 'undefined' ? null
  * d'autre n'est ouvert par-dessus.
  * @param {boolean} open
  * @param {() => void} onClose
+ * @param {{ page?: boolean }} [options] `page` : un onglet et non un panneau, il reste sous tous les panneaux.
  */
-export function useBackClose(open, onClose) {
+export function useBackClose(open, onClose, { page = false } = {}) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useEffect(() => (open ? openLayer?.(() => onCloseRef.current?.()) : undefined), [open]);
+  // Avant l'affichage : un retour pressé dès que le panneau apparaît le ferme déjà.
+  useLayoutEffect(() => (open ? backStack?.open(() => onCloseRef.current?.(), { page }) : undefined), [open, page]);
 }
 
+/** Ferme tout ce qui est ouvert par-dessus les onglets : à appeler avant de montrer un autre écran. */
+export const closePanels = () => backStack?.closePanels();
+
+/** Installation de l'app : possible ? déjà faite ? et la fonction du bouton « Installer l'application ». */
 export function useInstallPrompt() {
-  const [event, setEvent] = useState(null);
-  const [installed, setInstalled] = useState(() =>
-    window.matchMedia?.('(display-mode: standalone)').matches || /** @type {any} */ (window.navigator).standalone === true);
-  useEffect(() => {
-    const onPrompt = e => { e.preventDefault(); setEvent(e); };
-    const onInstalled = () => { setInstalled(true); setEvent(null); };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-  const prompt = useCallback(async () => {
-    if (!event) return false;
-    event.prompt();
-    const choice = await event.userChoice.catch(() => null);
-    setEvent(null);
-    return choice?.outcome === 'accepted';
-  }, [event]);
-  return { canInstall: !!event, installed, prompt };
+  const state = useSyncExternalStore(installPrompt.subscribe, installPrompt.getState);
+  return { ...state, prompt: installPrompt.prompt };
 }
 
 export function useOnline() {
@@ -141,21 +129,24 @@ export function useDebouncedValue(value, delay = 150) {
  * @param {{ page?: number, resetKey?: unknown }} [options]
  */
 export function useProgressiveList({ page = 72, resetKey } = {}) {
-  const [limit, setLimit] = useState(page);
+  // La limite est gardée avec sa clé : elle repart de `page` avec une nouvelle recherche, mais pas quand on
+  // revient sur un onglet resté en mémoire.
+  const [shown, setShown] = useState({ resetKey, limit: page });
+  const limit = shown.resetKey === resetKey ? shown.limit : page;
   // Repère de fin de liste en « ref callback » : l'observateur se rebranche dès que le repère réapparaît.
   // (Avec une ref simple, après une recherche à moins de `page` résultats puis effacée, le repère revenait
   // sans observateur et la liste restait bloquée aux premiers Pokémon.)
   const [sentinel, setSentinel] = useState(/** @type {Element | null} */ (null));
-  useEffect(() => { setLimit(page); }, [resetKey, page]);
   useEffect(() => {
     if (!sentinel) return;
-    if (typeof IntersectionObserver === 'undefined') { setLimit(Infinity); return; }
+    if (typeof IntersectionObserver === 'undefined') { setShown({ resetKey, limit: Infinity }); return; }
     // Le premier rappel arrive dès l'observation : si le repère est encore visible, on charge la suite.
+    // Plusieurs avis peuvent arriver ensemble : c'est le dernier qui compte.
     const io = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting) setLimit(l => l + page);
+      if (entries.at(-1).isIntersecting) setShown({ resetKey, limit: limit + page });
     }, { rootMargin: '1200px 0px' });
     io.observe(sentinel);
     return () => io.disconnect();
-  }, [sentinel, limit, page]);
+  }, [sentinel, limit, page, resetKey]);
   return [limit, setSentinel];
 }

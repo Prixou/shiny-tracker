@@ -58,7 +58,7 @@ describe('explorateur par zones', () => {
   });
 
   it('chasse proposée dans la zone : le Pokémon lui-même, pas sa pré-évolution', () => {
-    const cfg = huntConfigIn(getPokemon('149'), 'usum', data, {}, true);
+    const cfg = huntConfigIn(getPokemon('149'), 'usum', data, {});
     expect(cfg.game).toBe('usum');
     expect(cfg.method).not.toBe('sos'); // les appels à l'aide sont ceux de Draco
   });

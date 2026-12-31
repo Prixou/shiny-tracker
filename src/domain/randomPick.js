@@ -1,13 +1,13 @@
 // Tirage au sort : filtres proposés, Pokémon possibles et chasse à lancer une fois le Pokémon tiré.
 /** @import { EncounterData, OddsConfig } from './types.js' */
+/** @import { HuntIndex } from './huntIndex.js' */
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { POKEMON_TYPES, REGIONS } from '../data/constants.js';
 import { GAMES, isLockedIn } from '../data/games.js';
 import { MAIN_DEX, isAvailableIn } from '../data/pokedex.js';
-import { bestOptions } from './bestOptions.js';
-import { huntMethodIndex } from './huntIndex.js';
-import { bestOptionsPrefs, hasCharm } from './settings.js';
+import { directOption } from './bestOptions.js';
+import { huntPrefs } from './settings.js';
 import { canHuntIn, huntConfigIn } from './zones.js';
 
 /**
@@ -47,15 +47,15 @@ export function randomOptions(saved = {}) {
 
 /**
  * Pokémon qui ont au moins une méthode de chasse, dans ce jeu ou dans n'importe lequel.
- * @param {EncounterData | null} data Données de lieux.
+ * @param {HuntIndex | null | undefined} index Pokémon de chaque méthode.
  * @param {string | null} game null : tous les jeux.
  * @param {string[]} [hiddenMethods] Méthodes masquées dans les Réglages.
  * @returns {Set<string> | null} null : données de lieux indisponibles.
  */
-export function huntableKeys(data, game, hiddenMethods = []) {
-  if (!data?.encounters) return null;
+export function huntableKeys(index, game, hiddenMethods = []) {
+  if (!index) return null;
   const keys = new Set();
-  for (const e of huntMethodIndex(data).entries) {
+  for (const e of index.entries) {
     if ((game && e.game !== game) || hiddenMethods.includes(e.method)) continue;
     for (const key of e.keys) keys.add(key);
   }
@@ -92,8 +92,6 @@ export function randomPool(opts, { shinies, wishlist, huntable }) {
  * @returns {OddsConfig | undefined} undefined : aucune option connue, réglages par défaut.
  */
 export function randomHunt(p, game, data, settings) {
-  const prefs = { ...bestOptionsPrefs(settings), charmFor: id => hasCharm(settings, id) };
-  if (game) return huntConfigIn(p, game, data, prefs, hasCharm(settings, game));
-  const { main, others } = bestOptions(p, data, prefs);
-  return (main[0] || others[0])?.cfg;
+  if (game) return huntConfigIn(p, game, data, settings);
+  return directOption(p, data, huntPrefs(settings))?.cfg;
 }

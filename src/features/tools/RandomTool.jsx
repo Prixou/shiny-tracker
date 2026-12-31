@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dices, Star, Timer, Info } from 'lucide-react';
 import { useActions, useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
+import { useHuntIndex } from '../../state/huntIndex.js';
 import { useNav } from '../../state/nav.jsx';
 import { artworkUrl } from '../../data/pokedex.js';
 import { POKEMON_TYPES } from '../../data/constants.js';
@@ -50,12 +51,15 @@ export default function RandomTool() {
   const [result, setResult] = useState(null);
   const [rolling, setRolling] = useState(null);
   const timer = useRef(null);
-  useEffect(() => () => clearInterval(timer.current), []);
+  // Onglet quitté pendant le tirage : il s'arrête là, et se relance au retour.
+  useEffect(() => () => { clearInterval(timer.current); setRolling(null); }, []);
 
   const game = opts.game !== 'all' ? opts.game : null;
-  const huntable = useMemo(() => huntableKeys(data, game, hiddenMethods), [data, game, hiddenMethods]);
+  const index = useHuntIndex(data);
+  const huntable = useMemo(() => huntableKeys(index, game, hiddenMethods), [index, game, hiddenMethods]);
   // Lieux de capture en cours de lecture : on ne sait pas encore ce qui se chasse.
-  const pool = data ? randomPool(opts, { shinies, wishlist, huntable }) : [];
+  const ready = !!index || !!data?.error;
+  const pool = ready ? randomPool(opts, { shinies, wishlist, huntable }) : [];
 
   const roll = () => {
     if (!pool.length || rolling) return;
@@ -94,7 +98,7 @@ export default function RandomTool() {
         <button onClick={roll} disabled={!pool.length || !!rolling} className="btn-primary w-full min-h-14 text-base">
           <Dices className="w-5 h-5" /> {result ? 'Relancer' : 'Lancer le tirage'}
         </button>
-        <p className="text-xs text-slate-400">{data ? count : 'Lecture des lieux de capture…'}</p>
+        <p className="text-xs text-slate-400">{ready ? count : 'Lecture des lieux de capture…'}</p>
       </div>
 
       <div className="card p-4 space-y-4">

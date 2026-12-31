@@ -5,7 +5,6 @@ import { useEncounters } from '../../state/encounters.js';
 import { useNav } from '../../state/nav.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
 import { zonesOf, zoneProgress, isMissingHere, huntConfigIn, canHuntIn } from '../../domain/zones.js';
-import { bestOptionsPrefs, hasCharm } from '../../domain/settings.js';
 import { RetryNotice, Sheet, Sprite } from '../../ui/index.js';
 
 // Ordre d'affichage : shiny manquants d'abord, puis déjà obtenus, puis ceux qui ne peuvent pas être shiny ici.
@@ -23,7 +22,7 @@ export default function ZoneSheet({ gameId, zoneName, onClose }) {
   const progress = zone && huntable ? zoneProgress(zone, shinies) : null;
   const rows = zone ? [...zone.encounters].sort((a, b) => rank(a, shinies, huntable) - rank(b, shinies, huntable)) : [];
 
-  const hunt = p => openNewHunt(p.key, huntConfigIn(p, gameId, data, bestOptionsPrefs(settings), hasCharm(settings, gameId)));
+  const hunt = p => openNewHunt(p.key, huntConfigIn(p, gameId, data, settings));
 
   return (
     <Sheet open onClose={onClose} title={zoneName} icon={<MapPin className="w-5 h-5" />}

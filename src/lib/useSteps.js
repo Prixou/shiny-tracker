@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { spreadSteps } from './steps.js';
 
 /**
@@ -9,11 +9,17 @@ import { spreadSteps } from './steps.js';
  */
 export function useSteps(start) {
   const [result, setResult] = useState(/** @type {T | null} */ (null));
+  // Calcul déjà terminé : pas refait quand l'onglet revient à l'écran.
+  const done = useRef(/** @type {unknown} */ (null));
   useEffect(() => {
-    if (!start) return;
+    if (!start || done.current === start) return;
     let stopped = false;
     spreadSteps(start(), () => stopped)
-      .then(value => { if (!stopped) setResult(() => /** @type {T} */ (value)); })
+      .then(value => {
+        if (stopped) return;
+        done.current = start;
+        setResult(() => /** @type {T} */ (value));
+      })
       // Erreur de calcul : relancée au rendu, pour l'écran d'erreur.
       .catch(e => { if (!stopped) setResult(() => { throw e; }); });
     return () => { stopped = true; };

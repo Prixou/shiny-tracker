@@ -146,4 +146,25 @@ export function bestOptions(p, data, prefs = {}) {
   };
 }
 
+/**
+ * La meilleure de ces options pour chasser le Pokémon lui-même, sans passer par sa pré-évolution.
+ * @param {Array<BestOption & { more?: BestOption[] }>} options
+ * @returns {BestOption | null}
+ */
+export const bestDirect = options => options.flatMap(o => [o, ...(o.more || [])]).filter(o => !o.via).sort(byRank)[0] || null;
+
+/**
+ * Meilleure option pour chasser ce Pokémon lui-même, d'abord dans les jeux possédés.
+ * @param {Pokemon | null | undefined} p
+ * @param {EncounterData} data
+ * @param {BestOptionsPrefs} prefs
+ * @param {string | null} [game] Seulement dans ce jeu.
+ * @returns {BestOption | null}
+ */
+export function directOption(p, data, prefs, game = null) {
+  const { main, others } = bestOptions(p, data, prefs);
+  const inGame = o => !game || o.game === game;
+  return bestDirect(main.filter(inGame)) || bestDirect(others.filter(inGame));
+}
+
 /** @typedef {BestOption & { more: BestOption[] }} RankedOption Meilleure option d'un jeu, et les autres du même jeu. */

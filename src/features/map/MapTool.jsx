@@ -57,7 +57,7 @@ export default function MapTool() {
             placeholder="Route, ville, grotte…" aria-label="Rechercher une zone" />
         </div>
         <button onClick={() => setUiValue('mapOnlyMissing', !onlyMissing)} aria-pressed={onlyMissing}
-          className={`chip shrink-0 min-h-12 ${onlyMissing ? 'chip-on' : 'chip-off'}`}>
+          className={`chip shrink-0 ${onlyMissing ? 'chip-on' : 'chip-off'}`}>
           Manquants
         </button>
       </div>

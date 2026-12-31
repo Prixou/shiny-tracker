@@ -109,3 +109,20 @@ export function bestOptionsPrefs(settings) {
   if (settings) prefsOf.set(settings, prefs);
   return prefs;
 }
+
+/** @type {WeakMap<Partial<Settings>, BestOptionsPrefs>} */
+const huntPrefsOf = new WeakMap();
+/**
+ * Les mêmes, pour préparer une chasse : le Charme n'est compté que dans les jeux où l'utilisateur l'a.
+ * @param {Partial<Settings> | null | undefined} settings
+ * @returns {BestOptionsPrefs}
+ */
+export function huntPrefs(settings) {
+  const shown = bestOptionsPrefs(settings);
+  if (myGamesSet(settings)) return shown;
+  const known = settings && huntPrefsOf.get(settings);
+  if (known) return known;
+  const prefs = { ...shown, charmFor: gameId => hasCharm(settings, gameId) };
+  if (settings) huntPrefsOf.set(settings, prefs);
+  return prefs;
+}

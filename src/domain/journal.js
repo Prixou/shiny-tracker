@@ -125,7 +125,7 @@ export function journalGroups(list, sort) {
 
 const regionRank = id => REGIONS.findIndex(r => r.id === id);
 
-const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux (1/x)', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Marque', 'Notes'];
+const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux (1/x)', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Insigne ou ruban', 'Notes'];
 // Une note ou un surnom qui commence par « = », « + », « - » ou « @ » serait lu comme une formule par le tableur.
 const esc = v => `"${String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
 
