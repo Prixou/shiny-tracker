@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyRound, Mail } from 'lucide-react';
 import { useCloud } from '../../state/cloud.jsx';
+import { useHoldReload } from '../../lib/hooks.js';
 import { useToast } from '../../ui/index.js';
 
 /** Connexion au cloud par e-mail : un code à saisir (ou un lien à ouvrir) arrive dans la boîte. */
@@ -11,6 +12,7 @@ export default function SignInForm() {
   const [code, setCode] = useState('');
   const [step, setStep] = useState('email');
   const [busy, setBusy] = useState(false);
+  useHoldReload(!!email); // le code se lit dans l'app e-mail
 
   const submit = work => async e => {
     e.preventDefault();

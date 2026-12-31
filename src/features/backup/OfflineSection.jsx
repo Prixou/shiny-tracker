@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, CloudOff, HardDrive, ImageDown, RotateCcw, Smartphone } from 'lucide-react';
 import { downloadImages, missingImages, offlineImages } from '../../services/offlineImages.js';
+import { holdReload } from '../../lib/appUpdate.js';
 import { fmtNumber } from '../../lib/format.js';
 import { useInstallPrompt } from '../../lib/hooks.js';
 import { useToast } from '../../ui/index.js';
@@ -42,7 +43,9 @@ function OfflineImages() {
     }
     setProblem('');
     setProgress(0);
+    const release = holdReload(); // jusqu'au bout, même depuis un autre onglet
     const left = await downloadImages(missing, done => { if (done % 20 === 0) setProgress(done / missing.length); }).catch(() => missing);
+    release();
     setMissing(left);
     setProgress(null);
     if (!left.length) toast('Toutes les images sont prêtes hors ligne');

@@ -1,12 +1,12 @@
 import { registerSW } from 'virtual:pwa-register';
-import { appUpdate } from '../lib/appUpdate.js';
+import { appUpdate, isHeld } from '../lib/appUpdate.js';
 import { getRemoteState } from '../lib/mediaRemote.js';
 import { keepFirstImages } from './firstImages.js';
 import { moveOldImages } from './imageCache.js';
 
 // Mises à jour de l'app. Une nouvelle version s'installe en arrière-plan et remplace les fichiers de l'ancienne.
 // On ne recharge jamais la page sous les doigts : un message le propose, et le rechargement se fait tout seul
-// quand l'app passe en arrière-plan, sauf panneau ouvert (saisie en cours) ou compteur aux écouteurs actif.
+// quand l'app passe en arrière-plan, sauf si quelque chose d'en cours serait perdu (voir isBusy).
 
 const RELOADED_KEY = 'shp:reloaded-at';
 /** Deux rechargements automatiques de suite : le fichier manque vraiment, on laisse l'écran d'erreur s'afficher. */
@@ -14,7 +14,10 @@ const RETRY_AFTER = 20_000;
 /** Laisse d'abord s'afficher les images de l'écran d'accueil. */
 const MOVE_IMAGES_AFTER = 4_000;
 
-const isBusy = () => document.documentElement.classList.contains('sheet-open') || getRemoteState().active;
+/** Recherche tapée, encore à l'écran (Pokédex, Journal, carte, recettes). */
+const isSearching = () => [...document.querySelectorAll('input[type="search"]')].some(field => field.value && field.offsetParent);
+/** Panneau ouvert (saisie en cours), compteur aux écouteurs actif, recherche ou autre action en cours (`holdReload`). */
+const isBusy = () => document.documentElement.classList.contains('sheet-open') || getRemoteState().active || isHeld() || isSearching();
 
 export const reloadApp = () => window.location.reload();
 

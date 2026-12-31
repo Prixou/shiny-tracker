@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CalendarX, ClipboardPaste, QrCode, ScanLine, Smartphone, Trash2, Upload } from 'lucide-react';
+import { useHoldReload } from '../../lib/hooks.js';
 import { Sheet, useToast } from '../../ui/index.js';
 import DateFixSheet from '../journal/DateFixSheet.jsx';
 import BackupSection from './BackupSection.jsx';
@@ -18,8 +19,11 @@ export default function DataTool() {
   const [panel, setPanel] = useState('');
   const close = () => setPanel('');
   const fileRef = useRef(null);
+  const [isPicking, setIsPicking] = useState(false);
+  useHoldReload(isPicking); // le choix du fichier se fait hors de l'app
 
   const onFile = async e => {
+    setIsPicking(false);
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -34,10 +38,11 @@ export default function DataTool() {
       <section className="card p-4 space-y-3">
         <h3 className="label-caps flex items-center gap-2"><Upload className="w-4 h-4" /> Restaurer / importer</h3>
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn-secondary" onClick={() => fileRef.current?.click()}><Upload className="w-4 h-4" /> Fichier</button>
+          <button className="btn-secondary" onClick={() => { setIsPicking(true); fileRef.current?.click(); }}><Upload className="w-4 h-4" /> Fichier</button>
           <button className="btn-secondary" onClick={() => setPanel('paste')}><ClipboardPaste className="w-4 h-4" /> Coller</button>
         </div>
-        <input ref={fileRef} type="file" accept=".json,.txt,application/json,text/plain" className="hidden" aria-label="Fichier de sauvegarde" onChange={onFile} />
+        {/* « cancel » en capture : React ne l'écoute que là pour un champ. */}
+        <input ref={fileRef} type="file" accept=".json,.txt,application/json,text/plain" className="hidden" aria-label="Fichier de sauvegarde" onChange={onFile} onCancelCapture={() => setIsPicking(false)} />
         <p className="text-xs text-slate-400">Fichier .json ou .txt de cette app, y compris de son ancienne version (JSON «&nbsp;shinyState&nbsp;»).</p>
       </section>
 

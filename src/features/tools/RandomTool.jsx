@@ -11,6 +11,7 @@ import { METHOD_BY_ID, shortMethodName } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
 import { RANDOM_REGIONS, huntableKeys, isRandomGame, randomHunt, randomOptions, randomPool } from '../../domain/randomPick.js';
 import { fmtNumber, fmtOdds, padId, plural } from '../../lib/format.js';
+import { useHoldReload } from '../../lib/hooks.js';
 import { feedback } from '../../lib/feedback.js';
 import { Segmented, Sprite, TypeBadge, Toggle, GameOptions } from '../../ui/index.js';
 
@@ -51,6 +52,7 @@ export default function RandomTool() {
   // Le jeu est gardé avec le Pokémon tiré : changer de filtre ensuite ne change pas sa chasse.
   const [result, setResult] = useState(null);
   const [rolling, setRolling] = useState(null);
+  useHoldReload(!!result);
   const timer = useRef(null);
   // Onglet quitté pendant le tirage : il s'arrête là, et se relance au retour.
   useEffect(() => () => { clearInterval(timer.current); setRolling(null); }, []);

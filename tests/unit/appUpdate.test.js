@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAppUpdate } from '../../src/lib/appUpdate.js';
+import { createAppUpdate, holdReload, isHeld } from '../../src/lib/appUpdate.js';
 
 const HOUR = 60 * 60_000;
 
@@ -83,5 +83,17 @@ describe('recherche d\'une nouvelle version', () => {
     app.attach(undefined);
     await app.check();
     expect(app.getStatus()).toBeNull();
+  });
+});
+
+describe('rechargement automatique retenu', () => {
+  it('tant qu\'une action est en cours, quel que soit l\'ordre où elles finissent', () => {
+    expect(isHeld()).toBe(false);
+    const [code, images] = [holdReload(), holdReload()];
+    images();
+    images(); // libérée deux fois : ne libère pas l'autre
+    expect(isHeld()).toBe(true);
+    code();
+    expect(isHeld()).toBe(false);
   });
 });

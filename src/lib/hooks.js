@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { holdReload } from './appUpdate.js';
 import { createBackStack } from './backStack.js';
 import { installPrompt } from './installPrompt.js';
 
@@ -95,6 +96,15 @@ export function useBackClose(open, onClose, { page = false } = {}) {
 
 /** Ferme tout ce qui est ouvert par-dessus les onglets : à appeler avant de montrer un autre écran. */
 export const closePanels = () => backStack?.closePanels();
+
+/**
+ * Tant que `active` est vrai, une nouvelle version ne recharge pas l'app en arrière-plan : ce qui est à l'écran serait
+ * perdu. Inutile dans un panneau, qui la retient déjà.
+ * @param {boolean} active
+ */
+export function useHoldReload(active) {
+  useEffect(() => (active ? holdReload() : undefined), [active]);
+}
 
 /** Installation de l'app : possible ? déjà faite ? et la fonction du bouton « Installer l'application ». */
 export function useInstallPrompt() {

@@ -80,3 +80,19 @@ export function createAppUpdate({ page = globalThis.document, now = () => Date.n
 
 /** Mises à jour de cette page. */
 export const appUpdate = createAppUpdate();
+
+/** Actions en cours qu'un rechargement ferait perdre. */
+const holds = new Set();
+
+/**
+ * Retient le rechargement automatique tant qu'une action est en cours : code attendu par e-mail, fichier en train
+ * d'être choisi, images en téléchargement… Toutes mettent l'app en arrière-plan sans panneau ouvert.
+ * @returns {() => void} À appeler à la fin de l'action.
+ */
+export function holdReload() {
+  const hold = {};
+  holds.add(hold);
+  return () => { holds.delete(hold); };
+}
+
+export const isHeld = () => holds.size > 0;

@@ -1,15 +1,21 @@
-import { test as base, expect } from './fixtures.js';
+import { goBack } from './back.js';
+import { CLAUDE_KEY, claude, fakeClaude } from './fakeClaude.js';
+import { test as base, expect, linked } from './fakeCloud.js';
+import { sampleCatches } from './fixtures.js';
 
-// Service worker réel : images du premier lancement, recherche d'une nouvelle version, version affichée.
+// Service worker réel : images du premier lancement, recherche d'une nouvelle version, version affichée, rechargement.
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const IMAGES = /^https:\/\/raw\.githubusercontent\.com\//;
 
 const test = base.extend({
-  /** Serveur d'images simulé, pour la page et pour le service worker. `down` : plus aucune réponse. */
+  /** Serveur d'images simulé, pour la page et pour le service worker. `ready` : il répond ensuite ; `down` : il refuse. */
   images: async ({ context, page }, use) => {
-    const server = { down: false };
-    const serve = route => (server.down ? route.abort() : route.fulfill({ status: 200, contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } }));
+    const server = { ready: Promise.resolve(), down: false };
+    const serve = async route => {
+      await server.ready;
+      return server.down ? route.abort() : route.fulfill({ status: 200, contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } });
+    };
     await context.route(IMAGES, serve);
     await page.route(IMAGES, serve);
     await use(server);
@@ -25,6 +31,27 @@ const visibleImages = page => page.evaluate(() => {
   });
   return [imgs.filter(el => el.naturalWidth > 0).length, imgs.length];
 });
+
+/** L'app passe en arrière-plan et au premier plan à la demande : `window.show('hidden' | 'visible')`. */
+const controlVisibility = page => page.addInitScript(() => {
+  let state = 'visible';
+  Object.defineProperty(document, 'visibilityState', { get: () => state });
+  window.show = next => { state = next; document.dispatchEvent(new Event('visibilitychange')); };
+});
+/** Quitte l'app un instant. Si la page se recharge, l'appel échoue : elle n'est plus là pour répondre. */
+const leave = page => page.evaluate(async () => {
+  window.show('hidden');
+  await new Promise(done => setTimeout(done, 500));
+  window.show('visible');
+});
+/** Quitte l'app, qui se recharge. */
+const leaveAndReload = page => Promise.all([page.waitForEvent('load'), page.evaluate(() => window.show('hidden'))]);
+const updateReady = page => page.getByText('Nouvelle version prête');
+/** Une nouvelle version s'installe : le serveur de test n'en publie pas, elle prend une autre adresse. */
+async function publish(page) {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => navigator.serviceWorker.register('/sw.js?v=2')).then(() => {}));
+  await expect(updateReady(page)).toBeVisible();
+}
 
 test('Premier lancement : les images déjà vues sont là hors ligne dès la deuxième ouverture', async ({ page, context, images }) => {
   await page.goto('/');
@@ -44,13 +71,11 @@ test('Premier lancement : les images déjà vues sont là hors ligne dès la deu
 
 test('App laissée ouverte : une nouvelle version est cherchée au retour au premier plan, une fois par heure', async ({ page, images }) => {
   expect(images.down).toBe(false);
+  await controlVisibility(page);
   await page.addInitScript(() => {
     window.checks = 0;
     const update = ServiceWorkerRegistration.prototype.update;
     ServiceWorkerRegistration.prototype.update = function () { window.checks++; return update.call(this); };
-    let state = 'visible';
-    Object.defineProperty(document, 'visibilityState', { get: () => state });
-    window.show = next => { state = next; document.dispatchEvent(new Event('visibilitychange')); };
   });
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name: 'Réglages' }).click();
@@ -71,4 +96,114 @@ test('Réglages : la version construite est affichée, et une mise à jour se ch
   await expect(page.getByText(/^v\d+\.\d+\.\d+ · \d{1,2}\s\p{L}+\.?\s\d{4} · [0-9a-f]{7}$/u)).toBeVisible();
   await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
   await expect(page.getByRole('button', { name: 'À jour' })).toBeVisible();
+});
+
+test('Nouvelle version prête, app quittée un instant : fichier à choisir, images et code reçu par e-mail ne sont pas perdus', async ({ page, seed, cloud, images }) => {
+  expect(cloud.down).toBe(false);
+  await controlVisibility(page);
+  await seed({ ...linked({ signedIn: false }), ui: { tab: 'tools', toolsSection: 'data' } });
+  const restore = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Restaurer / importer' }) });
+  const chooseFile = () => Promise.all([page.waitForEvent('filechooser'), restore.getByRole('button', { name: 'Fichier' }).click()]);
+  await page.goto('/');
+  await publish(page);
+
+  // Aucun fichier choisi : plus rien n'est en cours, l'app se recharge.
+  await chooseFile();
+  await restore.getByLabel('Fichier de sauvegarde').evaluate(field => field.dispatchEvent(new Event('cancel', { bubbles: true })));
+  await leaveAndReload(page);
+  await expect(updateReady(page)).toBeVisible();
+
+  const [chooser] = await chooseFile();
+  await leave(page);
+  await chooser.setFiles({ name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ catches: sampleCatches([{ key: '25' }]) })) });
+  const sheet = page.getByRole('dialog', { name: 'Importer une sauvegarde' });
+  await expect(sheet).toBeVisible();
+  await goBack(page, 2);
+  await expect(sheet).toBeHidden();
+
+  let answer;
+  images.ready = new Promise(done => { answer = done; });
+  await page.getByRole('button', { name: /^Télécharger/ }).click();
+  await leave(page);
+  await expect(page.getByRole('button', { name: 'Téléchargement… 0 %' })).toBeVisible();
+  images.down = true;
+  answer();
+  await expect(page.getByText(/images n'ont pas pu être téléchargées/)).toBeVisible();
+
+  await page.getByLabel('Adresse e-mail').fill('joueur@example.com');
+  await page.getByRole('button', { name: 'Recevoir le code' }).click();
+  await expect(page.getByLabel('Code reçu par e-mail')).toBeVisible();
+  await leave(page);
+  await page.getByLabel('Code reçu par e-mail').fill('123456');
+  await page.getByRole('button', { name: 'Valider' }).click();
+  await expect(page.getByText('joueur@example.com')).toBeVisible();
+  await leaveAndReload(page);
+});
+
+test('Nouvelle version prête, app quittée un instant : question à l\'assistant, recherche, sélection et calculs restent là', async ({ page, seed, images }) => {
+  expect(images.down).toBe(false);
+  await controlVisibility(page);
+  await fakeClaude(page);
+  await seed({ ...CLAUDE_KEY, catches: sampleCatches([{ key: '25' }, { key: '4' }]) });
+  await page.goto('/');
+  await publish(page);
+  const tab = name => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name }).click();
+  const tool = async name => { await tab('Outils'); await page.getByRole('tab', { name }).click(); };
+
+  await test.step('question commencée, puis réponse en cours, panneau de l\'assistant fermé', async () => {
+    const question = page.getByLabel('Message pour l\'assistant');
+    const openAssistant = () => page.getByRole('button', { name: 'Assistant de chasse' }).click();
+    await openAssistant();
+    await question.fill('Où est Pikachu ?');
+    await goBack(page, 1);
+    await expect(question).toBeHidden();
+    await leave(page);
+    await openAssistant();
+    await expect(question).toHaveValue('Où est Pikachu ?');
+    await page.getByRole('button', { name: 'Envoyer' }).click();
+    await claude(page, 1, [['say', 'Dans la ']]);
+    await goBack(page, 1);
+    await expect(question).toBeHidden();
+    await leave(page);
+    await claude(page, 1, [['say', 'Forêt de Jade.'], ['finish']]);
+    await openAssistant();
+    await expect(page.getByText('Dans la Forêt de Jade.')).toBeVisible();
+    await goBack(page, 1);
+  });
+
+  await test.step('recherche', async () => {
+    const search = page.getByRole('searchbox', { name: 'Rechercher un Pokémon' });
+    await search.fill('Dracaufeu');
+    await leave(page);
+    await expect(search).toHaveValue('Dracaufeu');
+  });
+
+  await test.step('sélection dans le Journal', async () => {
+    await tab('Journal');
+    await page.getByRole('button', { name: 'Sélectionner plusieurs shiny' }).click();
+    await page.getByRole('button', { name: /Pikachu/ }).click();
+    await leave(page);
+    await expect(page.getByText('1 sélectionné')).toBeVisible();
+    await page.getByRole('button', { name: 'Quitter la sélection' }).click();
+  });
+
+  await test.step('calcul', async () => {
+    await tool('Probas');
+    const count = page.getByLabel(/^Nombre de/).first();
+    await count.fill('250');
+    await leave(page);
+    await expect(count).toHaveValue('250');
+  });
+
+  await test.step('Pokémon tiré au sort', async () => {
+    await tool('Tirage');
+    await page.getByRole('button', { name: 'Lancer le tirage' }).click();
+    await expect(page.getByRole('button', { name: 'Relancer' })).toBeEnabled();
+    const name = await page.locator('main h2').innerText();
+    await leave(page);
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  });
+
+  await tool('Agenda');
+  await leaveAndReload(page);
 });
