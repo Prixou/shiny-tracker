@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, TODAY } from './fixtures.js';
 
 // « Nouvelle chasse » : meilleures options d'un appui, méthode toujours possible, retour au Pokémon précédent.
 
@@ -101,3 +101,32 @@ test('« Changer de Pokémon » puis Retour : le choix précédent est intact', 
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+/** Écrans qui préparent une chasse avec les réglages d'une option. */
+const READY_MADE = {
+  'une fiche': async page => {
+    await page.goto('/');
+    await page.getByLabel('Rechercher un Pokémon').fill('magicarpe');
+    await page.getByRole('button', { name: /^Magicarpe, / }).first().click();
+    await page.getByRole('dialog', { name: 'Magicarpe' }).getByRole('button', { name: 'Chasser avec ces réglages' }).first().click();
+  },
+  '« Que chasser ce soir ? »': async page => {
+    await page.goto('/?tab=hunts&ouvrir=ce-soir');
+    await page.getByRole('dialog').locator('article').first().getByRole('button', { name: /^Chasser / }).first().click();
+  },
+  'le plan de la Banque': async page => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Banque : J-/ }).click();
+    await page.getByRole('button', { name: /XY · Poké Radar/ }).click();
+    await page.getByRole('button', { name: 'Chasser Spinda' }).click();
+  }
+};
+for (const [from, open] of Object.entries(READY_MADE)) {
+  test(`Charme jamais déclaré : une chasse préparée depuis ${from} part sans lui`, async ({ page }) => {
+    await page.clock.setFixedTime(TODAY);
+    await open(page);
+    await expect(sheet(page).getByRole('switch', { name: /Charme Chroma/ })).toHaveAttribute('aria-checked', 'false');
+    await sheet(page).getByRole('button', { name: 'Lancer la chasse' }).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('shp:hunts'))?.[0]?.charm)).toBe(false);
+  });
+}

@@ -3,7 +3,7 @@ import { Moon, Sparkles } from 'lucide-react';
 import { useActions, useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { useEncounters } from '../../state/encounters.js';
-import { bestOptionsPrefs } from '../../domain/settings.js';
+import { huntPrefs } from '../../domain/settings.js';
 import { bankOpen } from '../../domain/bank.js';
 import { personalPace } from '../../domain/pace.js';
 import { TONIGHT_HOURS, TONIGHT_PLATFORMS, defaultPlatforms, rankTonight, tonightSessions, tonightSteps } from '../../domain/tonight.js';
@@ -36,7 +36,7 @@ export default function TonightSheet({ onClose }) {
 
   const ready = data && !data.error;
   // Le calcul lourd (meilleures options de chaque Pokémon) ne dépend ni du temps ni des consoles ; il est réparti pour ne pas figer l'écran.
-  const candidates = useSteps(useMemo(() => (ready ? () => tonightSteps(data, { shinies, prefs: bestOptionsPrefs(settings) }) : null), [ready, data, shinies, settings]));
+  const candidates = useSteps(useMemo(() => (ready ? () => tonightSteps(data, { shinies, prefs: huntPrefs(settings) }) : null), [ready, data, shinies, settings]));
   const personal = useMemo(() => personalPace(hunts), [hunts]);
   const sessions = useMemo(() => (candidates ? tonightSessions(rankTonight(candidates, { hours, platforms, personal, wishlist, bankTime: bankOpen() })) : null),
     [candidates, hours, platforms, personal, wishlist]);

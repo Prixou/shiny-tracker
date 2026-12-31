@@ -3,7 +3,7 @@ import { Info, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { bestOptions } from '../../domain/bestOptions.js';
-import { bestOptionsPrefs, myGamesSet } from '../../domain/settings.js';
+import { bestOptionsPrefs, hasCharm, myGamesSet } from '../../domain/settings.js';
 import { whyNoHunt } from '../../domain/tips.js';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
@@ -39,7 +39,8 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
   if (!result) return <RetryNotice onRetry={data.retry}>Meilleures options indisponibles&nbsp;: les lieux n'ont pas pu se charger.</RetryNotice>;
   const { main, extra, others, sure } = result;
   const filtered = !!myGamesSet(settings);
-  const hunt = o => onHunt(o.cfg, o.via || pokemon.key);
+  // Les taux maximaux comptent le Charme ; la chasse part avec celui que l'utilisateur a vraiment.
+  const hunt = ({ cfg, via }) => onHunt({ ...cfg, charm: hasCharm(settings, cfg.game) }, via || pokemon.key);
   const rest = main.length - SHOWN;
 
   return (
