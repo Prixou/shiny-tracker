@@ -50,6 +50,18 @@ test('Données illisibles : l\'app le dit partout, et un point de restauration l
   await expect(unmark(page, 'Pikachu')).toBeVisible();
 });
 
+test('Données illisibles, puis appareil effacé : l\'alerte s\'en va avec le texte abîmé', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('shp:lists', '[{"id":'));
+  await page.goto('/?tab=tools');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('tes listes n\'étaient plus lisibles');
+  await alert.getByRole('button', { name: 'Retrouver mes données' }).click();
+  await page.getByRole('button', { name: 'Effacer mes données' }).click();
+  await page.getByRole('button', { name: 'Effacer cet appareil' }).click();
+  await expect(alert).toHaveCount(0);
+});
+
 test('Stockage plein : l\'app le dit et propose une sauvegarde', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => { throw new DOMException('plein', 'QuotaExceededError'); };

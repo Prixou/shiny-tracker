@@ -1,5 +1,6 @@
 // Données illisibles à l'ouverture (stockage du téléphone abîmé) : leur texte est mis de côté, sinon le premier
 // changement l'effacerait pour de bon.
+import { createStore } from 'zustand/vanilla';
 
 /** Clé du texte mis de côté : aussi longue que celle d'origine, pour qu'il tienne à sa place même si le stockage est plein. */
 const asideOf = key => key.replace('shp:', 'ill:');
@@ -13,6 +14,7 @@ export function setAside(key) {
     const raw = localStorage.getItem(key);
     localStorage.removeItem(key); // La place d'abord : il n'y en a pas forcément pour deux textes.
     if (raw.length >= (localStorage.getItem(asideOf(key)) || '').length) localStorage.setItem(asideOf(key), raw);
+    asideStore.setState(textsAside(), true);
   } catch (e) { console.error('Texte illisible perdu', e); }
 }
 
@@ -26,5 +28,11 @@ export function textsAside() {
   } catch { return {}; }
 }
 
+/** Les mêmes, suivis par l'écran. */
+export const asideStore = createStore(() => textsAside());
+
 /** Oublie les textes mis de côté. */
-export const forgetAside = () => Object.keys(textsAside()).forEach(key => localStorage.removeItem(asideOf(key)));
+export function forgetAside() {
+  Object.keys(textsAside()).forEach(key => localStorage.removeItem(asideOf(key)));
+  asideStore.setState({}, true);
+}
