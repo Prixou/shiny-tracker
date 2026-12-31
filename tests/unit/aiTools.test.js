@@ -96,6 +96,15 @@ describe('outils de l\'assistant', () => {
     expect(pause.actions[0]).toMatchObject({ kind: 'pause_chasse', huntId: 'h1' });
   });
 
+  it('pause_chasse : deux chasses du même Pokémon, celle dont le chronomètre tourne', async () => {
+    const [running] = store().hunts;
+    const stopped = { ...running, id: 'h2', startedAt: null };
+    const pause = hunts => call('proposer_action', { action: 'pause_chasse', pokemon: ['Ponchiot'] }, store({ hunts }));
+    for (const hunts of [[stopped, running], [running, stopped]]) expect((await pause(hunts)).actions[0]).toMatchObject({ huntId: 'h1' });
+    expect((await pause([stopped])).out).toMatchObject({ deja_en_pause: true });
+    await expect(pause([{ ...running, status: 'done' }])).rejects.toThrow(/Aucune chasse en cours/);
+  });
+
   describe('proposer_action : quelle liste', () => {
     const lists = [['l1', 'À faire en ROSA', '🌋'], ['l2', 'À faire en Z-A', '🗼'], ['l3', '⭐', '📌']].map(([id, name, emoji]) => ({ id, name, emoji, keys: {} }));
     const propose = (action, liste, own = lists) => call('proposer_action', { action, pokemon: ['Ponchiot'], ...(liste === undefined ? {} : { liste }) }, store({ lists: own }));

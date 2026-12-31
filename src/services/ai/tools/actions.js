@@ -74,7 +74,9 @@ export const proposerAction = {
       }
       case 'pause_chasse': {
         needKeys();
-        const hunt = s.hunts.find(h => h.status === 'active' && h.targetId === keys[0]);
+        // Plusieurs chasses du même Pokémon : celle dont le chronomètre tourne.
+        const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === keys[0]);
+        const hunt = hunts.find(h => h.startedAt) || hunts[0];
         if (!hunt) throw new Error('Aucune chasse en cours pour ce Pokémon.');
         if (!hunt.startedAt) return { deja_en_pause: true, message: 'Le chronomètre de cette chasse est déjà arrêté.' };
         action = { kind: 'pause_chasse', keys: [hunt.targetId], huntId: hunt.id };
