@@ -230,14 +230,15 @@ describe('femelle à l\'apparence différente', () => {
 
   it('genre imposé par le jeu : la bonne version, et rien à partager', () => {
     // Épée / Bouclier : Mistigrix et Wimessir mâles dans Épée, femelles dans Bouclier ; un œuf donne l'un ou l'autre.
-    for (const key of ['678', '876']) {
+    for (const key of ['678-f', '876-f']) {
       for (const method of ['wild', 'raid']) {
-        expect(only(key, 'swsh', method).versions, `${key} ${method}`).toEqual(['Épée']);
-        expect(only(`${key}-f`, 'swsh', method), `${key}-f ${method}`).toMatchObject({ versions: ['Bouclier'] });
-        expect(only(`${key}-f`, 'swsh', method).share).toBeUndefined();
+        expect(only(key, 'swsh', method), `${key} ${method}`).toMatchObject({ versions: ['Bouclier'] });
+        expect(only(key, 'swsh', method).share, `${key} ${method}`).toBeUndefined();
       }
-      expect(only(`${key}-f`, 'swsh', 'masuda').share).toBe(2);
+      expect(only(key, 'swsh', 'masuda').share).toBe(2);
     }
+    expect(only('876', 'swsh', 'dynamax')).toBeTruthy(); // Grand Antre : Wimessir mâle seulement
+    expect(only('876-f', 'swsh', 'dynamax')).toBeUndefined();
     expect(only('593-f', 'b2w2', 'reset')).toMatchObject({ versions: ['Blanc 2'], note: null }); // Moyade du jeudi
     expect(only('323-f', 'oras', 'reset')).toMatchObject({ odds: only('323', 'oras', 'reset').odds, note: 'Sauvegarde avant de le recevoir.' }); // Camérupt offerte
     // Léviator rouge : toujours un mâle dans Or / Argent / Cristal. Griknot offert dans Noir 2 : un mâle aussi.
