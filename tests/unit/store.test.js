@@ -223,6 +223,21 @@ describe('store : chasses', () => {
     expect(get().wishlist['133']).toBe(true);
   });
 
+  it('shiny trouvé : jeu ou méthode corrigés au moment d\'enregistrer, le taux et la chance suivent', () => {
+    const { a } = setup();
+    const hunt = extra => a.createHunt({ targetId: '133', game: 'sv', method: 'masuda', charm: true, count: 300, ...extra });
+    // La fiche envoie toujours jeu et méthode : inchangés, ceux de la chasse et sa chance restent.
+    expect(a.finishHunt(hunt(), { game: 'sv', method: 'masuda' })).toMatchObject({ method: 'masuda', odds: 512, luck: expect.any(Number) });
+    expect(a.finishHunt(hunt(), { game: 'sv', method: 'sv_wild' })).toMatchObject({ game: 'sv', method: 'sv_wild', odds: 4096, luck: null, count: 300 });
+    // Méthode impossible dans le nouveau jeu : la première de ce jeu.
+    expect(a.finishHunt(hunt(), { game: 'pla' }).method).toMatch(/^pla_/);
+    // Taux saisi à la main : gardé, et reconnu comme tel dans la fiche.
+    expect(a.finishHunt(hunt({ customOdds: 300 }), { game: 'swsh' })).toMatchObject({ game: 'swsh', odds: 300, customOdds: 300 });
+    // Méthode que l'app ne propose plus : la capture la garde, avec son taux.
+    expect(a.finishHunt(a.createHunt({ targetId: '133', game: 'gsc', method: 'gsc_breed', count: 30 }), { game: 'gsc', method: 'gsc_breed' }))
+      .toMatchObject({ method: 'gsc_breed', odds: 64 });
+  });
+
   it('pause automatique : au démarrage et à la mise en arrière-plan', () => {
     const startedAt = Date.parse('2026-10-08T09:00:00Z');
     const hunt = { id: 'h1', targetId: '133', game: 'sv', method: 'wild', opts: {}, count: 3, step: 1, phases: [], elapsedMs: 1000, startedAt, updatedAt: startedAt + 5000, status: 'active' };

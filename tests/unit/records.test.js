@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { createCatch, normalizeCatch, normalizeCatches } from '../../src/domain/catch.js';
 import { createHunt, huntChance, huntTotal, normalizeHunt } from '../../src/domain/hunt.js';
 import { createList, normalizeLists } from '../../src/domain/lists.js';
+import { normalizeData } from '../../src/domain/appData.js';
 import { parseImport } from '../../src/domain/backup.js';
+import { mergeData } from '../../src/domain/sync.js';
 import { journalCsv, journalEntries } from '../../src/domain/journal.js';
 import { POKEDEX } from '../../src/data/pokedex.js';
 
@@ -46,6 +48,37 @@ describe('fiches venues d\'une version plus récente de l\'app', () => {
     expect(normalizeHunt(h)).toEqual(h);
     const lists = normalizeLists([createList({ name: 'A', keys: { 25: true } }, T)]);
     expect(normalizeLists(lists)).toEqual(lists);
+  });
+});
+
+describe('femelles autrefois en double dans le Pokédex', () => {
+  const OLD = 'v-pyroar-female';
+  const NEW = '668-f';
+
+  it('captures, chasses, phases, objectifs et listes : l\'ancienne clé devient celle gardée', () => {
+    const old = {
+      catches: [createCatch(OLD, { id: 'c1', nickname: 'Reine' }, {}, T), createCatch(NEW, { id: 'c2' }, {}, T)],
+      hunts: [{ ...createHunt({ targetId: OLD, count: 12 }, { now: T }), phases: [{ count: 3, at: T, key: OLD, note: '' }] }],
+      wishlist: { [OLD]: true, 25: true },
+      lists: [createList({ name: 'Femelles', keys: { [OLD]: true, [NEW]: true, 4: true } }, T)]
+    };
+    const data = normalizeData(old);
+    expect(data.catches.map(c => [c.id, c.key, c.nickname])).toEqual([['c1', NEW, 'Reine'], ['c2', NEW, '']]);
+    expect(data.hunts[0]).toMatchObject({ targetId: NEW, count: 12, phases: [{ key: NEW, count: 3 }] });
+    expect(data.wishlist).toEqual({ [NEW]: true, 25: true });
+    expect(data.lists[0].keys).toEqual({ [NEW]: true, 4: true });
+    expect(normalizeData(data)).toEqual(data);
+  });
+
+  it('synchro avec un appareil pas encore à jour : rien en double, rien de perdu', () => {
+    const cloud = { catches: [createCatch(OLD, { id: 'c1' }, {}, T)], hunts: [], wishlist: { [OLD]: true }, lists: [] };
+    const here = normalizeData(cloud);
+    const base = normalizeData(cloud);
+    // L'autre appareil, resté à l'ancienne version, ajoute un surnom et renvoie tout avec l'ancienne clé.
+    const back = normalizeData({ ...cloud, catches: [{ ...cloud.catches[0], nickname: 'Reine', updatedAt: T + 5 }] });
+    const merged = mergeData(here, back, base, T + 10);
+    expect(merged.catches).toEqual([expect.objectContaining({ id: 'c1', key: NEW, nickname: 'Reine' })]);
+    expect(merged.wishlist).toEqual({ [NEW]: true });
   });
 });
 

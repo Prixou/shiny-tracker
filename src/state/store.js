@@ -7,6 +7,7 @@
 /** @import { PointReason } from '../domain/restorePoints.js' */
 import { createStore } from 'zustand/vanilla';
 import { createCatch, groupByKey, latestByKey } from '../domain/catch.js';
+import { changeOrigin } from '../domain/catchOrigin.js';
 import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { createList, setKeys } from '../domain/lists.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
@@ -424,11 +425,16 @@ function createActions(set, get, env) {
       const h = get().hunts.find(x => x.id === id);
       if (!h) return null;
       const t = now();
-      const done = pauseHunt(h, t);
+      const { settings } = get();
+      const caught = {
+        method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), odds: Math.round(huntOdds(h)), luck: huntLuck(h),
+        ...(h.customOdds ? { customOdds: h.customOdds } : {})
+      };
+      // Jeu ou méthode corrigés au moment d'enregistrer : le taux et la chance suivent, comme dans la fiche.
       const c = createCatch(h.targetId, {
-        method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), elapsedMs: done.elapsedMs,
-        odds: Math.round(huntOdds(h)), luck: huntLuck(h), phases: h.phases.length, huntId: h.id, timestamp: t, ...details
-      }, get().settings, t);
+        ...caught, elapsedMs: pauseHunt(h, t).elapsedMs, phases: h.phases.length, huntId: h.id, timestamp: t,
+        ...details, ...changeOrigin(caught, details, settings)
+      }, settings, t);
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],
         hunts: s.hunts.map(x => (x.id === id ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t } : x)),

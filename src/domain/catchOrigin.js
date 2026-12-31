@@ -65,6 +65,8 @@ const sameOdds = (a, b) => Math.abs(a - b) <= 1;
  */
 export function changeOrigin(c, change, settings) {
   const game = change.game ?? c.game;
+  // Rien de corrigé : une méthode que l'app ne propose plus reste celle de ce shiny.
+  if (game === c.game && (change.method ?? c.method) === c.method) return {};
   const method = methodFor(game, c.method, change.method);
   if (game === c.game && method === c.method) return {};
   const opts = method === c.method ? c.opts : {};
