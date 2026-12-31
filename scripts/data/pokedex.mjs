@@ -9,6 +9,10 @@ const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug'
 // Formes jamais disponibles en shiny ou sans intérêt pour une collection.
 const EXCLUDED_FORM = /-(totem|starter|cap|rock-star|belle|pop-star|phd|libre|cosplay|eternamax)(-|$)/;
 
+/** Fautes des noms français de PokéAPI, et « Silvallié (Type : Feu) » écrit comme « Arceus Feu ». */
+const FIXED_NAMES = [[/^Diagla\b/, 'Dialga'], [/\bNoyeau\b/, 'Noyau'], [/^Calyrex\b/, 'Sylveroy'], [/ \(Type : (.+)\)$/, ' $1']];
+const fixedName = name => FIXED_NAMES.reduce((text, [wrong, right]) => text.replace(wrong, right), name);
+
 /** Types de chaque Pokémon PokéAPI, dans l'ordre : { nom: ['grass', 'poison'] }. */
 async function loadTypes() {
   const out = {};
@@ -64,7 +68,7 @@ async function buildVariants({ species, types, idByName, maxId }) {
     }
     const baseFr = species[spId - 1].n;
     const formFr = fr(f.form_names);
-    const name = fr(f.names) || (formFr ? `${baseFr} (${formFr})` : `${baseFr} (${f.form_name || f.name})`);
+    const name = fixedName(fr(f.names) || (formFr ? `${baseFr} (${formFr})` : `${baseFr} (${f.form_name || f.name})`));
     const slots = f.types?.length ? [...f.types].sort((a, b) => a.slot - b.slot).map(t => t.type.name) : (types[pokemonName] || species[spId - 1].t);
     variants.push({
       k: `v-${f.name}`,

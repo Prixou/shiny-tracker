@@ -35,7 +35,7 @@ export default function PhaseSheet({ open, onClose, hunt, dynamic }) {
             <span className="text-sm font-bold text-slate-100">Ajouter le shiny choisi à ma collection</span>
           </label>
         </div>
-        <PokemonPicker onPick={done} autoFocus={false} placeholder="Quel shiny est apparu ?" />
+        <PokemonPicker onPick={done} autoFocus={false} placeholder="Quel shiny est apparu&nbsp;?" />
       </div>
     </Sheet>
   );

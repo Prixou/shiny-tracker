@@ -14,7 +14,7 @@ import { changedSlices, revertEntry } from '../domain/history.js';
 import { MAIN_DEX, getPokemon } from '../data/pokedex.js';
 import { uid } from '../lib/id.js';
 import { applyChange, applyListChange } from '../lib/merge.js';
-import { timestampFromIso } from '../lib/format.js';
+import { timestampFromIso, unitFor } from '../lib/format.js';
 import { editCatch, isEmptyPatch } from '../domain/bulkEdit.js';
 
 const UNDO_LIMIT = 25;
@@ -203,7 +203,7 @@ function createActions(set, get, { now, onReset }) {
       if (!ids.length) return;
       const selected = new Set(ids);
       const { settings } = get();
-      commit(label || `${ids.length} shiny ${isEmptyPatch(patch) ? 'vérifiés' : 'modifiés'}`, s => ({
+      commit(label || `${ids.length} shiny ${unitFor(ids.length, isEmptyPatch(patch) ? 'vérifiés' : 'modifiés')}`, s => ({
         catches: s.catches.map(c => (selected.has(c.id) ? { ...editCatch(c, patch, settings), updatedAt: now() } : c))
       }));
     },
@@ -266,7 +266,7 @@ function createActions(set, get, { now, onReset }) {
      */
     createList(fields) {
       const list = createList(fields, now());
-      commit(`Liste « ${list.name} » créée`, s => ({ lists: [...s.lists, list] }));
+      commit(`Liste «\u00a0${list.name}\u00a0» créée`, s => ({ lists: [...s.lists, list] }));
       return list.id;
     },
     /**
@@ -281,7 +281,7 @@ function createActions(set, get, { now, onReset }) {
      */
     deleteList(id) {
       const list = get().lists.find(l => l.id === id);
-      commit(`Liste « ${list?.name || ''} » supprimée`, s => ({ lists: s.lists.filter(l => l.id !== id) }));
+      commit(`Liste «\u00a0${list?.name || ''}\u00a0» supprimée`, s => ({ lists: s.lists.filter(l => l.id !== id) }));
     },
     /**
      * @param {string} listId

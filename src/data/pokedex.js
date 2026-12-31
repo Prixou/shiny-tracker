@@ -3,6 +3,7 @@ import { REGIONAL_FORMS } from './forms.js';
 import { FORM_PARENTS } from './evolutions.js';
 import { REGION_BY_ID, SPRITES, STARTER_IDS, SHINY_LOCKED_IDS, SHINY_LOCKED_KEYS, regionForId, genForId } from './constants.js';
 import { GAMES, GAME_BY_ID, MEGA_GAMES, GMAX_GAMES } from './games.js';
+import { frSpaces } from '../lib/format.js';
 import { normalize } from '../lib/text.js';
 
 /**
@@ -95,7 +96,7 @@ const variants = [
     const base = speciesById.get(v.b) || {};
     return build({
       key: v.k, id: v.b, baseId: v.b, pokeId: v.p || v.b, spritePath: v.s,
-      name: v.n, enName: v.e.replace(/-/g, ' '), types: v.t.length ? v.t : base.t,
+      name: frSpaces(v.n), enName: v.e.replace(/-/g, ' '), types: v.t.length ? v.t : base.t,
       region: regionForId(v.b), gen: genForId(v.b),
       isForm: false, isVariant: true, variantKind: v.c, hasArtwork: !!v.p
     }, base);

@@ -23,7 +23,8 @@ export const POKEMON_TYPES = [
 export const TYPE_BY_ID = Object.fromEntries(POKEMON_TYPES.map(t => [t.id, t]));
 
 
-// `id` = clé de sauvegarde (compatibilité v1), `item` = sprite PokéAPI.
+// `id` = clé de sauvegarde (compatibilité v1), `item` = sprite PokéAPI, `hisui` : Balls de Légendes Pokémon : Arceus,
+// les seules de ce jeu et absentes des autres.
 export const POKE_BALLS = [
   { id: 'pokeball', name: 'Poké Ball', item: 'poke-ball' },
   { id: 'superball', name: 'Super Ball', item: 'great-ball' },
@@ -51,7 +52,17 @@ export const POKE_BALLS = [
   { id: 'safariball', name: 'Safari Ball', item: 'safari-ball' },
   { id: 'reveball', name: 'Rêve Ball', item: 'dream-ball' },
   { id: 'ultraball', name: 'Ultra Ball', item: 'beast-ball' },
-  { id: 'parcball', name: 'Parc Ball', item: 'park-ball' }
+  { id: 'parcball', name: 'Parc Ball', item: 'park-ball' },
+  { id: 'hisuipokeball', name: 'Poké Ball (Hisui)', item: 'lapoke-ball', hisui: true },
+  { id: 'hisuisuperball', name: 'Super Ball (Hisui)', item: 'lagreat-ball', hisui: true },
+  { id: 'hisuihyperball', name: 'Hyper Ball (Hisui)', item: 'laultra-ball', hisui: true },
+  { id: 'hisuimasseball', name: 'Masse Ball (Hisui)', item: 'laheavy-ball', hisui: true },
+  { id: 'megamasseball', name: 'Mégamasse Ball', item: 'laleaden-ball', hisui: true },
+  { id: 'gigamasseball', name: 'Gigamasse Ball', item: 'lagigaton-ball', hisui: true },
+  { id: 'plumeball', name: 'Plume Ball', item: 'lafeather-ball', hisui: true },
+  { id: 'envolball', name: 'Envol Ball', item: 'lawing-ball', hisui: true },
+  { id: 'propulseball', name: 'Propulse Ball', item: 'lajet-ball', hisui: true },
+  { id: 'origineball', name: 'Origine Ball', item: 'laorigin-ball', hisui: true }
 ];
 export const BALL_BY_ID = Object.fromEntries(POKE_BALLS.map(b => [b.id, b]));
 export const ballSprite = id => `${SPRITES}/items/${(BALL_BY_ID[id] || POKE_BALLS[0]).item}.png`;

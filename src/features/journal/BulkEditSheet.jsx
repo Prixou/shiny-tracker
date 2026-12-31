@@ -90,7 +90,7 @@ export default function BulkEditSheet({ ids, onClose, onDone }) {
           </select>
         </Field>
 
-        <BallPicker value={patch.ball || ''} onChange={ball => update({ ball: ball || undefined })} emptyLabel="Garder" />
+        <BallPicker value={patch.ball || ''} game={game} onChange={ball => update({ ball: ball || undefined })} emptyLabel="Garder" />
 
         <div className="space-y-2">
           <Choices label="Date de capture" value={dateMode} onChange={changeDate}

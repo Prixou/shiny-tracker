@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GAMES } from '../../src/data/games.js';
-import { TYPE_BY_ID } from '../../src/data/constants.js';
+import { BALL_BY_ID, POKE_BALLS, TYPE_BY_ID } from '../../src/data/constants.js';
 import { currentKey, gamesFor, getPokemon, isAvailableIn, MAIN_DEX, parentKeyOf, POKEDEX, POKEMON_BY_KEY, spriteUrl } from '../../src/data/pokedex.js';
 
 const inGames = key => gamesFor(getPokemon(key)).map(g => g.id);
@@ -22,6 +22,18 @@ describe('Pokédex', () => {
     const doubles = of => [...Map.groupBy(POKEDEX, of)].filter(([, list]) => list.length > 1).map(([what, list]) => `${what} : ${list.map(p => p.key).join(', ')}`);
     expect(doubles(spriteUrl)).toEqual([]);
     expect(doubles(p => p.name.replace(/ \(?Femelle\)?$/, ' ♀'))).toEqual([]);
+  });
+
+  it('noms des formes : celui de l\'espèce, sans les fautes de PokéAPI, et sans signe seul à la ligne', () => {
+    const wrong = POKEDEX.filter(p => (p.isForm || p.isVariant) && !p.name.includes(getPokemon(p.baseId).name)).map(p => p.name);
+    expect(wrong).toEqual([]);
+    const names = key => POKEDEX.filter(p => p.key.startsWith(key)).map(p => p.name);
+    expect(names('v-dialga-')).toEqual(['Dialga Originel']);
+    expect(names('v-calyrex-')).toEqual(expect.arrayContaining(['Sylveroy Cavalier du Froid', 'Sylveroy Cavalier d’Effroi']));
+    expect(names('v-minior-').filter(n => !n.includes(' Noyau '))).toEqual([]);
+    expect(names('v-silvally-')).toContain('Silvallié Feu');
+    expect(names('v-zygarde-')).toContain('Zygarde Forme 10\u00a0%');
+    expect(POKEDEX.filter(p => / [!?%:;](?:\s|$)/.test(p.name)).map(p => p.name)).toEqual([]);
   });
 
   it('ancienne clé d\'une femelle autrefois en double : mène à celle gardée', () => {
@@ -80,5 +92,14 @@ describe('disponibilité par jeu', () => {
     for (const g of GAMES.filter(x => x.dexes)) expect(MAIN_DEX.filter(p => isAvailableIn(p, g.id)).length, g.id).toBeGreaterThan(100);
     const nowhere = MAIN_DEX.filter(p => !gamesFor(p).length).map(p => p.key);
     expect(nowhere).toEqual([]);
+  });
+});
+
+describe('Poké Balls', () => {
+  it('37 Balls différentes, dont les 10 de Légendes Arceus', () => {
+    for (const field of ['id', 'name', 'item']) expect(new Set(POKE_BALLS.map(b => b[field])).size, field).toBe(37);
+    expect(POKE_BALLS.filter(b => b.hisui).map(b => b.name)).toEqual(['Poké Ball (Hisui)', 'Super Ball (Hisui)', 'Hyper Ball (Hisui)', 'Masse Ball (Hisui)',
+      'Mégamasse Ball', 'Gigamasse Ball', 'Plume Ball', 'Envol Ball', 'Propulse Ball', 'Origine Ball']);
+    expect(BALL_BY_ID.pokeball.hisui).toBeUndefined();
   });
 });

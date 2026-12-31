@@ -124,3 +124,19 @@ test('Fiche : une distribution se note dans le jeu où elle est reçue, d\'offic
   await expect(method).toHaveValue('radar');
   await expect.poll(async () => { const { odds, luck, opts } = await saved(page, 'q4'); return { odds, luck, opts }; }).toEqual({ odds: 99, luck: 0.4, opts: { chain: 40 } });
 });
+
+test('Fiche : les Balls de Hisui sont proposées pour Légendes Arceus, pas pour les autres jeux', async ({ page, seed }) => {
+  await seed({ catches: [quick('1', { game: 'pla', method: 'wild' })] });
+  const sheet = await openSheet(page, 'Bulbizarre');
+  const ball = name => sheet.getByRole('button', { name, exact: true });
+  await expect(ball('Poké Ball (Hisui)')).toBeVisible();
+  await expect(ball('Luxe Ball')).toHaveCount(0);
+  await ball('Plume Ball').click();
+  await expect(ball('Plume Ball')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => saved(page, 'q1').then(c => c.ball)).toBe('plumeball');
+  // Autre jeu : la Ball choisie reste visible, puis les Balls de Hisui s'effacent.
+  await choice(sheet, 'Jeu').selectOption('sv');
+  await expect(ball('Plume Ball')).toHaveAttribute('aria-pressed', 'true');
+  await ball('Luxe Ball').click();
+  await expect(ball('Plume Ball')).toHaveCount(0);
+});

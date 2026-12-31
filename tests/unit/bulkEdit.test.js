@@ -81,7 +81,7 @@ describe('édition en lot', () => {
     expect(store.getState().catches.every(c => c.game === 'sv' && !c.verified)).toBe(true);
 
     actions.editCatches([other.id], {});
-    expect(store.getState().undoStack.at(-1).label).toBe('1 shiny vérifiés');
+    expect(store.getState().undoStack.at(-1).label).toBe('1 shiny vérifié');
     expect(needsReview(store.getState().catches.find(c => c.id === other.id))).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
 
   return (
     <div className="space-y-4">
-      <BallPicker value={value.ball} onChange={ball => onChange({ ball })} />
+      <BallPicker value={value.ball} game={value.game} onChange={ball => onChange({ ball })} />
 
       {/* Texte agrandi : la date passe au-dessus du sexe plutôt que d'être coupée. */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
