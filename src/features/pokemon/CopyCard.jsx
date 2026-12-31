@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
+import { shortMethodName, unitOf } from '../../data/methods.js';
 import { detailsPatch, suggestedOdds } from '../../domain/catchOrigin.js';
 import { catchRatio, getLuckTier } from '../../domain/luck.js';
 import { countOf, fmtOdds, formatDate, formatDuration } from '../../lib/format.js';
@@ -31,7 +31,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
             {copy.provisional && <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black align-middle">Provisoire</span>}
           </span>
           <span className="block text-xs text-slate-400 leading-snug">
-            {copy.nickname ? `${formatDate(copy.date)} · ` : ''}{game ? `${game.icon} ${game.short} · ` : ''}{METHOD_BY_ID[copy.method]?.name}
+            {copy.nickname ? `${formatDate(copy.date)} · ` : ''}{game ? `${game.icon} ${game.short} · ` : ''}{shortMethodName(copy.method)}
             {copy.count ? ` · ${countOf(copy.count, unitOf(copy))}` : ''}
           </span>
         </span>

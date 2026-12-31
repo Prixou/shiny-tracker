@@ -4,10 +4,11 @@ import { unitOf } from '../../data/methods.js';
 import { countOf, fmtRatio, formatDate } from '../../lib/format.js';
 import { Sprite } from '../../ui/index.js';
 
+/** Un nombre trop long pour la tuile rapetisse : coupé, il en dirait un autre. */
 export const Tile = ({ icon, label, value, sub }) => (
-  <div className="card p-3.5">
+  <div className="card p-3.5 @container">
     <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">{icon}{label}</div>
-    <div className="text-xl font-black font-mono text-slate-100 mt-1 truncate">{value}</div>
+    <div style={{ '--chars': String(value).length }} className="text-[min(1.25rem,160cqw/var(--chars))] font-black font-mono text-slate-100 mt-1">{value}</div>
     {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
   </div>
 );

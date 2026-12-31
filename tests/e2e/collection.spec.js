@@ -86,7 +86,9 @@ test('Nombre de rencontres et taux : jamais coupés dans une ligne trop longue, 
     await tab('Journal');
     expect.soft(await cutNumbers(page.locator('main')), `Journal, ${size}`).toEqual([]);
     await page.getByRole('button', { name: /Éclair/ }).click();
-    expect.soft(await cutNumbers(page.getByRole('dialog').getByRole('button', { name: /Éclair/ })), `fiche, ${size}`).toEqual([]);
+    const copy = page.getByRole('dialog').getByRole('button', { name: /Éclair/ });
+    await expect(copy).toContainText(/ÉV · Sauvage \/ Apparition massive · 1\s234\s567 rencontres/); // le jeu, écrit une seule fois
+    expect.soft(await cutNumbers(copy), `fiche, ${size}`).toEqual([]);
     await page.goBack();
     await tab('Stats');
     expect.soft(await cutNumbers(page.locator('main')), `Stats, ${size}`).toEqual([]);
@@ -99,5 +101,21 @@ test('Nombre de rencontres et taux : jamais coupés dans une ligne trop longue, 
     await page.getByRole('button', { name: /2 provisoires chassables/ }).click();
     expect.soft(await cutNumbers(page.getByRole('dialog')), `provisoires, ${size}`).toEqual([]);
     await page.goBack();
+  }
+});
+
+test('Totaux du Journal et des Stats : un très grand nombre rapetisse, il n\'est jamais coupé', async ({ page, seed }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seed({ catches: sampleCatches([{ key: '164', count: 10_712_335, elapsedMs: 2805 * 3_600_000 }, ...Array.from({ length: 120 }, (_, i) => ({ key: String(i + 1), count: 1 }))]) });
+  for (const tab of ['journal', 'stats']) {
+    await page.goto(`/?tab=${tab}`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+    for (const total of [/^10\s712\s455$/, /^2805\sh$/]) {
+      const number = page.locator('main').getByText(total);
+      expect(await number.evaluate(el => el.scrollWidth <= el.clientWidth), `${tab}, ${total}`).toBe(true);
+    }
+    const outside = page.locator('main .card').evaluateAll(cards => cards.flatMap(card => [...card.querySelectorAll('*')]
+      .filter(el => el.getBoundingClientRect().right > card.getBoundingClientRect().right).map(el => el.textContent)));
+    expect(await outside, `${tab}, textes qui dépassent de leur carte`).toEqual([]);
   }
 });

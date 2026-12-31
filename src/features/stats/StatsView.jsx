@@ -40,7 +40,7 @@ export default function StatsView() {
         </div>
         <div className="min-w-0 space-y-1">
           <div className="label-caps">Pokédex shiny</div>
-          <div className="text-3xl font-black font-mono text-amber-400">{s.caught}<span className="text-base text-slate-400">/{s.total}</span></div>
+          <div className="text-3xl font-black font-mono text-amber-400">{s.caught}<wbr /><span className="text-base text-slate-400">/{s.total}</span></div>
           <div className="text-xs text-slate-400">Hors Shiny Lock&nbsp;: <strong className="text-slate-200">{s.huntableCaught}/{s.huntableTotal}</strong></div>
           <div className="text-xs text-slate-400">{countOf(s.copies, 'exemplaires')} · variantes {s.variantsCaught}/{s.variantsTotal}</div>
         </div>

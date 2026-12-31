@@ -15,6 +15,9 @@ test('Journal : un historique saisi d\'un coup passe en date inconnue, annulable
   await page.goto('/?tab=journal');
   const banner = page.getByRole('button', { name: /12 shiny ajoutés le 7 oct\. 2026/ });
   await expect(banner).toBeVisible();
+  // Petit écran : la phrase passe à la ligne, « Corrige les dates » n'est pas coupé.
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await banner.locator('span').evaluateAll(lines => lines.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent))).toEqual([]);
   await banner.click();
 
   const sheet = page.getByRole('dialog', { name: 'Corriger les dates' });

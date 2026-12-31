@@ -77,19 +77,19 @@ export default function JournalView() {
           { label: 'Rencontres', value: fmtNumber(totals.count) },
           { label: 'Temps', value: formatDuration(totals.time, { short: true }) }
         ].map(s => (
-          <div key={s.label} className="card px-1 py-3 text-center">
-            <div style={{ '--chars': s.value.length }} className="text-[min(1.125rem,40vw/var(--chars))] font-black font-mono text-amber-400 truncate">{s.value}</div>
+          <div key={s.label} className="card px-1 py-3 text-center @container">
+            <div style={{ '--chars': s.value.length }} className="text-[min(1.125rem,160cqw/var(--chars))] font-black font-mono text-amber-400">{s.value}</div>
             <div className="text-[11px] font-bold text-slate-400">{s.label}</div>
           </div>
         ))}
       </div>
 
       {suspicious.length > 0 && (
-        <button onClick={() => setShowDateFix(true)} className="w-full flex items-center gap-3 min-h-14 px-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left">
+        <button onClick={() => setShowDateFix(true)} className="w-full flex items-center gap-3 min-h-14 px-3 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left">
           <CalendarX className="w-5 h-5 shrink-0 text-amber-400" />
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-bold text-slate-100 truncate">{suspicious[0].ids.length} shiny ajoutés le {formatDate(suspicious[0].date)}</span>
-            <span className="block text-xs text-slate-400 truncate">Ton historique saisi d'un coup&nbsp;? Corrige les dates</span>
+            <span className="block text-sm font-bold text-slate-100">{suspicious[0].ids.length} shiny ajoutés le {formatDate(suspicious[0].date)}</span>
+            <span className="block text-xs text-slate-400">Ton historique saisi d'un coup&nbsp;? Corrige les dates</span>
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 text-amber-400" />
         </button>
