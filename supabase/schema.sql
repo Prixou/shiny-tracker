@@ -1,5 +1,5 @@
 -- Shiny Hunter Pro : table de synchronisation (une ligne par utilisateur).
--- À exécuter dans Supabase → SQL Editor.
+-- À exécuter dans Supabase → SQL Editor. Peut être relancé sans risque : les données déjà là sont gardées.
 
 create table if not exists public.shiny_data (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -9,6 +9,10 @@ create table if not exists public.shiny_data (
 );
 
 alter table public.shiny_data enable row level security;
+
+-- Accès des comptes connectés (Supabase ne l'accorde plus tout seul aux nouvelles tables) ; les règles
+-- ci-dessous limitent ensuite chacun à sa propre ligne.
+grant select, insert, update, delete on public.shiny_data to authenticated;
 
 drop policy if exists "Lecture de ses données" on public.shiny_data;
 create policy "Lecture de ses données" on public.shiny_data
@@ -27,4 +31,13 @@ create policy "Suppression de ses données" on public.shiny_data
   for delete using (auth.uid() = user_id);
 
 -- Temps réel : les autres appareils sont prévenus des changements.
-alter publication supabase_realtime add table public.shiny_data;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'shiny_data'
+  ) then
+    alter publication supabase_realtime add table public.shiny_data;
+  end if;
+end
+$$;
