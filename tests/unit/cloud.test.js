@@ -1,88 +1,52 @@
-import { describe, it, expect } from 'vitest';
-import { syncCycle } from '../../src/services/cloud.js';
-import { createAppStore } from '../../src/state/store.js';
-import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { toDoc } from '../../src/services/cloud.js';
+import { createCloudMemory } from '../../src/services/cloudMemory.js';
+import { huntElapsed } from '../../src/domain/hunt.js';
+import { NO_DATA } from '../../src/domain/appData.js';
+import { device, fakeDb, fakeStorage } from './cloudLab.js';
 
-// Base Supabase simulée : une ligne par utilisateur, mise à jour conditionnelle comprise.
-function fakeDb() {
-  const db = { row: null, writes: 0, beforeWrite: null };
-  const from = () => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.row && structuredClone(db.row), error: null }) }) }),
-    upsert: async row => { db.writes++; db.row = structuredClone(row); return { data: null, error: null }; },
-    update: row => {
-      const where = [];
-      const q = {
-        eq(field, value) { where.push([field, value]); return q; },
-        async select() {
-          const { beforeWrite } = db;
-          db.beforeWrite = null;
-          await beforeWrite?.();
-          if (!db.row || !where.every(([f, v]) => String(db.row[f]) === String(v))) return { data: [], error: null };
-          db.writes++;
-          db.row = structuredClone(row);
-          return { data: [{ client_stamp: row.client_stamp }], error: null };
-        }
-      };
-      return q;
-    }
-  });
-  return Object.assign(db, { client: { from } });
-}
-
-/** Un appareil : son store, sa mémoire de synchro et un cycle comme dans CloudProvider. */
-function device(db, clock) {
-  const store = createAppStore({ settings: { ...DEFAULT_SETTINGS } }, { now: clock });
-  let meta = {};
-  const d = {
-    a: store.getState().actions,
-    get: store.getState,
-    /** `during` : ce que l'utilisateur fait pendant l'échange réseau. */
-    async sync({ during = null, force = null } = {}) {
-      const { catches, hunts, wishlist, lists, stamp } = store.getState();
-      const local = { catches, hunts, wishlist, lists };
-      const wait = syncCycle({ client: db.client, userId: 'u1', local, dirty: stamp > (meta.pushedStamp || 0), meta, force });
-      during?.();
-      const res = await wait;
-      if (res.action === 'conflict') return res.action;
-      const applied = res.doc ? d.a.replaceData(res.doc, local) : null;
-      meta = { ...meta, userId: 'u1', remoteStamp: res.stamp, pushedStamp: applied ?? stamp, ...(res.base ? { base: res.base } : {}) };
-      return res.action;
-    }
-  };
-  return d;
-}
+const MIN = 60_000;
 
 function setup({ skew = 0 } = {}) {
   let t = Date.parse('2026-12-31T20:00:00Z');
   const db = fakeDb();
   const phone = device(db, () => (t += 1000));
   const pc = device(db, () => (t += 1000) + skew);
-  return { db, phone, pc };
+  return { db, phone, pc, wait: ms => { t += ms; } };
+}
+/** Deux appareils déjà synchronisés, avec les mêmes données. */
+async function linked(fill, options) {
+  const lab = setup(options);
+  const made = fill(lab.phone.a);
+  await lab.phone.exchange();
+  await lab.pc.exchange();
+  return { ...lab, made };
 }
 const keys = d => d.get().catches.map(c => c.key).sort();
+const cloud = db => db.row.doc;
 
 describe('synchronisation entre deux appareils', () => {
   it('chaque appareil reçoit ce que l\'autre a fait, puis plus rien ne s\'échange', async () => {
     const { db, phone, pc } = setup();
     phone.a.addCatch('25');
-    expect(await phone.sync()).toBe('push');
-    expect(await pc.sync()).toBe('apply');
+    expect(await phone.exchange()).toBe('push');
+    expect(await pc.exchange()).toBe('apply');
     pc.a.addCatch('133');
-    await pc.sync();
-    await phone.sync();
+    await pc.exchange();
+    await phone.exchange();
     expect([keys(phone), keys(pc)]).toEqual([['133', '25'], ['133', '25']]);
     const writes = db.writes;
-    expect([await phone.sync(), await pc.sync()]).toEqual(['none', 'none']);
+    expect([await phone.exchange(), await pc.exchange()]).toEqual(['none', 'none']);
     expect(db.writes).toBe(writes);
   });
 
   it('premier lien avec des données des deux côtés : on demande', async () => {
     const { phone, pc } = setup();
     phone.a.addCatch('25');
-    await phone.sync();
+    await phone.exchange();
     pc.a.addCatch('133');
-    expect(await pc.sync()).toBe('conflict');
-    expect(await pc.sync({ force: 'merge' })).toBe('merge');
+    expect(await pc.exchange()).toBe('conflict');
+    expect(await pc.exchange({ force: 'merge' })).toBe('merge');
     expect(keys(pc)).toEqual(['133', '25']);
   });
 
@@ -92,17 +56,17 @@ describe('synchronisation entre deux appareils', () => {
     phone.a.addCatch('133');
     phone.a.setWishes(['1', '4'], true);
     const list = phone.a.createList({ name: 'À faire' });
-    await phone.sync();
-    await pc.sync();
+    await phone.exchange();
+    await pc.exchange();
     // Téléphone : un shiny, un objectif et la liste supprimés. PC, pendant ce temps : un shiny et un objectif de plus.
     phone.a.removeCatch(phone.get().catches.find(c => c.key === '25').id);
     phone.a.toggleWish('1');
     phone.a.deleteList(list);
-    await phone.sync();
+    await phone.exchange();
     pc.a.addCatch('7');
     pc.a.toggleWish('150');
-    expect(await pc.sync()).toBe('merge');
-    await phone.sync();
+    expect(await pc.exchange()).toBe('merge');
+    await phone.exchange();
     for (const d of [phone, pc]) {
       expect(keys(d)).toEqual(['133', '7']);
       expect(Object.keys(d.get().wishlist).sort()).toEqual(['150', '4']);
@@ -113,45 +77,56 @@ describe('synchronisation entre deux appareils', () => {
   it('supprimé d\'un côté mais modifié depuis de l\'autre : la modification est gardée', async () => {
     const { phone, pc } = setup();
     const id = phone.a.addCatch('25');
-    await phone.sync();
-    await pc.sync();
+    phone.a.addCatch('4');
+    await phone.exchange();
+    await pc.exchange();
     phone.a.removeCatch(id);
-    await phone.sync();
+    expect(await phone.exchange()).toBe('push');
     pc.a.updateCatch(id, { nickname: 'Étincelle' });
-    await pc.sync();
-    await phone.sync();
-    expect(phone.get().catches).toMatchObject([{ id, nickname: 'Étincelle' }]);
+    await pc.exchange();
+    await phone.exchange();
+    expect(keys(phone)).toEqual(['25', '4']);
+    expect(phone.get().catches).toContainEqual(expect.objectContaining({ id, nickname: 'Étincelle' }));
   });
 
   it('rencontres comptées pendant l\'échange : gardées, puis envoyées', async () => {
-    const { phone, pc } = setup();
+    const { db, phone, pc } = setup();
     const id = phone.a.createHunt({ targetId: '133', count: 100 });
-    await phone.sync();
-    await pc.sync();
+    await phone.exchange();
+    await pc.exchange();
     pc.a.addCatch('25');
-    await pc.sync();
-    // Le téléphone reçoit le shiny du PC pendant qu'on continue à compter.
-    expect(await phone.sync({ during: () => { phone.a.increment(id, 1); phone.a.increment(id, 1); phone.a.addCatch('7'); } })).toBe('apply');
+    await pc.exchange();
+    // Le téléphone attend le shiny du PC pendant qu'on continue à compter : tout part dans le même échange.
+    expect(await phone.exchange({ during: () => { phone.a.increment(id, 1); phone.a.increment(id, 1); phone.a.addCatch('7'); } })).toBe('merge');
     expect(phone.get().hunts[0].count).toBe(102);
     expect(keys(phone)).toEqual(['25', '7']);
-    expect(await phone.sync()).toBe('push');
-    await pc.sync();
-    expect(pc.get().hunts[0].count).toBe(102);
-    expect(keys(pc)).toEqual(['25', '7']);
+    // Compté pendant l'écriture elle-même : envoyé à l'échange suivant.
+    pc.a.addCatch('150');
+    await pc.exchange();
+    phone.a.increment(id, 1);
+    db.beforeWrite = () => { phone.a.increment(id, 1); phone.a.addCatch('151'); };
+    expect(await phone.exchange()).toBe('merge');
+    expect(phone.get().hunts[0].count).toBe(104);
+    expect(await phone.exchange()).toBe('push');
+    await pc.exchange();
+    for (const d of [phone, pc]) {
+      expect(d.get().hunts[0].count).toBe(104);
+      expect(keys(d)).toEqual(['150', '151', '25', '7']);
+    }
   });
 
   it('écritures simultanées : celle de l\'autre appareil n\'est jamais écrasée', async () => {
     const { db, phone, pc } = setup();
     phone.a.addCatch('25');
-    await phone.sync();
-    await pc.sync();
+    await phone.exchange();
+    await pc.exchange();
     phone.a.addCatch('133');
     pc.a.addCatch('7');
     // Le PC écrit entre la lecture et l'écriture du téléphone.
-    db.beforeWrite = () => pc.sync();
-    await phone.sync();
-    await pc.sync();
-    await phone.sync();
+    db.beforeWrite = () => pc.exchange();
+    await phone.exchange();
+    await pc.exchange();
+    await phone.exchange();
     expect(keys(phone)).toEqual(['133', '25', '7']);
     expect(keys(pc)).toEqual(['133', '25', '7']);
   });
@@ -159,11 +134,413 @@ describe('synchronisation entre deux appareils', () => {
   it('horloge d\'un appareil en retard d\'une heure : ses changements arrivent quand même', async () => {
     const { phone, pc } = setup({ skew: -3600_000 });
     phone.a.addCatch('25');
-    await phone.sync();
-    await pc.sync();
+    await phone.exchange();
+    await pc.exchange();
     pc.a.addCatch('133');
-    await pc.sync();
-    expect(await phone.sync()).toBe('apply');
+    await pc.exchange();
+    expect(await phone.exchange()).toBe('apply');
     expect(keys(phone)).toEqual(['133', '25']);
+  });
+});
+
+describe('ce que chacun a compté s\'additionne', () => {
+  it('300 rencontres et une heure de chrono hors ligne, une note et 20 rencontres sur le PC : tout y est', async () => {
+    const { phone, pc, wait, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.toggleTimer(id);
+    for (let i = 0; i < 300; i++) phone.a.increment(id, 1);
+    wait(60 * MIN);
+    phone.a.pauseAll(); // l'app passe en arrière-plan
+    pc.a.updateHunt(id, { notes: 'penser au Charme' });
+    pc.a.increment(id, 20);
+    pc.a.pauseAll();
+    await pc.exchange();
+    await phone.exchange();
+    await pc.exchange();
+    for (const d of [phone, pc]) {
+      expect(d.get().hunts[0]).toMatchObject({ count: 420, notes: 'penser au Charme', startedAt: null });
+      expect(d.get().hunts[0].elapsedMs).toBeGreaterThan(60 * MIN);
+    }
+    expect(phone.get().hunts[0].elapsedMs).toBe(pc.get().hunts[0].elapsedMs);
+  });
+
+  it('chrono en marche : son temps part vers le cloud, et il continue ici quand l\'autre appareil change la chasse', async () => {
+    const { db, phone, pc, wait, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.toggleTimer(id);
+    wait(120 * MIN);
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    expect(cloud(db).hunts[0].startedAt).toBe(null);
+    expect(cloud(db).hunts[0].elapsedMs / MIN).toBeCloseTo(120, 0);
+    await pc.exchange();
+    pc.a.updateHunt(id, { notes: 'PC' });
+    await pc.exchange();
+    wait(30 * MIN);
+    expect(await phone.exchange()).toBe('apply');
+    const h = phone.get().hunts[0];
+    expect(h).toMatchObject({ notes: 'PC', count: 101 });
+    expect(h.startedAt).not.toBe(null);
+    expect(huntElapsed(h, h.startedAt + 150 * MIN) / MIN).toBeCloseTo(150, 0);
+  });
+
+  it('liste remplie des deux côtés : tous les Pokémon y sont', async () => {
+    const { phone, pc, made: list } = await linked(a => a.createList({ name: 'Z-A', keys: { 1: true } }));
+    phone.a.setInList(list, ['2', '3', '4', '5'], true);
+    pc.a.setInList(list, ['7'], true);
+    await phone.exchange();
+    await pc.exchange();
+    await phone.exchange();
+    for (const d of [phone, pc]) expect(Object.keys(d.get().lists[0].keys)).toEqual(['1', '2', '3', '4', '5', '7']);
+  });
+
+  it('réponse perdue après un envoi : rien n\'est compté deux fois', async () => {
+    const { db, phone, pc, made: id } = await linked(a => a.createHunt({ targetId: '133', count: 100 }));
+    phone.a.increment(id, 20);
+    db.loseReply = true;
+    expect(await phone.exchange()).toBe(null);
+    expect(phone.status()).toBe('error');
+    expect(cloud(db).hunts[0].count).toBe(120); // pourtant bien arrivé
+    phone.a.increment(id, 5);
+    await phone.exchange();
+    expect(phone.get().hunts[0].count).toBe(125);
+    // Même chose si le PC a compté entre-temps à partir de cet envoi.
+    phone.a.increment(id, 10);
+    db.loseReply = true;
+    await phone.exchange();
+    await pc.exchange();
+    pc.a.increment(id, 100);
+    await pc.exchange();
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    await pc.exchange();
+    for (const d of [phone, pc]) expect(d.get().hunts[0].count).toBe(236);
+  });
+
+  it('première écriture des deux appareils au même moment : aucune n\'est écrasée', async () => {
+    const { db, phone, pc } = setup();
+    phone.a.addCatch('25');
+    pc.a.addCatch('133');
+    db.beforeWrite = () => pc.exchange();
+    expect(await phone.exchange()).toBe('conflict');
+    expect(cloud(db).catches.map(c => c.key)).toEqual(['133']);
+    await phone.exchange({ force: 'merge' });
+    expect(cloud(db).catches).toHaveLength(2);
+  });
+});
+
+describe('un appareil vidé n\'efface jamais le cloud sans qu\'on l\'ait décidé', () => {
+  const fill = a => { a.addCatch('25'); a.addCatch('4'); a.toggleWish('7'); };
+
+  it('« Tout effacer » ici : le cloud et l\'autre appareil gardent tout ; on peut récupérer le cloud', async () => {
+    const { db, phone, pc } = await linked(fill);
+    phone.a.resetAll();
+    expect(await phone.exchange()).toBe('conflict');
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'conflict', conflict: { reason: 'empty', remote: { catches: [{ key: '4' }, { key: '25' }] } } });
+    await pc.exchange();
+    expect(keys(pc)).toEqual(['25', '4']);
+    expect(cloud(db).catches).toHaveLength(2);
+    // Une modification depuis n'y change rien : tant que rien n'est décidé, rien ne part.
+    phone.a.toggleWish('150');
+    phone.a.toggleWish('150');
+    expect(await phone.exchange()).toBe('conflict');
+    expect(await phone.sync.resolve('merge')).toBe('merge');
+    expect(keys(phone)).toEqual(['25', '4']);
+    expect(phone.status()).toBe('idle');
+  });
+
+  it('collection disparue, mais une chasse encore là : même question', async () => {
+    const { phone } = await linked(a => { for (let i = 1; i <= 12; i++) a.addCatch(String(i)); a.createHunt({ targetId: '133' }); });
+    for (const c of phone.get().catches) phone.a.removeCatch(c.id);
+    expect(await phone.exchange()).toBe('conflict');
+  });
+
+  it('« Effacer aussi le cloud » : une copie du cloud est gardée ; l\'autre appareil peut annuler', async () => {
+    const { db, phone, pc } = await linked(fill);
+    phone.a.resetAll();
+    await phone.exchange();
+    await phone.sync.resolve('local');
+    expect(cloud(db)).toMatchObject(NO_DATA);
+    expect(phone.keepPoint.mock.lastCall[0]).toBe('replaced');
+    expect(phone.keepPoint.mock.lastCall[1].catches).toHaveLength(2);
+    await pc.exchange();
+    expect(keys(pc)).toEqual([]);
+    expect([pc.keepPoint.mock.lastCall[0], pc.keepPoint.mock.lastCall[1].catches.length]).toEqual(['remote', 2]);
+    expect(pc.a.undo().label).toBe('Données retirées depuis un autre appareil');
+    await pc.exchange();
+    await phone.exchange();
+    expect(keys(phone)).toEqual(['25', '4']);
+  });
+
+  it('« Cet appareil seulement » : déconnecté d\'abord, plus rien ne part ; à la prochaine connexion, le cloud revient', async () => {
+    const { db, phone } = await linked(fill);
+    const { writes } = db;
+    phone.sync.disconnect({ forget: true });
+    phone.a.resetAll();
+    expect(await phone.exchange()).toBe(null);
+    expect(db.writes).toBe(writes);
+    phone.sync.connect(db.client, 'u1');
+    expect(await phone.exchange()).toBe('apply');
+    expect(keys(phone)).toEqual(['25', '4']);
+    expect(db.writes).toBe(writes);
+  });
+
+  it('déconnexion pendant un échange : la réponse est ignorée', async () => {
+    const { db, phone, pc } = await linked(fill);
+    pc.a.addCatch('150');
+    await pc.exchange();
+    phone.a.toggleWish('1');
+    const { writes } = db;
+    await phone.exchange({ during: () => { phone.sync.disconnect({ forget: true }); phone.a.resetAll(); } });
+    expect(db.writes).toBe(writes);
+    expect(phone.get().catches).toEqual([]);
+  });
+
+  it('effacer partout : le cloud, cet appareil et les autres ; annulable ; rien n\'est touché sans réponse du cloud', async () => {
+    const { db, phone, pc } = await linked(fill);
+    db.down = true;
+    const erasing = phone.sync.eraseEverywhere();
+    // Échange demandé au même moment (retour dans l'app) : il attend son tour, sans prendre l'erreur pour lui.
+    const asked = phone.sync.run();
+    await expect(erasing).rejects.toThrow('Le serveur ne répond pas');
+    await expect(asked).resolves.toBeFalsy();
+    phone.env.online = false;
+    await expect(phone.sync.eraseEverywhere()).rejects.toThrow('connexion');
+    expect(keys(phone)).toEqual(['25', '4']);
+    db.down = false;
+    phone.env.online = true;
+    await phone.sync.eraseEverywhere();
+    expect(phone.get()).toMatchObject(NO_DATA);
+    expect(cloud(db)).toMatchObject(NO_DATA);
+    expect(await phone.exchange()).toBe('none');
+    await pc.exchange();
+    expect(pc.get()).toMatchObject(NO_DATA);
+    // « Annuler » sur le téléphone : tout revient partout.
+    phone.a.undo();
+    await phone.exchange();
+    await pc.exchange();
+    for (const d of [phone, pc]) expect(keys(d)).toEqual(['25', '4']);
+  });
+});
+
+describe('premier lien : décision', () => {
+  async function undecided() {
+    const lab = setup();
+    lab.pc.a.addCatch('133');
+    await lab.pc.exchange();
+    lab.phone.a.addCatch('25');
+    lab.phone.a.addCatch('4');
+    expect(await lab.phone.exchange()).toBe('conflict');
+    return lab;
+  }
+
+  it('sans décision, la synchro reste en pause et rien n\'est perdu', async () => {
+    const { db, phone } = await undecided();
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'conflict', conflict: { reason: 'first' } });
+    phone.a.addCatch('7');
+    expect(await phone.exchange()).toBe('conflict');
+    expect(cloud(db).catches.map(c => c.key)).toEqual(['133']);
+    db.down = true; // une panne ne remplace pas la question
+    await phone.exchange();
+    expect(phone.status()).toBe('conflict');
+  });
+
+  it('« Garder seulement le cloud » : copie gardée ; annulé, la question revient et le cloud est intact', async () => {
+    const { db, phone, pc } = await undecided();
+    await phone.sync.resolve('cloud');
+    expect(keys(phone)).toEqual(['133']);
+    expect([phone.keepPoint.mock.lastCall[0], phone.keepPoint.mock.lastCall[1].catches.length]).toEqual(['cloud', 2]);
+    expect(phone.a.undo().label).toBe('Données du cloud reprises');
+    expect(keys(phone)).toEqual(['25', '4']);
+    expect(await phone.exchange()).toBe('conflict');
+    expect(cloud(db).catches.map(c => c.key)).toEqual(['133']);
+    await phone.sync.resolve('merge');
+    await pc.exchange();
+    expect(keys(pc)).toEqual(['133', '25', '4']);
+  });
+
+  it('« Remplacer le cloud par cet appareil » : une copie du cloud est gardée ici', async () => {
+    const { db, phone } = await undecided();
+    db.down = true;
+    expect(await phone.sync.resolve('local')).toBe(null);
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'conflict', error: 'Le serveur ne répond pas' });
+    db.down = false;
+    await phone.sync.resolve('local');
+    expect(cloud(db).catches.map(c => c.key).sort()).toEqual(['25', '4']);
+    // Une seule, même après un essai raté.
+    expect(phone.keepPoint).toHaveBeenCalledTimes(1);
+    expect(phone.keepPoint.mock.lastCall[0]).toBe('replaced');
+    expect(phone.keepPoint.mock.lastCall[1].catches.map(c => c.key)).toEqual(['133']);
+  });
+
+  it('déconnexion voulue, puis reconnexion : la synchro reprend sans question ; compte perdu : signalé', async () => {
+    const { db, phone, pc } = await linked(a => { a.addCatch('25'); a.addCatch('4'); });
+    expect(phone.sync.isCutOff()).toBe(false);
+    phone.sync.disconnect();
+    expect(phone.sync.isCutOff()).toBe(true);
+    phone.sync.disconnect({ isWanted: true });
+    expect(phone.sync.isCutOff()).toBe(false);
+    phone.a.addCatch('7');
+    phone.a.removeCatch(phone.get().catches.find(c => c.key === '4').id);
+    pc.a.addCatch('133');
+    await pc.exchange();
+    phone.sync.connect(db.client, 'u1');
+    expect(await phone.exchange()).toBe('merge');
+    await pc.exchange();
+    for (const d of [phone, pc]) expect(keys(d)).toEqual(['133', '25', '7']);
+    phone.sync.disconnect();
+    expect(phone.sync.isCutOff()).toBe(true);
+  });
+
+  it('mêmes données des deux côtés (reconnexion) : aucune question', async () => {
+    const { db, phone, pc } = await linked(a => a.addCatch('25'));
+    phone.sync.disconnect({ forget: true });
+    phone.sync.connect(db.client, 'u1');
+    expect(await phone.exchange()).toBe('none');
+    // Le lien est bien refait : une suppression est reconnue.
+    phone.a.removeCatch(phone.get().catches[0].id);
+    phone.a.addCatch('4');
+    await phone.exchange();
+    await pc.exchange();
+    expect(keys(pc)).toEqual(['4']);
+  });
+});
+
+describe('document et mémoire', () => {
+  it('ce qu\'une version plus récente a mis dans le document y reste', async () => {
+    const { db, phone } = await linked(a => a.addCatch('25'));
+    cloud(db).badges = { kanto: true };
+    cloud(db).v = 4;
+    phone.a.addCatch('4');
+    await phone.exchange();
+    expect(cloud(db)).toMatchObject({ v: 4, badges: { kanto: true } });
+    expect(cloud(db).catches).toHaveLength(2);
+  });
+
+  it('ni réglages ni clé d\'API dans le document', () => {
+    const state = { ...NO_DATA, settings: { apiKey: 'AIza' }, ui: { tab: 'dex' } };
+    expect(Object.keys(toDoc(state)).sort()).toEqual(['catches', 'hunts', 'lists', 'past', 'v', 'wishlist']);
+  });
+
+  it('relue après un redémarrage, même quand la place manque', () => {
+    const storage = fakeStorage();
+    const c = { id: 'c1', key: '25', updatedAt: 5, notes: 'x'.repeat(500) };
+    const next = { userId: 'u1', remoteStamp: 7, pushedStamp: 6, base: { ...NO_DATA, catches: [c], wishlist: { 4: true } } };
+    createCloudMemory(storage).save(next);
+    expect(createCloudMemory(storage).load()).toMatchObject({ userId: 'u1', remoteStamp: 7, base: { catches: [{ id: 'c1', key: '25', notes: c.notes }], wishlist: { 4: true } } });
+    storage.full = 300;
+    createCloudMemory(storage).save({ ...next, base: { ...next.base, catches: [{ ...c, updatedAt: 9 }] } });
+    expect(createCloudMemory(storage).load().base.catches).toEqual({ c1: 9 });
+    storage.full = 80;
+    createCloudMemory(storage).save({ ...next, remoteStamp: 8, base: { ...next.base, hunts: [{ id: 'h1', targetId: '25', notes: c.notes }] } });
+    expect(createCloudMemory(storage).load()).toMatchObject({ remoteStamp: 8, base: null });
+  });
+});
+
+describe('quand échanger', () => {
+  beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-31T20:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const phoneOnly = async () => {
+    const db = fakeDb();
+    const phone = device(db, () => Date.now());
+    const id = phone.a.createHunt({ targetId: '133' });
+    await phone.exchange();
+    return { db, phone, id };
+  };
+
+  it('peu après la dernière modification, et au moins chaque minute quand on compte en continu', async () => {
+    const { db, phone, id } = await phoneOnly();
+    phone.a.increment(id, 1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(cloud(db).hunts[0].count).toBe(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(cloud(db).hunts[0].count).toBe(1);
+    const { writes } = db;
+    for (let i = 0; i < 90; i++) {
+      phone.a.increment(id, 1);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(db.writes).toBe(writes + 1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(cloud(db).hunts[0].count).toBe(91);
+  });
+
+  it('un autre appareil écrit pendant un échange : ses changements arrivent juste après', async () => {
+    const { db, phone, id } = await phoneOnly();
+    const pc = device(db, () => Date.now());
+    await pc.exchange();
+    // Prévenu en direct, avant même la réponse à son propre envoi.
+    db.afterWrite = async () => {
+      pc.a.addCatch('4');
+      await pc.exchange();
+      phone.sync.notify(db.row.client_stamp);
+    };
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(keys(phone)).toEqual(['4']);
+    // Pas prévenu, mais de retour au premier plan.
+    db.afterWrite = async () => {
+      pc.a.addCatch('7');
+      await pc.exchange();
+      phone.sync.run();
+    };
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(keys(phone)).toEqual(['4', '7']);
+  });
+
+  it('prévenu de son propre envoi : rien n\'est relu', async () => {
+    const { db, phone, id } = await phoneOnly();
+    db.afterWrite = () => { phone.sync.notify(db.row.client_stamp); };
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    const { reads } = db;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(db.reads).toBe(reads);
+  });
+
+  it('rencontre comptée pendant que la décision s\'applique : envoyée ensuite', async () => {
+    const { db, id } = await phoneOnly();
+    const pc = device(db, () => Date.now());
+    pc.a.addCatch('4');
+    expect(await pc.exchange()).toBe('conflict');
+    await vi.advanceTimersByTimeAsync(5000);
+    db.beforeWrite = () => { pc.a.toggleWish('150'); };
+    await pc.sync.resolve('merge');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(cloud(db)).toMatchObject({ hunts: [{ id }], wishlist: { 150: true } });
+  });
+
+  it('serveur en panne : l\'erreur est dite, puis un nouvel essai part tout seul', async () => {
+    const { db, phone, id } = await phoneOnly();
+    db.down = true;
+    phone.a.increment(id, 1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'error', error: 'Le serveur ne répond pas', isStuck: false });
+    // La panne dure : elle se voit sur tous les écrans.
+    await vi.advanceTimersByTimeAsync(11 * MIN);
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'error', isStuck: true });
+    db.down = false;
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(phone.sync.view.getState()).toMatchObject({ status: 'idle', isStuck: false });
+    expect(cloud(db).hunts[0].count).toBe(1);
+  });
+
+  it('hors ligne : rien n\'est tenté ; données non enregistrées sur l\'appareil : mémoire inchangée', async () => {
+    const { db, phone, id } = await phoneOnly();
+    phone.env.online = false;
+    phone.a.increment(id, 1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(phone.status()).toBe('offline');
+    phone.env.online = true;
+    phone.store.setState({ saveFailed: true });
+    const before = phone.storage.getItem('shp:cloud-meta');
+    await phone.exchange();
+    expect(cloud(db).hunts[0].count).toBe(1);
+    expect(JSON.parse(phone.storage.getItem('shp:cloud-meta'))).toMatchObject({ remoteStamp: JSON.parse(before).remoteStamp });
+    // Dans cette session, la version commune est bien connue : rien n'est compté deux fois.
+    phone.a.increment(id, 1);
+    await phone.exchange();
+    expect(cloud(db).hunts[0].count).toBe(2);
   });
 });

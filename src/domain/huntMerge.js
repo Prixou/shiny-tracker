@@ -1,0 +1,93 @@
+// Fusion d'une même chasse avancée à deux endroits : téléphone et PC, deux onglets, compteur touché pendant un échange.
+/** @import { Hunt, Phase } from './types.js' */
+import { huntElapsed, huntTotal } from './hunt.js';
+import { sameJson } from '../lib/json.js';
+import { mergeChanges } from '../lib/merge.js';
+
+/**
+ * Ce que la fusion calcule : phases, compteur, rencontres faites sans chrono et temps total.
+ * @typedef {{ phases: Phase[], count: number, offTimer: number, elapsed: number }} Progress
+ */
+
+const sum = phases => phases.reduce((n, p) => n + (p.count || 0), 0);
+
+/**
+ * Rencontres et temps ajoutés (ou retirés) de chaque côté depuis la version commune, mis bout à bout. Renvoie null si
+ * les deux versions partagent une phase que `base` n'a pas : elles ont une version commune plus récente, et
+ * additionner compterait deux fois ce qui les en sépare.
+ * @param {Hunt} mine
+ * @param {Hunt} theirs
+ * @param {Hunt} base
+ * @param {number} now
+ * @returns {Progress | null}
+ */
+function addUp(mine, theirs, base, now) {
+  const [was, here, there] = [base, mine, theirs].map(h => new Set(h.phases.map(p => p.at)));
+  const [addedHere, addedThere] = [mine, theirs].map(h => h.phases.filter(p => !was.has(p.at)));
+  if (addedThere.some(p => here.has(p.at))) return null;
+  let phases = [...mine.phases.filter(p => was.has(p.at) && there.has(p.at)), ...addedHere, ...addedThere].sort((a, b) => a.at - b.at);
+  if (addedHere.length && addedThere.length) {
+    // Les deux premières nouvelles phases partent du même compteur : ce qu'il contenait n'est compté que dans la première.
+    const later = addedHere[0].at < addedThere[0].at ? addedThere[0] : addedHere[0];
+    phases = phases.map(p => (p === later ? { ...p, count: Math.max(0, p.count - base.count) } : p));
+  }
+  const both = of => Math.max(0, of(mine) + of(theirs) - of(base));
+  return {
+    phases,
+    count: Math.max(0, both(huntTotal) - sum(phases)),
+    offTimer: both(h => h.offTimer || 0),
+    elapsed: both(h => huntElapsed(h, now))
+  };
+}
+
+/**
+ * Sans version commune, on ne sait pas qui a ajouté quoi : le plus grand nombre de phases, de rencontres et de temps.
+ * @param {Hunt} mine
+ * @param {Hunt} theirs
+ * @param {Hunt} recent
+ * @param {number} now
+ * @returns {Progress}
+ */
+function furthest(mine, theirs, recent, now) {
+  const { phases } = mine.phases.length === theirs.phases.length ? recent : mine.phases.length > theirs.phases.length ? mine : theirs;
+  const longest = huntTotal(theirs) > huntTotal(mine) ? theirs : mine;
+  return {
+    phases,
+    count: Math.max(0, huntTotal(longest) - sum(phases)),
+    offTimer: longest.offTimer || 0,
+    elapsed: Math.max(huntElapsed(mine, now), huntElapsed(theirs, now))
+  };
+}
+
+/**
+ * Chrono : en marche, il garde son heure de départ ; le temps cumulé est ajusté autour.
+ * @param {number} elapsed
+ * @param {number | null} startedAt
+ * @param {number} now
+ * @returns {Pick<Hunt, 'elapsedMs' | 'startedAt'>}
+ */
+function clock(elapsed, startedAt, now) {
+  const running = startedAt ? Math.max(0, now - startedAt) : 0;
+  return running > elapsed ? { elapsedMs: elapsed, startedAt: now } : { elapsedMs: elapsed - running, startedAt };
+}
+
+/**
+ * Même chasse modifiée des deux côtés. Notes et réglages suivent le côté qui les a changés (les deux : la version la
+ * plus récente) ; compteur, phases et temps, voir ci-dessus.
+ * @param {Hunt} mine
+ * @param {Hunt} theirs
+ * @param {Hunt | null} base Dernière version commune, si elle est connue.
+ * @param {number} now
+ * @returns {Hunt}
+ */
+export function mergeHunt(mine, theirs, base, now) {
+  const recent = (theirs.updatedAt || 0) > (mine.updatedAt || 0) ? theirs : mine;
+  const { phases, count, offTimer, elapsed } = (base && addUp(mine, theirs, base, now)) || furthest(mine, theirs, recent, now);
+  const { offTimer: _, ...fields } = base ? mergeChanges(mine, theirs, base, recent) : recent;
+  // Un chrono n'est lancé ou arrêté que d'un côté ; une chasse finie n'en a plus.
+  const { startedAt } = base && sameJson(mine.startedAt, base.startedAt) ? theirs : mine;
+  return {
+    ...fields, phases, count, ...clock(elapsed, fields.status === 'done' ? null : startedAt, now),
+    ...(offTimer ? { offTimer } : {})
+  };
+}

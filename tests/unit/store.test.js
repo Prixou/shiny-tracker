@@ -235,6 +235,33 @@ describe('store : chasses', () => {
     off.a.pauseAll();
     expect(off.get().hunts[0].startedAt).toBe(null);
   });
+
+  it('la pause en arrière-plan est une modification : le temps compté part vers les autres appareils', () => {
+    const { a, get, now } = setup();
+    const id = a.createHunt({ targetId: '133' });
+    const other = a.createHunt({ targetId: '4' });
+    a.toggleTimer(id);
+    const { stamp } = get();
+    const before = Object.fromEntries(get().hunts.map(h => [h.id, h.updatedAt]));
+    now.set(now.peek() + 60 * 60_000);
+    a.pauseAll();
+    const hunt = x => get().hunts.find(h => h.id === x);
+    expect(hunt(id).elapsedMs / 60_000).toBeCloseTo(60, 0);
+    expect(hunt(id).updatedAt).toBeGreaterThan(before[id]);
+    expect(hunt(other).updatedAt).toBe(before[other]);
+    expect(get().stamp).toBeGreaterThan(stamp);
+  });
+
+  it('horloge du téléphone reculée : une modification reste plus récente que la précédente', () => {
+    const { a, get, now } = setup();
+    a.toggleWish('25');
+    const { stamp } = get();
+    now.set(now.peek() - 24 * 60 * 60_000);
+    a.toggleWish('4');
+    expect(get().stamp).toBeGreaterThan(stamp);
+    a.undo();
+    expect(get().stamp).toBeGreaterThan(stamp + 1);
+  });
 });
 
 describe('store : imports, synchro et remise à zéro', () => {
@@ -251,6 +278,69 @@ describe('store : imports, synchro et remise à zéro', () => {
     a.importData(incoming, 'replace');
     expect(get().catches.map(c => c.key)).toEqual(['4']);
     expect(get().settings.haptics).toBe(false);
+  });
+
+  it('import « Fusionner » : reprend les réglages encore à leur valeur par défaut, et eux seuls', () => {
+    const file = { catches: [], hunts: [], wishlist: { 7: true }, lists: [], settings: {
+      myGames: ['sv', 'xy'], charmGames: { sv: true }, hiddenMethods: ['radar'], defaultGame: 'xy', haptics: false, density: 5, apiKey: 'sk-secret', boxFirst: 'x'
+    } };
+    // Appareil neuf : tout ce que l'app connaît est repris.
+    const fresh = setup({ settings: { ...DEFAULT_SETTINGS } });
+    fresh.a.importData(file);
+    expect(fresh.get().settings).toEqual({ ...DEFAULT_SETTINGS, myGames: ['sv', 'xy'], charmGames: { sv: true }, hiddenMethods: ['radar'], defaultGame: 'xy', haptics: false, density: 5 });
+    fresh.a.undo();
+    expect(fresh.get().settings).toEqual(DEFAULT_SETTINGS);
+    // Appareil déjà réglé : ses choix restent, ses vibrations et son affichage aussi.
+    const { a, get } = setup({ settings: { ...DEFAULT_SETTINGS, myGames: ['za'] }, wishlist: { 1: true } });
+    a.importData(file);
+    expect(get().settings).toMatchObject({ myGames: ['za'], charmGames: { sv: true }, hiddenMethods: ['radar'], defaultGame: 'xy', haptics: true, density: 4 });
+  });
+
+  it('copie demandée avant chaque remplacement de données, avec l\'état d\'avant', () => {
+    const beforeLoss = vi.fn();
+    const { a, get } = setup({}, { beforeLoss });
+    const saved = () => beforeLoss.mock.lastCall;
+    const file = { catches: [], hunts: [], wishlist: { 7: true }, lists: [] };
+    a.addCatch('25');
+    a.importData(file);
+    expect(beforeLoss).not.toHaveBeenCalled();
+    a.importData(file, 'replace');
+    expect([saved()[0], saved()[1].catches.length]).toEqual(['import', 1]);
+    a.undo();
+    a.resetAll();
+    expect([saved()[0], saved()[1].catches.length]).toEqual(['reset', 1]);
+    a.undo();
+    a.replaceData(file, undefined, { label: 'Données du cloud reprises', reason: 'cloud' });
+    expect([saved()[0], saved()[1].catches.length]).toEqual(['cloud', 1]);
+    expect(get().catches).toEqual([]);
+    a.undo();
+    expect(get().catches.map(c => c.key)).toEqual(['25']);
+  });
+
+  it('retour à un point de restauration : données, réglages et check-list ; annulable', () => {
+    const beforeLoss = vi.fn();
+    const { a, get } = setup({ ui: { tab: 'tools', bankChecklist: { app: true } } }, { beforeLoss });
+    a.addCatch('25');
+    const point = { catches: [], hunts: [], wishlist: { 7: true }, lists: [], settings: { defaultGame: 'xy' }, ui: { bankChecklist: { cable: true } } };
+    a.restore(point, 'Retour au 12 octobre');
+    expect(get()).toMatchObject({ catches: [], wishlist: { 7: true }, settings: { ...DEFAULT_SETTINGS, defaultGame: 'xy' }, ui: { tab: 'tools', bankChecklist: { cable: true } } });
+    expect(beforeLoss.mock.lastCall[0]).toBe('restore');
+    expect(a.undo().label).toBe('Retour au 12 octobre');
+    expect(get()).toMatchObject({ wishlist: {}, settings: { defaultGame: 'sv' }, ui: { bankChecklist: { app: true } } });
+    expect(get().catches.map(c => c.key)).toEqual(['25']);
+  });
+
+  it('synchro : ce qui a été compté pendant l\'échange s\'ajoute à ce qui arrive', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133', count: 100 });
+    const list = a.createList({ name: 'À faire', keys: { 1: true } });
+    const sent = { ...get() };
+    a.increment(id, 3);
+    a.setInList(list, ['4'], true);
+    const stamp = a.replaceData({ ...sent, hunts: [{ ...sent.hunts[0], count: 120 }], lists: [{ ...sent.lists[0], keys: { 1: true, 7: true } }] }, sent);
+    expect(get().hunts[0].count).toBe(123);
+    expect(get().lists[0].keys).toEqual({ 1: true, 4: true, 7: true });
+    expect(stamp).toBe(get().stamp - 1); // reste à envoyer
   });
 
   it('synchro : remplace les données sans annulation, garde un chrono en cours, renvoie l\'horodatage', () => {

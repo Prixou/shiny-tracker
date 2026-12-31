@@ -8,15 +8,15 @@ const sprite = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/s
 
 const test = base.extend({
   // Serveur d'images simulé, pour la page et pour le service worker (contexte) ; `busy` : adresses qui répondent
-  // « trop de demandes ».
+  // « trop de demandes » ; `refuse` : règle qui en désigne d'autres.
   images: async ({ context, page }, use) => {
-    const busy = new Set();
-    const serve = route => (busy.has(route.request().url())
+    const images = { busy: new Set(), refuse: () => false };
+    const serve = route => (images.busy.has(route.request().url()) || images.refuse(route.request().url())
       ? route.fulfill({ status: 429, body: 'Too Many Requests', headers: { 'access-control-allow-origin': '*' } })
       : route.fulfill({ status: 200, contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } }));
     await context.route(IMAGES, serve);
     await page.route(IMAGES, serve);
-    await use({ busy });
+    await use(images);
   }
 });
 test.use({ serviceWorkers: 'allow' });
@@ -79,4 +79,47 @@ test('Mise à jour depuis une ancienne version : la place est libérée et les i
   await page.reload();
   await expect.poll(async () => (await cached(page, 'images'))?.[sprite(901)], { timeout: 12_000 }).toBe('cors 200');
   await expect.poll(() => cached(page, 'images-a-reprendre')).toBeNull();
+});
+
+test('Toutes les images : une sur trois refusée, les manquantes réessayées, puis une fiche complète hors ligne', async ({ page, context, images }) => {
+  test.setTimeout(90_000);
+  let asked = 0;
+  images.refuse = () => ++asked % 3 === 0;
+  await page.goto('/?tab=tools');
+  await page.getByRole('tab', { name: 'Données' }).click();
+  await controlled(page);
+  // Hors ligne : dit tout de suite, sans faire semblant de télécharger.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Télécharger toutes les images' }).click();
+  await expect(page.getByText('Tu es hors ligne : il faut une connexion pour télécharger les images.')).toBeVisible();
+  await context.setOffline(false);
+
+  await page.getByRole('button', { name: 'Réessayer les manquantes' }).click();
+  const problem = page.getByText(/images n'ont pas pu être téléchargées/);
+  await expect(problem).toBeVisible({ timeout: 45_000 });
+  const missing = Number((await problem.innerText()).replace(/\s/g, '').match(/^\d+/)[0]);
+  const inCache = async () => Object.keys(await cached(page, 'images')).length;
+  const count = await page.getByText('Images prêtes hors ligne').innerText();
+  const [ready, all] = count.replace(/\s/g, '').match(/(\d+)sur(\d+)/).slice(1).map(Number);
+  expect(missing).toBeGreaterThan(all / 5);
+  expect(ready + missing).toBe(all);
+  expect(await inCache()).toBeGreaterThanOrEqual(ready);
+
+  images.refuse = () => false;
+  await page.getByRole('button', { name: 'Réessayer les manquantes' }).click();
+  await expect(page.getByText(/Les 1\s\d{3} images sont prêtes hors ligne/)).toBeVisible({ timeout: 45_000 });
+
+  await context.setOffline(true);
+  await page.goto('/?tab=dex');
+  await page.getByRole('searchbox', { name: 'Rechercher un Pokémon' }).fill('Dracaufeu');
+  await page.getByRole('button', { name: /^Dracaufeu/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Dracaufeu' });
+  for (const name of ['Méga-Dracaufeu X', 'Méga-Dracaufeu Y', 'Dracaufeu Gigamax']) {
+    await sheet.getByRole('img', { name }).first().scrollIntoViewIfNeeded();
+    await expect.poll(() => sheet.getByRole('img', { name }).first().evaluate(el => el.naturalWidth || 0), { message: name }).toBeGreaterThan(0);
+  }
+  const types = sheet.locator('img[src*="pokemon-type-svg-icons"]');
+  expect(await types.count()).toBeGreaterThanOrEqual(2);
+  for (const icon of await types.all()) expect(await icon.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+  await context.setOffline(false);
 });

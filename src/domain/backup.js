@@ -1,16 +1,17 @@
 // Sauvegardes : export JSON, import (toutes versions), fusion et format compact des QR codes et liens.
-/** @import { AppData, Hunt } from './types.js' */
-/** @typedef {AppData & { settings?: object, partial?: boolean }} Incoming Données importées ; `partial` : format compact, sans notes ni détails. */
+/** @import { AppData } from './types.js' */
+/** @import { Incoming } from './sync.js' */
 import LZString from 'lz-string';
-import { normalizeCatches } from './catch.js';
-import { normalizeHunt, normalizeHunts } from './hunt.js';
-import { normalizeLists } from './lists.js';
-import { todayIso } from '../lib/format.js';
+import { isEmptyData, normalizeData } from './appData.js';
+import { huntElapsed, normalizeHunt, pauseHunt } from './hunt.js';
+import { daysUntil, todayIso } from '../lib/format.js';
 import { uid } from '../lib/id.js';
+import { asText, isObject } from '../lib/json.js';
 
 export const APP_ID = 'shiny-hunter-pro';
 
 /**
+ * Contenu d'un fichier de sauvegarde. Un chrono en marche y est arrêté à maintenant, son temps compté.
  * @param {AppData & { settings?: object }} data
  */
 export const buildExport = ({ catches, hunts, wishlist, lists, settings }) => ({
@@ -18,102 +19,45 @@ export const buildExport = ({ catches, hunts, wishlist, lists, settings }) => ({
   version: 3,
   exportedAt: new Date().toISOString(),
   catches,
-  hunts: hunts.map(h => ({ ...h, startedAt: null })),
+  hunts: hunts.map(h => pauseHunt(h)),
   wishlist,
   lists,
   settings
 });
 
-// Accepte le format v3, v2 ({ shinies }), v1 ({ shinyState, hunts }) et le format compact des QR codes / liens.
 /**
+ * @param {string} text JSON, lien d'import ou code compact.
+ * @returns {any}
+ */
+function readText(text) {
+  const data = text.startsWith('{') ? JSON.parse(text) : decodeCompact(text.match(/#import=([^\s&]+)/)?.[1] || text);
+  return data.c === 3 ? { ...expandCompact(data), partial: true } : data;
+}
+
+/**
+ * Lit le format v3, v2 ({ shinies }), v1 ({ shinyState, hunts }) et le format compact des QR codes et des liens.
  * @param {string | object} input JSON, lien d'import, code compact ou objet déjà lu.
  * @returns {Incoming}
+ * @throws {Error} Avec une explication à montrer telle quelle.
  */
 export function parseImport(input) {
   /** @type {any} Données extérieures, de forme inconnue jusqu'aux vérifications ci-dessous. */
-  let data = input;
-  if (typeof input === 'string') {
-    const text = input.trim();
-    const hash = text.match(/#import=([^\s&]+)/);
-    if (hash) data = decodeCompact(hash[1]);
-    else if (text.startsWith('{')) data = JSON.parse(text);
-    else data = decodeCompact(text);
-  }
-  if (!data || typeof data !== 'object') throw new Error('Format inconnu');
-  const partial = data.c === 3;
-  if (partial) data = expandCompact(data);
-  const hasCatches = data.catches || data.shinies || data.shinyState;
-  const catches = normalizeCatches(data.catches || data.shinies || data.shinyState);
-  const hunts = normalizeHunts(data.hunts);
-  const wishlist = data.wishlist && typeof data.wishlist === 'object' ? data.wishlist : {};
-  const lists = normalizeLists(data.lists);
-  if (!hasCatches && !hunts.length && !Object.keys(wishlist).length && !lists.length) throw new Error('Aucune donnée trouvée');
-  return { catches, hunts, wishlist, lists, settings: data.settings, partial };
+  let data = null;
+  try { data = typeof input === 'string' ? readText(input.trim()) : input; } catch { /* expliqué ci-dessous */ }
+  if (!isObject(data)) throw new Error('Ce n\'est pas une sauvegarde de cette app, ou elle est coupée\u00a0: vérifie que le fichier ou le code est complet.');
+  const raw = data.catches || data.shinies || data.shinyState;
+  const read = normalizeData({ ...data, catches: raw });
+  const skipped = unread(raw, read.catches) + unread(data.hunts, read.hunts) + unread(data.lists, read.lists);
+  // Sauvegarde d'une app encore vide : acceptée. Fichier sans rien de lisible : refusé.
+  if (isEmptyData(read) && (!raw || skipped)) throw new Error('Elle ne contient ni shiny, ni chasse, ni liste lisibles.');
+  // Anciens formats : captures sans identifiant, reconnues autrement à la fusion.
+  const ids = new Set(Object.values(raw || {}).map(c => asText(c?.id)));
+  const noId = read.catches.filter(c => !ids.has(c.id)).map(c => c.id);
+  return { ...read, settings: data.settings, partial: !!data.partial, noId, skipped };
 }
 
-/**
- * Version commune à deux appareils après une synchro : date de modification de chaque élément. À la fusion
- * suivante, elle distingue un élément supprimé d'un côté d'un élément ajouté de l'autre.
- * @typedef {{ catches: Record<string, number>, hunts: Record<string, number>, lists: Record<string, number>, wishlist: Record<string, boolean> }} SyncBase
- */
-
-/**
- * @param {AppData} data
- * @returns {SyncBase}
- */
-export function syncBase({ catches, hunts, lists, wishlist }) {
-  const dates = items => Object.fromEntries(items.map(x => [x.id, x.updatedAt || 0]));
-  return { catches: dates(catches), hunts: dates(hunts), lists: dates(lists), wishlist };
-}
-
-// Fusion : pour chaque élément (même identifiant), la version modifiée le plus récemment gagne. Un élément que
-// l'autre côté n'a plus a été supprimé s'il est inchangé depuis la version commune (`base`) ; sinon il est gardé.
-const mergeById = (mine, theirs, { take = (m, t) => t, base = null } = {}) => {
-  const deleted = x => !!base && x.id in base && (x.updatedAt || 0) <= base[x.id];
-  const there = new Set(theirs.map(x => x.id));
-  const map = new Map(mine.filter(x => there.has(x.id) || !deleted(x)).map(x => [x.id, x]));
-  for (const t of theirs) {
-    const m = map.get(t.id);
-    if (m ? (t.updatedAt || 0) > (m.updatedAt || 0) : !deleted(t)) map.set(t.id, m ? take(m, t) : t);
-  }
-  return [...map.values()];
-};
-/** Ensembles { clé: true } : une clé présente d'un seul côté y a été ajoutée, ou retirée de l'autre si `base` l'avait. */
-const mergeKeys = (mine, theirs, base) => Object.fromEntries(Object.entries({ ...theirs, ...mine })
-  .filter(([k]) => (mine[k] && theirs[k]) || !base?.[k]));
-
-/** Un chrono en cours sur cet appareil continue. */
-const keepTimer = (m, t) => (m.startedAt && !t.startedAt ? { ...t, startedAt: m.startedAt } : t);
-/**
- * Le format compact ne transporte pas les notes : celles de cet appareil restent.
- * @param {Hunt} m
- * @param {Hunt} t
- * @returns {Hunt}
- */
-const keepNotes = (m, t) => keepTimer(m, {
-  ...t, notes: m.notes, createdAt: m.createdAt,
-  phases: t.phases.map(p => m.phases.find(x => seconds(x.at) === seconds(p.at)) || p)
-});
-
-/**
- * @param {AppData} current
- * @param {Incoming} incoming
- * @param {SyncBase | null} [base] Dernière version commune (synchro) ; sans elle, rien n'est supprimé.
- * @returns {AppData}
- */
-export function mergeData(current, incoming, base = null) {
-  // Les anciens formats n'ont pas d'identifiant de capture : on évite les doublons (même Pokémon, même date).
-  const sig = c => `${c.key}|${c.date}|${c.ball}|${c.count}`;
-  const existing = new Set(current.catches.map(sig));
-  const ids = new Set(current.catches.map(c => c.id));
-  const incomingCatches = incoming.catches.filter(c => ids.has(c.id) || !existing.has(sig(c)));
-  return {
-    catches: mergeById(current.catches, incomingCatches, { base: base?.catches }),
-    hunts: mergeById(current.hunts, incoming.hunts, { take: incoming.partial ? keepNotes : keepTimer, base: base?.hunts }),
-    wishlist: mergeKeys(current.wishlist, incoming.wishlist, base?.wishlist),
-    lists: mergeById(current.lists, incoming.lists, { base: base?.lists })
-  };
-}
+/** Fiches écartées à la lecture, hors Pokémon notés « non capturés » par les anciens formats. */
+const unread = (raw, kept) => (raw && typeof raw === 'object' ? Object.values(raw).filter(x => x?.caught !== false).length - kept.length : 0);
 
 const seconds = ms => Math.round((ms || 0) / 1000);
 /** Date de modification inconnue : la version déjà présente sur l'appareil est toujours préférée. */
@@ -134,7 +78,7 @@ export function encodeCompact({ catches, hunts, wishlist, lists }) {
     }),
     h: hunts.filter(h => h.status === 'active').map(h => {
       /** @type {any[]} */
-      const row = [h.targetId, h.game, h.method, h.opts, h.charm ? 1 : 0, h.customOdds || 0, h.count, seconds(h.elapsedMs), h.step, h.id, seconds(h.updatedAt)];
+      const row = [h.targetId, h.game, h.method, h.opts, h.charm ? 1 : 0, h.customOdds || 0, h.count, seconds(huntElapsed(h)), h.step, h.id, seconds(h.updatedAt)];
       if (h.phases.length || h.offTimer) row.push(h.phases.map(p => [p.count, seconds(p.at), p.key || '']));
       if (h.offTimer) row.push(h.offTimer);
       return row;
@@ -180,3 +124,18 @@ function expandCompact(c) {
 export const importLink = (data, base) => `${base}#import=${encodeCompact(data)}`;
 
 export const backupFilename = () => `shiny-hunter-${todayIso()}.json`;
+
+/** Au-delà de ce nombre de jours, le rappel de sauvegarde change de couleur. */
+export const BACKUP_DAYS = 30;
+/**
+ * Jours (du calendrier) depuis la dernière sauvegarde sortie de l'app : fichier, partage ou copie ; null si aucune.
+ * @param {unknown} at Date de cette sauvegarde.
+ * @param {number} [now]
+ * @returns {number | null}
+ */
+export const daysSinceBackup = (at, now = Date.now()) => (typeof at === 'number' && at > 0 ? Math.max(0, -daysUntil(at, now)) : null);
+/**
+ * @param {number | null} days
+ * @returns {string}
+ */
+export const backupAge = days => (days == null ? 'jamais' : days === 0 ? 'aujourd\'hui' : days === 1 ? 'hier' : `il y a ${days} jours`);

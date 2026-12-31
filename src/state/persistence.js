@@ -4,9 +4,14 @@
 import { APP_ID } from '../domain/backup.js';
 import { normalizeCatches } from '../domain/catch.js';
 import { normalizeHunts } from '../domain/hunt.js';
+import { normalizeKeys } from '../domain/keys.js';
 import { normalizeLists } from '../domain/lists.js';
+import { knownSettings } from '../domain/importSettings.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
-import { applyChange, applyListChange } from '../lib/merge.js';
+import { mergeItems } from '../domain/sync.js';
+import { isObject } from '../lib/json.js';
+import { applyChange } from '../lib/merge.js';
+import { shrinkCloudMemory } from '../services/cloudMemory.js';
 
 export const KEYS = {
   catches: 'shp:catches',
@@ -26,10 +31,11 @@ const AI_CHAT_KEY = 'shp:ai-chat';
 const PARSE = {
   catches: normalizeCatches,
   hunts: normalizeHunts,
-  wishlist: v => v || {},
+  wishlist: normalizeKeys,
   lists: normalizeLists,
-  settings: v => ({ ...DEFAULT_SETTINGS, ...(v || {}) }),
-  ui: v => v || {},
+  // Réglage illisible : valeur par défaut. Réglage inconnu : gardé, un onglet plus à jour s'en sert.
+  settings: v => ({ ...(isObject(v) ? v : {}), ...DEFAULT_SETTINGS, ...knownSettings(v) }),
+  ui: v => (isObject(v) ? v : {}),
   stamp: v => Number(v) || 0
 };
 
@@ -101,9 +107,12 @@ export const clearAll = () => {
 // Tranches enregistrées, chacune sous sa propre clé.
 const SAVED = ['catches', 'hunts', 'wishlist', 'lists', 'settings', 'ui', 'stamp'];
 
-/** Changements faits ici (`base` → `mine`) reportés sur la version enregistrée par un autre onglet. */
-const rebase = (theirs, base, mine) => (Array.isArray(mine) ? applyListChange(theirs, base, mine)
-  : mine && typeof mine === 'object' ? applyChange(theirs, base, mine)
+/**
+ * Changements faits ici (`base` → `mine`) reportés sur la version enregistrée par un autre onglet : captures, chasses
+ * et listes se fusionnent comme entre deux appareils (deux compteurs avancés s'additionnent).
+ */
+const rebase = (key, theirs, base, mine) => (Array.isArray(mine) ? mergeItems(/** @type {any} */ (key), mine, theirs, base, Date.now())
+  : isObject(mine) ? applyChange(theirs, base, mine)
     : Math.max(theirs, mine));
 
 /**
@@ -134,7 +143,7 @@ export function attachPersistence(store, { delay = 250 } = {}) {
     const base = bases.get(key);
     bases.set(key, theirs);
     adopting = true;
-    store.setState({ [key]: mine === base ? theirs : rebase(theirs, base, mine) });
+    store.setState({ [key]: mine === base ? theirs : rebase(key, theirs, base, mine) });
     adopting = false;
   };
 
@@ -144,7 +153,7 @@ export function attachPersistence(store, { delay = 250 } = {}) {
     adopt(key);
     const value = store.getState()[key];
     const raw = JSON.stringify(value);
-    if (writeRaw(KEYS[key], raw)) {
+    if (writeRaw(KEYS[key], raw) || (shrinkCloudMemory() && writeRaw(KEYS[key], raw))) {
       raws.set(key, raw);
       bases.set(key, value);
       failed.delete(key);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScanLine, CameraOff } from 'lucide-react';
+import { feedback } from '../../lib/feedback.js';
 import { Sheet } from '../../ui/index.js';
 
 // Scanner de QR code intégré (BarcodeDetector : Chrome Android, Edge…).
@@ -24,7 +25,7 @@ export default function QrScanner({ open, onClose, onResult }) {
           const codes = await detector.detect(video.current);
           if (codes.length && codes[0].rawValue) {
             stopped = true;
-            navigator.vibrate?.(40);
+            feedback.vibrate(40);
             onResultRef.current(codes[0].rawValue);
             return;
           }
@@ -52,9 +53,9 @@ export default function QrScanner({ open, onClose, onResult }) {
     <Sheet open={open} onClose={onClose} title="Scanner un QR code" icon={<ScanLine className="w-5 h-5" />}>
       {!supported || error ? (
         <div className="flex flex-col items-center text-center gap-3 py-6">
-          <CameraOff className="w-10 h-10 text-slate-500" />
+          <CameraOff className="w-10 h-10 text-slate-400" />
           <p className="text-sm text-slate-300">{error || 'Le scanner intégré n\'est pas pris en charge par ce navigateur.'}</p>
-          <p className="text-xs text-slate-500">Utilise l'appareil photo de ton téléphone : le lien ouvrira directement l'app avec l'import.</p>
+          <p className="text-xs text-slate-400">Utilise l'appareil photo de ton téléphone&nbsp;: le lien ouvrira directement l'app avec l'import.</p>
         </div>
       ) : (
         <div className="relative rounded-3xl overflow-hidden bg-black aspect-square">

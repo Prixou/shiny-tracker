@@ -11,6 +11,7 @@ import SaveAlert from './SaveAlert.jsx';
 import BottomNav from './BottomNav.jsx';
 import Tabs from './Tabs.jsx';
 import HeadsetRemote from '../features/hunts/HeadsetRemote.jsx';
+import CloudAlert from '../features/backup/CloudAlert.jsx';
 
 // Chargés à la demande (fichiers déjà en cache grâce au service worker) : démarrage plus léger.
 const PokemonSheet = lazy(() => import('../features/pokemon/PokemonSheet.jsx'));
@@ -34,10 +35,18 @@ export default function App({ start }) {
   const [open, setOpen] = useState({ assistant: false, bank: false, tonight: start.panel === 'ce-soir' });
   const [mounted, setMounted] = useState({ assistant: false, bank: false });
   const [importCode, setImportCode] = useState(importFromHash);
-
+  // Le lien quitte l'adresse dès qu'il est lu. App déjà ouverte : la page ne se recharge pas, l'adresse seule change.
   useEffect(() => {
-    if (importCode) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  }, [importCode]);
+    const readLink = () => {
+      const code = importFromHash();
+      if (!code) return;
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setImportCode(code);
+    };
+    readLink();
+    window.addEventListener('hashchange', readLink);
+    return () => window.removeEventListener('hashchange', readLink);
+  }, []);
 
   useEffect(() => onUpdateReady(() => {
     toast('Nouvelle version prête', { type: 'info', duration: 10_000, action: { label: 'Recharger', onClick: reloadApp } });
@@ -68,6 +77,7 @@ export default function App({ start }) {
 
         {/* Marge basse : la fin de page se dégage du bouton flottant de l'assistant (absent des chasses). */}
         <main className={`relative max-w-6xl mx-auto px-4 pt-4 md:pb-24 ${tab === 'hunts' ? 'pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)]' : 'pb-[calc(var(--nav-h)+var(--safe-bottom)+88px)]'}`}>
+          <CloudAlert />
           <SaveAlert />
           <Tabs tab={tab} opened={opened} />
         </main>
