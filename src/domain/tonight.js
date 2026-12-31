@@ -1,5 +1,5 @@
 // « Que chasser ce soir ? » : pour le temps disponible et les consoles à portée de main, les Pokémon
-// manquants qu'on a le plus de chances de trouver, d'après le meilleur taux et le rythme de chaque méthode.
+// manquants qu'on a le plus de chances de trouver, d'après le taux et le rythme de chaque méthode.
 /** @import { BestOption, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
@@ -50,11 +50,12 @@ export function defaultPlatforms(myGames = []) {
  * @param {import('./types.js').OddsConfig} cfg
  * @param {number} pace
  * @param {number} hours
+ * @param {number} [part] Part des shiny qui conviennent (genre voulu, espèce qui te manque) : tous, sinon.
  * @returns {{ chance: number, avgHours: number }}
  */
-export const sessionOdds = (cfg, pace, hours) => ({
-  chance: cumulativeChance(cfg, [Math.round(pace * hours)]),
-  avgHours: averageEncounters(cfg) / pace
+export const sessionOdds = (cfg, pace, hours, part) => ({
+  chance: cumulativeChance(cfg, [Math.round(pace * hours)], part),
+  avgHours: averageEncounters(cfg, part) / pace
 });
 
 /**
@@ -129,7 +130,7 @@ export function* tonightSteps(data, { shinies, prefs = {}, events = EVENTS, now 
     if (p.isShinyLocked || shinies[p.key]) continue;
     const { main, others } = bestOptions(p, data, prefs);
     /** @type {TonightCandidateOption[]} */
-    const options = main.map(o => {
+    const options = main.flatMap(o => [o, ...o.more]).map(o => {
       const useful = usefulOf(o, p);
       return useful == null ? o : { ...o, useful };
     });
@@ -162,9 +163,9 @@ export function rankTonight(candidates, { hours, platforms, personal = {}, wishl
   // Mêmes réglages pour beaucoup de Pokémon : un seul calcul.
   /** @type {Map<string, { chance: number, avgHours: number }>} */
   const known = new Map();
-  const oddsFor = (cfg, pace) => {
-    const id = JSON.stringify([cfg.game, cfg.method, cfg.opts, !!cfg.charm, cfg.customOdds, pace]);
-    if (!known.has(id)) known.set(id, sessionOdds(cfg, pace, hours));
+  const oddsFor = (cfg, pace, part) => {
+    const id = JSON.stringify([cfg.game, cfg.method, cfg.opts, !!cfg.charm, cfg.customOdds, pace, part]);
+    if (!known.has(id)) known.set(id, sessionOdds(cfg, pace, hours, part));
     return known.get(id);
   };
   for (const { p, options, noSwitch } of candidates) {
@@ -175,7 +176,7 @@ export function rankTonight(candidates, { hours, platforms, personal = {}, wishl
       const pace = option.perHour ? { pace: option.perHour, mine: false } : paceFor(option.cfg.method, personal);
       if (!pace) continue;
       // Seules comptent les rencontres d'une espèce qui te manque, et les individus du bon genre.
-      const { chance, avgHours } = oddsFor(option.cfg, pace.pace * (option.useful ?? 1) / (option.share || 1));
+      const { chance, avgHours } = oddsFor(option.cfg, pace.pace, (option.useful ?? 1) / (option.share || 1));
       const event = !!option.event;
       const wished = !!wishlist[p.key] && option.useful == null;
       const bank = bankTime && noSwitch && viaBank(option.game);

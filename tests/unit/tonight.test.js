@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { defaultPlatforms, onPlatforms, sessionOdds, tonightCandidates, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
+import { bestOptions } from '../../src/domain/bestOptions.js';
 import { personalPace, paceFor } from '../../src/domain/pace.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
 import { createHunt } from '../../src/domain/hunt.js';
@@ -9,6 +10,7 @@ import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { WORMHOLES } from '../../src/data/fixed.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
+import { getPokemon } from '../../src/data/pokedex.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
@@ -76,6 +78,15 @@ describe('que chasser ce soir', () => {
     expect(tonightPlan(data, { shinies, prefs: prefsFor(['sv']), hours: 1, platforms: ['3ds'], now: NOW })).toEqual([]);
   });
 
+  it('compte toutes les méthodes d\'un jeu : un taux un peu moins bon, mais bien plus rapide, peut gagner', () => {
+    const prefs = prefsFor(['xy']);
+    const plan = tonightPlan(data, { shinies: {}, prefs, hours: 1, platforms: ['3ds'], now: NOW });
+    // Togepi en X / Y : la Masuda a le meilleur taux, le Safari des Amis va presque deux fois plus vite.
+    expect(bestOptions(getPokemon('175'), data, prefs).main[0].cfg.method).toBe('masuda');
+    expect(plan.find(o => o.p.key === '175').option.cfg.method).toBe('friend_safari');
+    expect(new Set(plan.map(o => o.p.key)).size).toBe(plan.length); // chaque Pokémon une seule fois
+  });
+
   it('plus de temps, plus de chances ; ton rythme change l\'estimation', () => {
     const base = { shinies: {}, prefs: prefsFor(['sv']), platforms: ['switch'], now: NOW, limit: 1 };
     const [short] = tonightPlan(data, { ...base, hours: 0.5 });
@@ -138,12 +149,17 @@ describe('que chasser ce soir', () => {
     const [baby] = tonightPlan(data, { shinies: {}, prefs: prefsFor(['gsc']), hours: 1, platforms: ['3ds'], now: NOW }).filter(o => o.p.key === '238');
     expect(baby.pace).toBe(5);
     expect(baby.avgHours).toBeCloseTo(10, 6);
-    // Apireine : un Apitrini sur huit est une femelle, il faut donc huit fois plus de temps.
+    // Apireine : un Apitrini sur huit est une femelle, mais la chaîne du Poké Radar ne se monte qu'une fois (pas huit fois plus long).
     const prefs = prefsFor(['xy']);
     const plan = tonightPlan(data, { shinies: {}, prefs, hours: 1, platforms: ['3ds'], now: NOW });
     const [bee, queen] = ['415', '416'].map(k => plan.find(o => o.p.key === k));
     expect(queen.option).toMatchObject({ via: '415', share: 8 });
-    expect(queen.avgHours / bee.avgHours).toBeCloseTo(8, 1);
+    expect(bee.avgHours).toBeCloseTo(1.1, 1);
+    expect(queen.avgHours).toBeCloseTo(7, 1);
+    expect(queen.chance).toBeCloseTo(1 - (1 - bee.chance) ** (1 / 8), 2);
+    // Taux constant : exactement huit fois plus long.
+    const masuda = { game: 'xy', method: 'masuda', opts: {}, charm: false, customOdds: null };
+    expect(sessionOdds(masuda, 80, 1, 1 / 8).avgHours / sessionOdds(masuda, 80, 1).avgHours).toBeCloseTo(8, 6);
   });
 
   it('évènements shiny : seulement dans tes jeux, et sauf méthode masquée', () => {
