@@ -1,10 +1,13 @@
 // Chasses : création, migration des anciennes sauvegardes et calculs (compteur, chrono, chance).
 /** @import { Hunt } from './types.js' */
-import { GAME_BY_ID, gameIdFrom } from '../data/games.js';
+import { GAME_BY_ID } from '../data/games.js';
 import { cumulativeChance, encountersLeft, migrateMethod, oddsAt, oddsContext, probAt } from '../data/methods.js';
 import { uid } from '../lib/id.js';
 import { getPokemon, spriteUrl } from '../data/pokedex.js';
 import { fmtNumber, fmtOdds, fmtPercent } from '../lib/format.js';
+import { asCount, asText, asTime, isObject, unknownFields } from '../lib/json.js';
+import { readKey } from './keys.js';
+import { readChoices, readOptions, readPhases } from './records.js';
 
 /**
  * Temps de chasse en ms, chrono en cours compris.
@@ -131,36 +134,39 @@ export function createHunt({ targetId, game, method, opts = {}, charm, customOdd
  * @returns {Hunt | null}
  */
 export function normalizeHunt(h) {
-  if (!h || !h.targetId) return null;
-  const { method, opts } = migrateMethod(h.method);
-  const game = gameIdFrom(h.game) || 'sv';
-  const legacyOdds = Number(h.odds) || Number(h.baseOdds) || 0;
+  const targetId = isObject(h) && readKey(h.targetId);
+  if (!targetId) return null;
+  const { values: { game, method: asked }, later } = readChoices(h, { game: 'sv', method: 'wild' });
+  const { method, opts } = migrateMethod(asked);
+  const legacyOdds = asCount(h.odds) || asCount(h.baseOdds);
   // Ancien format : le taux était saisi à la main ; on le garde s'il diffère du calcul automatique.
   const auto = Math.round(oddsAt({ game, method, charm: !!h.charm, opts }));
-  const customOdds = Number(h.customOdds) || (legacyOdds && Math.abs(legacyOdds - auto) > 1 && h.opts === undefined ? legacyOdds : null);
+  const customOdds = asCount(h.customOdds) || (legacyOdds && Math.abs(legacyOdds - auto) > 1 && h.opts === undefined ? legacyOdds : null);
   /** @type {Hunt} */
   const out = {
-    id: String(h.id || uid()),
-    targetId: String(h.targetId),
+    id: asText(h.id) || uid(),
+    targetId,
     game,
     method,
-    opts: { ...opts, ...(h.opts || {}) },
+    opts: { ...opts, ...readOptions(h.opts) },
     charm: !!h.charm,
     customOdds,
-    count: Math.max(0, Number(h.count) || 0),
-    step: Math.max(1, Number(h.step) || 1),
-    phases: Array.isArray(h.phases) ? h.phases : [],
-    elapsedMs: Number(h.elapsedMs) || (Number(h.elapsedSeconds) || 0) * 1000,
-    startedAt: Number(h.startedAt) || null,
+    count: asCount(h.count),
+    step: Math.max(1, asCount(h.step)),
+    phases: readPhases(h.phases),
+    elapsedMs: asCount(h.elapsedMs) || asCount(h.elapsedSeconds) * 1000,
+    startedAt: asTime(h.startedAt) || null,
     status: h.status === 'done' ? 'done' : 'active',
-    createdAt: h.createdAt || Date.now(),
-    updatedAt: h.updatedAt || Date.now(),
-    finishedAt: h.finishedAt || null,
-    notes: h.notes || ''
+    createdAt: asTime(h.createdAt) || Date.now(),
+    // Date inconnue : la plus ancienne possible, pour ne pas l'emporter à la fusion.
+    updatedAt: asTime(h.updatedAt) || 1,
+    finishedAt: asTime(h.finishedAt) || null,
+    notes: asText(h.notes)
   };
-  if (Number(h.offTimer) > 0) out.offTimer = Number(h.offTimer);
-  if (Number(h.idleMs) > 0) out.idleMs = Number(h.idleMs);
-  return out;
+  if (asCount(h.offTimer)) out.offTimer = asCount(h.offTimer);
+  if (asCount(h.idleMs)) out.idleMs = asCount(h.idleMs);
+  if (Object.keys(later).length) Object.assign(out, { later });
+  return { ...unknownFields(h, out, ['offTimer', 'idleMs', 'later', 'odds', 'baseOdds', 'elapsedSeconds', 'isRunning']), ...out };
 }
 /**
  * @param {unknown} arr
