@@ -74,7 +74,7 @@ Tracker de Pokémon chromatiques pensé **d'abord pour le mobile** : Pokédex sh
 - **Recherche web** (avec Claude) pour l'actualité : raids, évènements, codes, avec les sources affichées (≈ 1 centime par recherche, désactivable).
 - **Deux fournisseurs au choix** : **Gemini** avec une clé gratuite Google AI Studio (quota quotidien), ou **Claude** avec une clé API Anthropic payante à l'usage (Opus 5.5, Sonnet 5.5 ou Haiku 5.5).
 - **Clé gardée sur l'appareil** : jamais incluse dans les sauvegardes, QR codes ni la synchro cloud. Les bibliothèques IA ne sont téléchargées qu'à la première utilisation.
-- Champ « Ce que l'assistant doit savoir sur toi » (préférences, consoles, règles de ton living dex) et rappel de la fermeture de Pokémon Banque (27/02/2027).
+- Champ « Ce que l'assistant doit savoir sur toi » (préférences, consoles, règles de ton living dex) et rappel de la fermeture de Pokémon Banque (25/02/2027 à 19 h, heure du Pacifique).
 
 ### 📱 Optimisations mobile
 - Navigation par barre du bas, panneaux glissants (bottom sheets), cibles tactiles ≥ 44 px.

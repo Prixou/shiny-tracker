@@ -5,7 +5,7 @@ import { EVENTS, EVENTS_UPDATED, EVENT_TYPES, eventStatus } from '../../data/eve
 import { GAME_BY_ID } from '../../data/games.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { oddsAt } from '../../data/methods.js';
-import { fmtOdds, formatDate } from '../../lib/format.js';
+import { daysUntil, fmtOdds, formatDate } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Segmented, Sprite, useToast } from '../../ui/index.js';
 
@@ -27,10 +27,8 @@ function period(e) {
 function countdown(e, status, now) {
   const target = status === 'soon' ? Date.parse(e.start) : e.end ? Date.parse(e.end) : null;
   if (!target) return null;
-  const ms = target - now;
-  const days = Math.floor(ms / DAY);
-  const hours = Math.floor(ms / 3600000);
-  const span = days >= 1 ? `${days} j` : hours >= 1 ? `${hours} h` : 'moins d\'une heure';
+  const hours = Math.floor((target - now) / 3600000);
+  const span = hours >= 24 ? `${daysUntil(target, now)} j` : hours >= 1 ? `${hours} h` : 'moins d\'une heure';
   if (status === 'soon') return `Commence dans ${span}`;
   return e.type === 'deadline' ? `Plus que ${span}` : `Se termine dans ${span}`;
 }

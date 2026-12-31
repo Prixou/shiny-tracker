@@ -4,6 +4,7 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID } from '../data/games.js';
 import { MAIN_DEX } from '../data/pokedex.js';
+import { daysUntil } from '../lib/format.js';
 import { bestOptions } from './bestOptions.js';
 
 // Date officielle : 25 février 2027 à 19 h, heure du Pacifique (= 26 février 03:00 UTC, 4 h en France).
@@ -11,7 +12,6 @@ export const BANK_DEADLINE = Date.parse('2027-02-26T03:00:00Z');
 // Libellés de la date limite, à réutiliser partout (une seule source).
 export const BANK_DEADLINE_SHORT = '25 février 2027';
 export const BANK_DEADLINE_TEXT = '25 février 2027 à 19 h heure du Pacifique (26 février, 4 h en France)';
-const DAY = 86400000;
 
 /**
  * @param {number} [now]
@@ -22,7 +22,7 @@ export const bankOpen = (now = Date.now()) => now < BANK_DEADLINE;
  * @param {number} [now]
  * @returns {number}
  */
-export const bankDaysLeft = (now = Date.now()) => Math.max(0, Math.ceil((BANK_DEADLINE - now) / DAY));
+export const bankDaysLeft = (now = Date.now()) => Math.max(0, daysUntil(BANK_DEADLINE, now));
 
 /**
  * Jeux dont les Pokémon ne peuvent rejoindre HOME que par Poké Transporter / Pokémon Banque.

@@ -48,6 +48,9 @@ export const todayIso = () => isoFromTimestamp(Date.now());
 /** Horodatage de midi (heure locale) d'une date « AAAA-MM-JJ ». */
 export const timestampFromIso = iso => new Date(`${iso}T12:00:00`).getTime();
 
+/** Jours du calendrier (heure locale) entre `now` et `target` : demain = 1, même à 23 h. */
+export const daysUntil = (target, now = Date.now()) => Math.round((timestampFromIso(isoFromTimestamp(target)) - timestampFromIso(isoFromTimestamp(now))) / 86400000);
+
 export const formatDate = iso => {
   if (!iso) return 'Date inconnue';
   const d = new Date(`${iso}T12:00:00`);

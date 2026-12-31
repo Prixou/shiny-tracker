@@ -74,8 +74,8 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
           </button>
           <div className="flex-1 min-w-0">
             <h2 className="text-xl font-black text-white truncate">{p?.name || 'Pokémon inconnu'}</h2>
-            <div className="text-xs text-slate-400 truncate">{game?.icon} {game?.short} · {method.icon} {method.name}</div>
-            <div className="text-xs font-mono text-amber-400/90 mt-0.5 truncate">
+            <div className="text-xs text-slate-400 leading-snug">{game?.icon} {game?.short} · {method.icon} {method.name}</div>
+            <div className="text-xs font-mono text-amber-400/90 leading-snug mt-0.5">
               {fmtOdds(odds)}{dynamic ? ` (chaîne ${hunt.count})` : ''}{ctx.x.charm ? ' · Charme ✦' : ''}{ctx.custom ? ' · perso' : ''}{hunt.step > 1 ? ` · +${hunt.step}` : ''}
             </div>
           </div>
