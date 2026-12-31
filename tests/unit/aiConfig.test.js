@@ -23,7 +23,6 @@ describe('assistant : modèles Claude proposés', () => {
     expect(modelName(cfg({ claudeModels: API, models: { claude: 'claude-opus-9' } }))).toBe('Claude Opus 9');
     // Modèle inconnu de la liste et de l'app : gardé, sous son identifiant.
     expect(claudeChoices(cfg({ claudeModels: API, models: { claude: 'claude-perso' } })).map(m => m.name)).toContain('claude-perso');
-    expect(modelName(cfg({ provider: 'gemini', models: { gemini: 'gemini-flash-lite-latest' } }))).toBe('gemini-flash-lite-latest');
   });
 
   it('le plus récent de chaque famille ; un ancien choix garde son nom et le dit, même inconnu de l\'app', () => {
@@ -33,6 +32,16 @@ describe('assistant : modèles Claude proposés', () => {
     expect(claudeChoices(old).map(m => m.id)).toEqual(['claude-opus-9-1', 'claude-opus-9', 'claude-haiku-9']);
     expect(claudeChoices(old)[1]).toMatchObject({ name: 'Claude Opus 9', desc: expect.stringMatching(/plus récent/) });
     expect(modelName(old)).toBe('Claude Opus 9');
+  });
+
+  it('Gemini : un nom lisible, celui de l\'API dès que la liste est lue', () => {
+    const gemini = patch => modelName(cfg({ provider: 'gemini', ...patch }));
+    const { defaultModel } = PROVIDERS.gemini;
+    expect(gemini()).toBe('Gemini Flash-Lite');
+    expect(gemini({ models: { gemini: defaultModel }, geminiModels: [{ id: 'autre', name: 'Autre' }] })).toBe('Gemini Flash-Lite');
+    expect(gemini({ models: { gemini: 'autre' }, geminiModels: [{ id: 'autre', name: 'Autre' }] })).toBe('Autre');
+    // Inconnu de la liste et de l'app : sous son identifiant.
+    expect(gemini({ models: { gemini: 'ancien' } })).toBe('ancien');
   });
 
   it('clés Gemini : les deux débuts possibles', () => {

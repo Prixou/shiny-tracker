@@ -61,3 +61,10 @@ it('changer de modèle ouvre une nouvelle conversation : dit avant', async () =>
   await open({ provider: 'gemini' });
   expect(shown()).toContain('Changer de fournisseur ou de modèle ouvre une nouvelle conversation à ta prochaine question.');
 });
+
+it('Gemini : le modèle par défaut a un nom lisible, pas son identifiant', async () => {
+  await open({ provider: 'gemini' });
+  const select = document.querySelector('select');
+  expect(select.selectedOptions[0].textContent).toBe('Gemini Flash-Lite');
+  expect(shown()).not.toMatch(/gemini-/);
+});
