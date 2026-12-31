@@ -4,9 +4,11 @@ import { isAvailableIn } from '../../../data/pokedex.js';
 import { isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
-import { defaultMethodFor, huntTotal } from '../../../domain/hunt.js';
+import { huntTotal } from '../../../domain/hunt.js';
+import { huntMethodIn } from '../../../domain/newHunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
 import { countOf, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
+import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
 
@@ -41,7 +43,8 @@ export const proposerCapture = {
   async run(args, { s, onAction }) {
     const p = resolveOne(args.pokemon);
     const g = resolveGame(args.jeu || s.settings.defaultGame || 'sv');
-    const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id : defaultMethodFor(g.id);
+    const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id
+      : huntMethodIn(p, g.id, { data: await loadEncounters().catch(() => null), settings: s.settings });
     const count = Math.round(Number(args.rencontres) || 0);
     if (count < 0) throw new Error('Argument « rencontres » : nombre positif attendu.');
     const gift = method === 'event';

@@ -406,6 +406,13 @@ describe('outils de l\'assistant', () => {
       expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
     });
 
+    it('sans méthode : la même que « Nouvelle chasse », possible pour ce Pokémon', async () => {
+      const method = async (pokemon, jeu) => (await call('proposer_capture', { pokemon, jeu })).actions[0].extra.method;
+      expect(await method('Évoli', 'Épée')).toBe('masuda');
+      expect(await method('Pikachu', 'xy')).toBe('radar');
+      for (const [pokemon, jeu] of [['Lugia', 'HeartGold'], ['Rayquaza', 'usum'], ['Dialga', 'bdsp'], ['Mewtwo', 'letsgo']]) expect(await method(pokemon, jeu)).toBe('reset');
+    });
+
     it('distribution : possible dans tous les jeux', async () => {
       const { actions } = await call('proposer_capture', { pokemon: 'Miraidon', jeu: 'sv', methode: 'distribution' });
       expect(actions[0].extra.method).toBe('event');
