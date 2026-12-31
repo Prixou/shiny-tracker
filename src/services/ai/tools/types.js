@@ -11,8 +11,11 @@
 /**
  * Carte affichée sous la réponse : chasse à lancer ou modification à appliquer.
  * `confirmed` : l'app sait que ce Pokémon s'obtient ainsi.
+ * `status`, `undoId` (son entrée d'annulation) et `madeId` (ce qu'elle a créé) sont ajoutés par l'écran une fois la carte
+ * appliquée (voir features/assistant/cardStatus.js).
  * @typedef {({ type: 'hunt', key: string, cfg: import('../../../domain/types.js').OddsConfig, confirmed?: boolean }
- *   | { type: 'change', kind: string, keys: string[], [extra: string]: unknown }) & { label: string | null }} ToolAction
+ *   | { type: 'change', kind: string, keys: string[], [extra: string]: unknown })
+ *   & { label: string | null, status?: 'done' | 'dismissed' | 'undone', undoId?: string, madeId?: string }} ToolAction
  */
 
 /**
