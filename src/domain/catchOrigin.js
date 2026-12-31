@@ -4,7 +4,7 @@
 /** @import { Settings } from './settings.js' */
 import { GAMES } from '../data/games.js';
 import { METHODS, METHOD_BY_ID, gameMethods } from '../data/methods.js';
-import { isDynamic, oddsAt, oddsContext } from '../data/odds.js';
+import { isDynamic, luckRatio, oddsAt, oddsContext } from '../data/odds.js';
 import { hasCharm } from './settings.js';
 
 /** @typedef {Partial<Catch> & { customOdds?: number | null }} CatchDetails Champs d'une capture, dont son taux saisi à la main (1/x). */
@@ -48,10 +48,21 @@ const config = (c, charm) => ({ game: c.game || 'other', method: c.method, opts:
  * Taux calculé (1/x) d'après le jeu, la méthode, ses options et le Charme Chroma (selon « Mes jeux »).
  * @param {CatchDetails} c
  * @param {Partial<Settings>} [settings]
- * @param {number} [chain] Longueur de la chaîne, ou nombre de KO, à la rencontre du shiny.
  * @returns {number}
  */
-export const computedOdds = (c, settings, chain) => Math.round(oddsAt(config(c, hasCharm(settings, c.game)), chain));
+export const computedOdds = (c, settings) => Math.round(oddsAt(config(c, hasCharm(settings, c.game))));
+
+/**
+ * Taux et chance d'une capture dont on connaît les rencontres, comme à la fin d'une chasse : une chaîne ou des KO changent
+ * le taux au fil des rencontres.
+ * @param {CatchDetails} c
+ * @param {Partial<Settings>} [settings]
+ * @returns {{ odds: number, luck: number | null }}
+ */
+export function countedOdds(c, settings) {
+  const cfg = config(c, hasCharm(settings, c.game));
+  return { odds: Math.round(oddsAt(cfg, c.count)), luck: c.count ? luckRatio(cfg, [c.count]) : null };
+}
 
 /**
  * Même taux, à l'arrondi près (Masuda en 4G : 1/1638 ou 1/1639 selon les guides).

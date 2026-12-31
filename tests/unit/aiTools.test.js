@@ -8,6 +8,7 @@ import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
+import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
@@ -517,9 +518,12 @@ describe('outils de l\'assistant', () => {
         expect(rate(cfg, 0)).toBeGreaterThan(rate(cfg, 75));
       });
 
-      it('chaîne : le taux de sa longueur, comme une chasse', async () => {
-        const { actions } = await capture({ jeu: 'xy', methode: 'radar', rencontres: 40 });
-        expect(actions[0].extra.odds).toBe(rate({ game: 'xy', method: 'radar' }, 40));
+      it('chaîne : le taux et la chance d\'une chasse terminée au même compteur', async () => {
+        for (const [methode, args] of [['radar', { jeu: 'xy', rencontres: 40 }], ['sv_wild', { reglages: ['apparition massive'], rencontres: 75 }], ['masuda', { rencontres: 312 }]]) {
+          const { extra } = (await capture({ methode, ...args })).actions[0];
+          const hunt = createHunt({ targetId: '133', game: extra.game, method: methode, opts: extra.opts, charm: true, count: extra.count });
+          expect(extra, methode).toMatchObject({ odds: Math.round(huntOdds(hunt)), luck: huntLuck(hunt) });
+        }
       });
 
       it('starter : le Charme Chroma ne compte pas', async () => {
@@ -528,8 +532,9 @@ describe('outils de l\'assistant', () => {
       });
 
       it('taux dit : gardé, et marqué « saisi à la main » s\'il diffère du calcul', async () => {
-        const own = await capture({ methode: 'masuda', taux: 1000 });
+        const own = await capture({ methode: 'masuda', taux: 1000, rencontres: 312 });
         expect(own.actions[0].extra).toMatchObject({ odds: 1000, customOdds: 1000 });
+        expect(own.actions[0].extra).not.toHaveProperty('luck'); // calculée avec ce taux : 312 / 1000
         expect(own.out.taux).toBe('1/1000');
         const same = await capture({ methode: 'masuda', taux: rate({ game: 'sv', method: 'masuda' }) });
         expect(same.actions[0].extra).not.toHaveProperty('customOdds');

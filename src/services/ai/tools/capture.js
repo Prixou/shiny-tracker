@@ -5,7 +5,7 @@ import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID, activeOptions } from '../../../data/methods.js';
 import { isDynamic, oddsContext } from '../../../data/odds.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
-import { computedOdds, sameOdds } from '../../../domain/catchOrigin.js';
+import { countedOdds, sameOdds } from '../../../domain/catchOrigin.js';
 import { huntTotal } from '../../../domain/hunt.js';
 import { huntMethodIn } from '../../../domain/newHunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
@@ -62,9 +62,9 @@ export const proposerCapture = {
       : huntMethodIn(p, g.id, { data: await loadEncounters().catch(() => null), settings: s.settings });
     const opts = resolveMethodOptions(args.reglages || [], g, METHOD_BY_ID[method], args.methode);
     const count = readNumber('rencontres', args.rencontres);
-    const computed = computedOdds({ game: g.id, method, opts }, s.settings, count);
+    const auto = countedOdds({ game: g.id, method, opts, count }, s.settings);
     const rate = readNumber('taux', args.taux);
-    const odds = rate || computed;
+    const odds = rate || auto.odds;
     const gift = method === 'event';
     const provisional = gift && isProvisionalGift(p, g.id);
     const extra = {
@@ -72,7 +72,7 @@ export const proposerCapture = {
       method,
       opts,
       odds,
-      ...(sameOdds(odds, computed) ? {} : { customOdds: odds }),
+      ...(sameOdds(odds, auto.odds) ? { luck: auto.luck } : { customOdds: odds }),
       // « Pikachu ♀ » : la fiche dit déjà le sexe.
       ...(sex && !/[♀♂]/.test(p.name) ? { gender: sex } : {}),
       ...(provisional ? { provisional } : {}),
