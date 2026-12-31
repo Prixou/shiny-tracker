@@ -8,7 +8,7 @@ import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { DEFAULT_PACE } from '../data/pace.js';
 import { getPokemon } from '../data/pokedex.js';
-import { frSpaces } from '../lib/format.js';
+import { fmtOdds, frSpaces } from '../lib/format.js';
 import { ancestorsOf, evolutionPath } from './family.js';
 import { classicOptions } from './options/classic.js';
 import { eggOptions, guaranteedOptions, plainOptions } from './options/common.js';
@@ -135,7 +135,8 @@ function visibleOptions(data, prefs) {
 /** Pokémon GO en complément (taux différents, jeu à part). @returns {BestOption} */
 const goOption = p => {
   const cfg = { game: 'pogo', method: p.isLegendary ? 'go_raid' : 'go_standard', opts: {}, charm: false };
-  const label = p.isLegendary ? 'Raids légendaires' : 'Sauvage, si son shiny est sorti (1/64 en œuf ou en raid, ~1/25 en Journée Communauté)';
+  const rate = method => fmtOdds(oddsAt({ game: 'pogo', method }));
+  const label = p.isLegendary ? 'Raids légendaires' : `Sauvage, si son shiny est sorti (${rate('go_boosted')} en œuf ou en raid, environ ${rate('go_cday')} en Journée Communauté)`;
   return { game: 'pogo', cfg, odds: oddsAt(cfg), label, locations: [] };
 };
 

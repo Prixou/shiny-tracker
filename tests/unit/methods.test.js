@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { activeOptions, chainText, gameMethods, METHOD_BY_ID, METHODS, methodOptions, migrateMethod, shortMethodName, unitOf } from '../../src/data/methods.js';
 import { averageEncounters, charmAvailable, cumulativeChance, encountersFor, isDynamic, luckRatio, nextTier, oddsAt, oddsContext } from '../../src/data/odds.js';
 import { GAMES } from '../../src/data/games.js';
+import { GUIDES } from '../../src/data/guides.js';
 
 // Taux publiés (Serebii, Bulbapedia, Rotom Labs…). Les guides divisent souvent simplement (4096 / 5 = 819)
 // alors que l'app calcule la probabilité exacte (819,6) : on tolère ±1 sur le dénominateur.
@@ -122,6 +123,40 @@ describe('méthodes à chaîne et reproduction', () => {
   });
   it('taux personnalisé prioritaire', () => {
     odds({ game: 'sv', method: 'sv_wild', customOdds: 777 }).toBe(777);
+  });
+});
+
+describe('taux cités dans les textes : ceux du moteur', () => {
+  /** Ce dont parle le conseil de chaque jeu, dans l'ordre du texte : configuration et longueur de chaîne. */
+  const TIPS = {
+    za: [[{ method: 'za_wild', charm: true }], [{ method: 'za_wild', charm: true, opts: { sparkling: 3 } }]],
+    sv: [[{ method: 'sv_wild', charm: true, opts: { outbreak: true, sparkling: 3 } }, 60]],
+    pla: [[{ method: 'pla_mo', charm: true, opts: { research: 3 } }]],
+    bdsp: [[{ method: 'radar' }, 40]],
+    swsh: [[{ method: 'dynamax', charm: true }]],
+    letsgo: [[{ method: 'catch_combo', charm: true, opts: { lure: true } }, 31]],
+    usum: [[{ method: 'sos', charm: true }, 31]],
+    sm: [[{ method: 'sos', charm: true }, 31]],
+    oras: [[{ method: 'chain_fishing' }, 20]],
+    xy: [[{ method: 'radar' }, 40]],
+    b2w2: [[{ method: 'masuda', charm: true }]],
+    bw: [[{ method: 'masuda' }]],
+    hgss: [[{ method: 'masuda' }]],
+    dpp: [[{ method: 'radar' }, 40]],
+    rse: [[{ method: 'wild' }]],
+    frlg: [[{ method: 'wild' }]],
+    gsc: [[{ method: 'wild' }]],
+    pogo: [[{ method: 'go_cday' }], [{ method: 'go_raid' }]]
+  };
+  const written = text => [...(text || '').matchAll(/1\/(\d+)/g)].map(m => Number(m[1]));
+
+  it('conseil de chaque jeu', () => {
+    for (const g of GAMES) expect(written(g.tip), g.name).toEqual((TIPS[g.id] || []).map(([cfg, chain]) => Math.round(raw({ game: g.id, ...cfg }, chain))));
+    expect(GAMES.find(g => g.id === 'usum').tip).toContain(`${Math.round(100 / raw({ game: 'usum', method: 'wormhole', opts: { ring: 4, distance: 5000 } }))}\u00a0%`);
+  });
+  it('notes des méthodes et tutos : aucun taux écrit à la main', () => {
+    for (const m of METHODS) expect(written(m.note), m.name).toEqual([]);
+    for (const g of GUIDES) expect(written(JSON.stringify(g)), g.title).toEqual([]);
   });
 });
 
