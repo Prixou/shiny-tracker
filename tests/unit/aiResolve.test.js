@@ -1,0 +1,67 @@
+import { describe, it, expect } from 'vitest';
+import { resolveBall, resolveGame, resolveMethod, resolvePlatform, resolveRegion, resolveType } from '../../src/services/ai/tools/resolve.js';
+import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
+import { gameMethods } from '../../src/data/methods.js';
+import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../src/data/constants.js';
+
+describe('assistant : noms compris par les outils', () => {
+  it('chaque jeu se retrouve par identifiant, nom, abrégé et version', () => {
+    for (const g of GAMES) {
+      const full = g.name.replace(/\s*\(.*\)$/, '');
+      for (const name of [g.id, g.name, full, g.short, `Pokémon ${full}`, full.toUpperCase(), ...full.split(' / ')]) {
+        expect(resolveGame(name).id, name).toBe(g.id);
+      }
+    }
+  });
+
+  it.each([
+    ['Violet', 'sv'], ['scarlet', 'sv'], ['Pokémon Écarlate et Violet', 'sv'], ['pokemon ecarlate', 'sv'], ['Pokemon Scarlet and Violet', 'sv'],
+    ['Pokémon X', 'xy'], ['Legendes Arceus', 'pla'], ['Legends: Arceus', 'pla'], ['Légendes Z-A', 'za'], ['Mega Dimension', 'za'], ['Méga-Dimension', 'za'],
+    ['Diamant et Perle', 'dpp'], ['Diamant Étincelant', 'bdsp'], ['Brilliant Diamond', 'bdsp'], ['Pokémon Or HeartGold', 'hgss'], ['Rubis et Saphir', 'rse'],
+    ['Let\'s Go Évoli', 'letsgo'], ['lets go', 'letsgo'], ['Ultra Sun', 'usum'], ['Noir et Blanc 2', 'b2w2'], ['Noir 2', 'b2w2'], ['Épée', 'swsh'], ['Sword / Shield', 'swsh'],
+    ['Alpha Sapphire', 'oras'], ['Vert Feuille', 'frlg'], ['FireRed', 'frlg'], ['Écarlate/Violet (Switch)', 'sv'], ['Jaune', 'rbj'], ['Pokémon GO', 'pogo']
+  ])('jeu « %s »', (name, id) => expect(resolveGame(name).id).toBe(id));
+
+  it('jeu inconnu ou à préciser : les valeurs possibles sont données', () => {
+    expect(() => resolveGame('pokemon-z')).toThrow(/Jeu inconnu : « pokemon-z ».*sv \(ÉV\)/);
+    expect(() => resolveGame('Switch')).toThrow(/Jeu inconnu/);
+    expect(() => resolveGame('')).toThrow(/Jeu inconnu/);
+    expect(() => resolveGame('Légendes')).toThrow(/za \(Z-A\).*pla \(LPA\)/);
+  });
+
+  it('régions et types, en français, en anglais ou par génération', () => {
+    for (const r of REGIONS) for (const name of [r.id, r.name, `région de ${r.name}`, r.name.toUpperCase()]) expect(resolveRegion(name).id, name).toBe(r.id);
+    expect(resolveRegion('génération 4').id).toBe('sinnoh');
+    expect(resolveRegion('Gen 1').id).toBe('kanto');
+    expect(() => resolveRegion('8G')).toThrow(/galar \(Galar\), hisui \(Hisui\)/);
+    expect(() => resolveRegion('Atlantide')).toThrow(/Région inconnue.*kanto \(Kanto\)/);
+
+    for (const t of POKEMON_TYPES) for (const name of [t.id, t.name, `Type ${t.name}`]) expect(resolveType(name).id, name).toBe(t.id);
+    expect(resolveType('électrique').id).toBe('electric');
+    expect(resolveType('psychique').id).toBe('psychic');
+    expect(() => resolveType('lumière')).toThrow(/Type inconnu.*fire \(Feu\)/);
+  });
+
+  it('méthodes d\'un jeu', () => {
+    for (const g of GAMES) for (const m of gameMethods(g.id)) if (m.id !== 'other') for (const name of [m.id, m.name]) expect(resolveMethod(name, g).id, `${g.id} ${name}`).toBe(m.id);
+    const xy = GAME_BY_ID.xy;
+    expect(resolveMethod('safari_ami', xy).id).toBe('friend_safari');
+    expect(resolveMethod('Masuda', xy).id).toBe('masuda');
+    expect(resolveMethod('pêche', xy).id).toBe('chain_fishing');
+    expect(resolveMethod('radar', xy).id).toBe('radar');
+    expect(resolveMethod('soft reset', xy).id).toBe('reset');
+    expect(resolveMethod('apparition massive', GAME_BY_ID.pla).id).toBe('pla_mo');
+    expect(resolveMethod('SOS', GAME_BY_ID.usum).id).toBe('sos');
+    expect(() => resolveMethod('radar', GAME_BY_ID.usum)).toThrow(/n'existe pas dans USUL.*sos \(Appels à l'aide \(SOS\)\)/);
+    expect(() => resolveMethod('chasse au trésor', xy)).toThrow(/Méthode inconnue.*friend_safari/);
+    expect(() => resolveMethod('sauvage', GAME_BY_ID.rbj)).toThrow(/aucune méthode/i);
+  });
+
+  it('Balls et consoles', () => {
+    for (const b of POKE_BALLS) for (const name of [b.id, b.name, b.name.toLowerCase()]) expect(resolveBall(name).id, name).toBe(b.id);
+    expect(resolveBall('hyper').id).toBe('hyperball');
+    expect(() => resolveBall('Ball de rêve bleue')).toThrow(/Ball/);
+    expect(['Switch', 'Nintendo Switch 2', '3DS', 'New 3DS', '2ds', 'DS', 'DSi', 'gba', 'Game Boy Advance'].map(q => resolvePlatform(q).id)).toEqual(['switch', 'switch', '3ds', '3ds', '3ds', 'ds', 'ds', 'gba', 'gba']);
+    expect(() => resolvePlatform('PS5')).toThrow(/Console inconnue.*switch/);
+  });
+});

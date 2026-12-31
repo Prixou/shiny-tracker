@@ -9,9 +9,15 @@
  */
 
 /**
- * Carte affichée sous la réponse : chasse à lancer ou modification à appliquer.
- * @typedef {{ type: 'hunt', key: string, cfg: import('../../../domain/types.js').OddsConfig, label: string | null }
- *   | { type: 'change', kind: string, keys: string[], label: string | null, [extra: string]: unknown }} ToolAction
+ * Carte affichée sous la réponse : chasse à lancer, modification à appliquer ou capture à enregistrer.
+ * `confirmed` : l'app sait que ce Pokémon s'obtient ainsi ; `evolveTo` : le Pokémon voulu, quand on chasse sa pré-évolution ;
+ * `warnings` : à vérifier avant d'enregistrer.
+ * `status`, `undoId` (son entrée d'annulation) et `madeId` (ce qu'elle a créé) sont ajoutés par l'écran une fois la carte
+ * appliquée (voir features/assistant/cardStatus.js).
+ * @typedef {({ type: 'hunt', key: string, evolveTo?: string, cfg: import('../../../domain/types.js').OddsConfig, confirmed?: boolean }
+ *   | { type: 'change', kind: string, keys: string[], [extra: string]: unknown }
+ *   | { type: 'capture', key: string, extra: Partial<import('../../../domain/types.js').Catch>, warnings: string[] })
+ *   & { label: string | null, status?: 'done' | 'dismissed' | 'undone', undoId?: string, madeId?: string }} ToolAction
  */
 
 /**

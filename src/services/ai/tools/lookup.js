@@ -5,7 +5,7 @@ import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGION_BY_ID, TYPE_BY_ID } from '../../../data/constants.js';
 import { huntTotal, huntOdds, huntChance, huntElapsed } from '../../../domain/hunt.js';
 import { normalize } from '../../../lib/text.js';
-import { formatDuration } from '../../../lib/format.js';
+import { fmtOdds, formatDuration } from '../../../lib/format.js';
 
 export const regionName = id => REGION_BY_ID[id]?.name || id;
 export const typeNames = types => types.map(t => TYPE_BY_ID[t]?.name || t);
@@ -63,7 +63,7 @@ export function huntSummary(h) {
     jeu: GAME_BY_ID[h.game]?.short || h.game,
     methode: METHOD_BY_ID[h.method]?.name || h.method,
     rencontres: huntTotal(h),
-    taux_actuel: `1/${Math.round(huntOdds(h))}`,
+    taux_actuel: fmtOdds(huntOdds(h)),
     chance_cumulee: `${Math.round(huntChance(h) * 1000) / 10} %`,
     duree: formatDuration(huntElapsed(h)),
     phases: h.phases.length

@@ -1,24 +1,16 @@
 // Connexion à Gemini (API Google) depuis le navigateur, avec la clé gratuite de l'utilisateur.
-import { GoogleGenAI, ApiError } from '@google/genai';
-import { TOOL_DEFS } from './tools/index.js';
+/** @import { TurnOptions, TurnResult } from './types.js' */
+import { GoogleGenAI, ApiError, FunctionCallingConfigMode } from '@google/genai';
+import { AssistantError, LOST_CONNECTION } from './errors.js';
+import { isAbort } from './geminiErrors.js';
+import { userMessage } from './messages.js';
+import { geminiTools } from './toolset.js';
+import { addUsage, emptyUsage, geminiUsage } from './usage.js';
+
+export { describeError, needsNewChat } from './geminiErrors.js';
 
 const MAX_ROUNDS = 6; // chaque tour compte dans le quota quotidien gratuit
-
-const declarations = TOOL_DEFS.map(t => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema }));
-
-export function describeError(err) {
-  if (err?.name === 'AbortError' || err?.message?.includes('aborted')) return null;
-  if (err instanceof ApiError) {
-    if (err.status === 400 && /api key/i.test(err.message)) return 'Clé Gemini refusée : vérifie-la dans les réglages de l\'assistant.';
-    if (err.status === 403) return 'Cette clé n\'a pas accès à l\'API Gemini (vérifie qu\'elle vient bien de Google AI Studio).';
-    if (err.status === 404) return 'Modèle Gemini introuvable : choisis-en un autre dans les réglages.';
-    if (err.status === 429) return 'Quota gratuit atteint (par minute ou pour la journée ; il repart à zéro vers 9 h). Essaie un modèle Flash-Lite, ou attends un peu.';
-    if (err.status >= 500) return 'Gemini est surchargé en ce moment : réessaie dans un instant.';
-    return `Erreur de l'API Gemini (${err.status}) : ${err.message}`;
-  }
-  if (err instanceof TypeError) return 'Connexion impossible : vérifie ta connexion internet.';
-  return err?.message || 'Erreur inconnue.';
-}
+const BLOCKED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION']);
 
 /** Modèles Flash utilisables avec cette clé, du plus économe en quota au plus puissant. */
 export async function listModels(apiKey) {
@@ -35,42 +27,73 @@ export async function listModels(apiKey) {
   return names.sort((a, b) => (b.lite - a.lite) || (a.preview - b.preview) || version(b.id) - version(a.id) || a.id.localeCompare(b.id));
 }
 
-/** Un tour de conversation. L'historique (format Gemini) est seulement complété, jamais réécrit. */
-export async function runTurn({ apiKey, model, system, history, userText, execTool, onText, onTool, onRound, signal }) {
+/** Tours alternés, comme l'API les attend : une question restée sans réponse est réunie avec la suivante. */
+const alternate = contents => contents.reduce((turns, c) => {
+  const last = turns.at(-1);
+  if (last?.role === 'user' && c.role === 'user') turns[turns.length - 1] = { ...last, parts: [...last.parts, ...c.parts] };
+  else turns.push(c);
+  return turns;
+}, []);
+
+/**
+ * Une question. L'historique (format Gemini) est seulement complété, jamais réécrit.
+ * @param {TurnOptions} options
+ * @returns {Promise<TurnResult>}
+ */
+export async function runTurn({ apiKey, model, system, history, userText, note = null, execTool, onText, onTool, onRound, onProgress, signal }) {
   const ai = new GoogleGenAI({ apiKey });
-  const contents = [...history, { role: 'user', parts: [{ text: userText }] }];
+  const contents = [...history, userMessage('gemini', userText, note)];
+  let usage = emptyUsage();
+  const sources = [];
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     onRound?.(round);
+    // Dernière requête : sans outil, pour conclure avec ce qui a déjà été trouvé.
+    const conclude = round === MAX_ROUNDS - 1;
     const stream = await ai.models.generateContentStream({
       model,
-      contents,
+      contents: alternate(contents),
       config: {
         systemInstruction: system,
-        tools: [{ functionDeclarations: declarations }],
+        tools: [{ functionDeclarations: geminiTools }],
+        ...(conclude ? { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } } } : {}),
         maxOutputTokens: 8192,
         abortSignal: signal
       }
     });
     // Les parties sont conservées telles quelles (signatures de réflexion comprises).
     const parts = [];
-    let blocked = null;
-    for await (const chunk of stream) {
-      if (chunk.promptFeedback?.blockReason) blocked = chunk.promptFeedback.blockReason;
-      const cand = chunk.candidates?.[0];
-      if (cand?.finishReason === 'SAFETY' || cand?.finishReason === 'PROHIBITED_CONTENT') blocked = cand.finishReason;
-      for (const part of cand?.content?.parts || []) {
-        parts.push(part);
-        if (part.text && !part.thought) onText(part.text);
+    let blocked = false;
+    let truncated = false;
+    let meta = null;
+    try {
+      for await (const chunk of stream) {
+        const cand = chunk.candidates?.[0];
+        if (chunk.promptFeedback?.blockReason || BLOCKED.has(cand?.finishReason)) blocked = true;
+        if (cand?.finishReason === 'MAX_TOKENS') truncated = true;
+        if (chunk.usageMetadata) meta = chunk.usageMetadata;
+        for (const part of cand?.content?.parts || []) {
+          parts.push(part);
+          if (part.text && !part.thought) onText(part.text);
+        }
       }
+    } catch (err) {
+      if (err instanceof ApiError || isAbort(err)) throw err;
+      throw new AssistantError(LOST_CONNECTION, { cause: err });
+    } finally {
+      usage = addUsage(usage, geminiUsage(meta));
+      onProgress?.({ usage, sources });
     }
-    if (blocked) return { history: contents, refused: true };
-    if (!parts.length) throw new Error('Gemini n\'a rien répondu : reformule ta question.');
-    contents.push({ role: 'model', parts });
+    if (blocked) return { history: contents, refused: true, sources, usage };
 
     const calls = parts.filter(p => p.functionCall).map(p => p.functionCall);
-    if (!calls.length) return { history: contents };
+    if (!calls.length) {
+      // Une réponse sans texte n'est pas gardée : la suite repart de la question.
+      if (!parts.some(p => p.text?.trim() && !p.thought)) return { history: contents, empty: true, sources, usage };
+      return { history: [...contents, { role: 'model', parts }], truncated, sources, usage };
+    }
 
+    contents.push({ role: 'model', parts });
     const results = await Promise.all(calls.map(async call => {
       onTool(call.name);
       let response;
@@ -83,5 +106,5 @@ export async function runTurn({ apiKey, model, system, history, userText, execTo
     }));
     contents.push({ role: 'user', parts: results });
   }
-  throw new Error('L\'assistant a fait trop d\'appels d\'outils pour cette question.');
+  throw new AssistantError('Trop de recherches pour cette question : pose-la autrement, ou demande une réponse plus courte.');
 }

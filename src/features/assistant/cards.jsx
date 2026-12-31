@@ -1,5 +1,5 @@
-// Cartes affichées sous une réponse : chasse à lancer, modification à appliquer.
-import { Timer, Info, Check, Star, ListPlus, PauseCircle } from 'lucide-react';
+// Cartes affichées sous une réponse : chasse à lancer, modification à appliquer (et capture : CaptureCard.jsx).
+import { AlertTriangle, Timer, Info, Star, ListPlus, PauseCircle } from 'lucide-react';
 import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon } from '../../data/pokedex.js';
@@ -8,12 +8,17 @@ import { METHOD_BY_ID, oddsAt } from '../../data/methods.js';
 import { fmtOdds } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite, useToast } from '../../ui/index.js';
+import { applyCard } from './cardStatus.js';
+import CardFooter from './CardFooter.jsx';
+import { frSpaces } from './markdown.js';
 
 /** Carte « Chasser » proposée par l'assistant. */
 export function HuntCard({ action }) {
   const { openNewHunt, openPokemon } = useNav();
   const p = getPokemon(action.key);
   if (!p) return null;
+  // Pokémon voulu, quand la carte fait chasser sa pré-évolution.
+  const wanted = action.evolveTo && getPokemon(action.evolveTo);
   const game = GAME_BY_ID[action.cfg.game];
   const method = METHOD_BY_ID[action.cfg.method];
   const odds = oddsAt(action.cfg, method?.chain || 0);
@@ -24,13 +29,17 @@ export function HuntCard({ action }) {
         <div className="min-w-0 flex-1">
           <div className="text-sm font-black text-white truncate">{p.name}</div>
           <div className="text-xs text-slate-400 truncate">{game?.icon} {game?.short} · {method?.name}</div>
-          {action.label && <div className="text-xs text-slate-300 mt-0.5">{action.label}</div>}
+          {action.label && <div className="text-xs text-slate-300 mt-0.5">{frSpaces(action.label)}</div>}
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[10px] font-bold uppercase text-slate-500">Taux</div>
+          <div className="text-[11px] font-bold uppercase text-slate-400">Taux</div>
           <div className="text-sm font-black font-mono text-amber-400">{fmtOdds(odds)}</div>
         </div>
       </div>
+      {wanted && <p className="text-xs text-sky-200">Plus simple à trouver&nbsp;: tu le fais évoluer ensuite en {wanted.name}.</p>}
+      {action.confirmed === false && (
+        <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie que {p.name} s'obtient bien ainsi.</span></div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, action.cfg)}><Timer className="w-4 h-4" /> Chasser</button>
         <button className="btn-secondary min-h-11" onClick={() => openPokemon(p.key)}><Info className="w-4 h-4" /> Fiche</button>
@@ -49,7 +58,7 @@ const CHANGE_TEXT = {
 };
 
 /** Carte de modification proposée par l'assistant : rien n'est fait avant « Appliquer ». */
-export function ChangeCard({ action, onStatus }) {
+export function ChangeCard({ action, onChange }) {
   const store = useStoreApi();
   const { setWishes, createList, setInList, toggleTimer } = useActions();
   const toast = useToast();
@@ -57,26 +66,19 @@ export function ChangeCard({ action, onStatus }) {
   if (!text) return null;
   const Icon = text.icon;
   const pokemons = action.keys.map(getPokemon).filter(Boolean);
-  const apply = () => {
-    const keyMap = Object.fromEntries(action.keys.map(k => [k, true]));
+  const run = () => {
     switch (action.kind) {
-      case 'ajouter_objectifs': setWishes(action.keys, true); break;
-      case 'retirer_objectifs': setWishes(action.keys, false); break;
-      case 'creer_liste': createList({ name: action.name, emoji: action.emoji, keys: keyMap }); break;
-      case 'ajouter_a_liste':
-      case 'retirer_de_liste':
-        if (!store.getState().lists.some(l => l.id === action.listId)) { toast('Cette liste n\'existe plus', { type: 'error' }); return; }
-        setInList(action.listId, action.keys, action.kind === 'ajouter_a_liste');
-        break;
-      case 'pause_chasse': {
-        const h = store.getState().hunts.find(x => x.id === action.huntId);
-        if (h?.startedAt) toggleTimer(h.id);
-        break;
-      }
-      default: return;
+      case 'ajouter_objectifs': return setWishes(action.keys, true);
+      case 'retirer_objectifs': return setWishes(action.keys, false);
+      case 'creer_liste': return createList({ name: action.name, emoji: action.emoji, keys: Object.fromEntries(action.keys.map(k => [k, true])) });
+      case 'pause_chasse': return store.getState().hunts.find(h => h.id === action.huntId)?.startedAt && toggleTimer(action.huntId);
+      default: return setInList(action.listId, action.keys, action.kind === 'ajouter_a_liste');
     }
+  };
+  const apply = () => {
+    if (action.listId && !store.getState().lists.some(l => l.id === action.listId)) { toast('Cette liste n\'existe plus', { type: 'error' }); return; }
+    onChange(applyCard(store, run));
     feedback.success();
-    onStatus('done');
   };
   return (
     <div className={`mt-2 p-3 rounded-2xl border space-y-3 ${action.status === 'done' ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-slate-950 border-sky-500/30'}`}>
@@ -84,7 +86,7 @@ export function ChangeCard({ action, onStatus }) {
         <Icon className="w-5 h-5 shrink-0 text-sky-300 mt-0.5" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-black text-white">{text.title}</div>
-          {action.label && <div className="text-xs text-slate-400 mt-0.5">{action.label}</div>}
+          {action.label && <div className="text-xs text-slate-400 mt-0.5">{frSpaces(action.label)}</div>}
         </div>
       </div>
       {pokemons.length > 0 && action.kind !== 'pause_chasse' && (
@@ -93,16 +95,7 @@ export function ChangeCard({ action, onStatus }) {
           {pokemons.length > 10 && <span className="self-center text-xs font-bold text-slate-400">+{pokemons.length - 10}</span>}
         </div>
       )}
-      {action.status === 'done' ? (
-        <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-300"><Check className="w-4 h-4" /> Fait · annulable avec le bouton ↶ en haut de l'écran</div>
-      ) : action.status === 'dismissed' ? (
-        <div className="text-xs font-bold text-slate-500">Ignoré</div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn-primary min-h-11" onClick={apply}><Check className="w-4 h-4" /> Appliquer</button>
-          <button className="btn-secondary min-h-11" onClick={() => onStatus('dismissed')}>Ignorer</button>
-        </div>
-      )}
+      <CardFooter action={action} applyLabel="Appliquer" doneLabel="Fait" onApply={apply} onDismiss={() => onChange({ status: 'dismissed' })} />
     </div>
   );
 }
