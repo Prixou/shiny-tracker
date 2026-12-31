@@ -27,7 +27,7 @@ test('Agenda : évènements et accès au plan Banque', async ({ page }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name: 'Agenda' }).click();
-  const bank = page.locator('article', { hasText: 'Fermeture de Pokémon Banque' });
+  const bank = page.locator('article', { hasText: 'Fermeture de la Banque Pokémon' });
   await expect(bank).toBeVisible();
   await bank.getByRole('button', { name: /Mon plan avant la fermeture/ }).click();
   await expect(page.getByRole('dialog', { name: 'Plan Pokémon Banque' })).toBeVisible();
