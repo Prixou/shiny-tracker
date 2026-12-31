@@ -28,12 +28,12 @@ const isFemale = p => p?.variantKind === 'gender';
 export const femaleVersions = (p, { game, method }) => (isFemale(p) ? IMPOSED[game]?.[p.baseId]?.[method] : undefined);
 
 /**
- * Un individu sur combien est la femelle cherchée ? (1 : tous, ou Pokémon qui n'est pas une variante femelle.)
+ * Un individu sur combien est la femelle cherchée ? (1 : rien à partager, le genre est imposé ou ce n'est pas une femelle.)
  * @param {Pokemon | null | undefined} p
- * @param {{ game?: string, method?: string }} [cfg] Pour les rencontres au genre imposé.
+ * @param {{ game?: string, method?: string }} [cfg] Chasse, pour les rencontres au genre imposé.
  * @returns {number}
  */
-export const femaleShare = (p, cfg = {}) => (!isFemale(p) || femaleVersions(p, cfg) ? 1 : 8 / (IN_EIGHT[p.baseId] || 4));
+export const femaleShare = (p, cfg = {}) => (!isFemale(p) || femaleVersions(p, cfg) !== undefined ? 1 : 8 / (IN_EIGHT[p.baseId] || 4));
 
 /** Remarque d'une option : « Il faut aussi que ce soit une femelle (1 sur 8). » @param {number} share */
 export const femaleNote = share => `Il faut aussi que ce soit une femelle (${share < 2 ? `${8 / share} sur 8` : `1 sur ${share}`}).`;

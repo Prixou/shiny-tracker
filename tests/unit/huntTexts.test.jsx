@@ -23,6 +23,7 @@ describe('textes des chasses', () => {
     // Mistigrix d'Épée / Bouclier : mâles dans l'un, femelles dans l'autre ; un œuf donne l'un ou l'autre.
     expect(shown({ targetId: '678-f', game: 'swsh', method: 'wild' })).not.toContain('femelle');
     expect(shown({ targetId: '678-f', game: 'swsh', method: 'masuda' })).toContain('Un shiny sur 2 est une femelle.');
+    expect(shown({ targetId: '876-f', game: 'swsh', method: 'dynamax' })).not.toContain('femelle'); // Grand Antre : des mâles seulement
   });
 
   it('« Que chasser ce soir ? » : « +1 autre », « +2 autres »', () => {
