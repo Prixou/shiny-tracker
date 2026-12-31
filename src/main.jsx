@@ -1,5 +1,7 @@
-// En premier : la proposition d'installation du navigateur peut arriver avant l'affichage.
+// En premier : la proposition d'installation du navigateur peut arriver avant l'affichage, et le premier bouton
+// touché du doigt est souvent l'onglet Chasses, avant que son écran soit chargé.
 import './lib/installPrompt.js';
+import './lib/keyboard.js';
 import { createRoot } from 'react-dom/client';
 import { StoreProvider } from './state/StoreProvider.jsx';
 import { CloudProvider } from './state/cloud.jsx';

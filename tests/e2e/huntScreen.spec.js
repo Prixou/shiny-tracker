@@ -135,6 +135,17 @@ test('Clavier : Entrée et Espace activent le bouton visé, et comptent partout 
   await expect(page.getByText('Journal vide')).toBeVisible();
 });
 
+test('Télécommande : elle compte dès le premier appui sur l\'onglet Chasses', async ({ page, seed }) => {
+  await seed(one);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Chasses' }).tap();
+  await expect(plus(page)).toHaveAccessibleName('Ajouter 1 œuf, compteur à 12');
+  await page.keyboard.press('Enter');
+  await expect(plus(page)).toHaveAccessibleName('Ajouter 1 œuf, compteur à 13');
+  await page.keyboard.press('Space');
+  await expect(plus(page)).toHaveAccessibleName('Ajouter 1 œuf, compteur à 14');
+});
+
 test('Chrono en marche : l\'écran n\'est redessiné qu\'une ou deux fois par seconde', async ({ page, seed }) => {
   await seed({ ...one, hunts: [hunt('h1', '133', { startedAt: Date.now(), updatedAt: Date.now() }), hunt('h2', '25')], settings: { autoPause: false } });
   await page.goto('/?tab=hunts');
