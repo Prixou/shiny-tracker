@@ -11,7 +11,7 @@ Tracker de Pokémon chromatiques pensé **d'abord pour le mobile** : Pokédex sh
 - **Disponibilité réelle par jeu** d'après les Pokédex régionaux et les tables des jeux (Z-A + Méga-Dimension, ÉV + DLC, Champions, LPA, EB + DLC…) et **Shiny Lock par jeu**.
 - **Plusieurs exemplaires** d'un même shiny, chacun avec ses détails (nature, talent, niveau, Baron, insigne ou ruban, type Téra…).
 - **Listes perso** (« À faire en Z-A », « Préférés »…) en plus des Objectifs.
-- **Meilleures options shiny** sur chaque fiche : les jeux classés par meilleur taux atteignable (méthode, bonus, lieux, versions, et à défaut pleine chance ou Soft Reset) avec un bouton « Chasser » pré-réglé. Une pré-évolution plus simple à trouver est proposée à la place (« Chasser Draco », puis évolution).
+- **Meilleures options shiny** sur chaque fiche : les jeux classés par meilleur taux atteignable, la méthode la plus rapide d'abord à taux égal (méthode, bonus, lieux, versions, et à défaut pleine chance ou Soft Reset) avec un bouton « Chasser » pré-réglé. Une pré-évolution plus simple à trouver est proposée à la place (« Chasser Draco », puis évolution).
 - **Il a évolué** : un exemplaire devient son évolution d'un geste, avec toutes ses informations ; l'app signale les doublons qui comblent un manque sans chasser.
 - **Mes jeux** : jeux possédés et Charme Chroma jeu par jeu ; meilleures options, nouvelles chasses, filtre « Dans mes jeux » et assistant en tiennent compte.
 - **Méthodes à ne jamais proposer** (Réglages) : n'importe quelle méthode (Poké Radar, Masuda, SOS, hordes, raids, Pokémon GO…) disparaît des meilleures options, de « Que chasser ce soir ? », du plan Banque et de la carte, qui passent à la méthode suivante.

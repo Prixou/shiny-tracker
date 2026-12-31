@@ -24,6 +24,20 @@ describe('meilleures options shiny', () => {
     }
   });
 
+  it('à taux égal, mettent la méthode la plus rapide en premier', () => {
+    expect(option('27', 'rse')).toMatchObject({ cfg: { method: 'wild' } }); // Sabelette : à l'état sauvage plutôt qu'en œufs
+    expect(option('6', 'sv')).toMatchObject({ via: '4', cfg: { method: 'sv_wild' } }); // Dracaufeu : Salamèche en apparition massive plutôt qu'une Masuda
+    expect(option('880', 'swsh')).toMatchObject({ cfg: { method: 'reset' } }); // Galvagon : le fossile plutôt que les raids
+    // « Égal » veut dire à 1 % près, pas plus : jamais une option nettement moins bonne devant une autre.
+    for (const p of MAIN_DEX) {
+      const { main } = bestOptions(p, data);
+      for (const list of [main, ...main.map(o => [o, ...o.more])]) {
+        const ranks = list.map(optionRank);
+        ranks.forEach((r, i) => expect(r, `${p.name} ${list[i].game} ${list[i].cfg.method}`).toBeLessThanOrEqual(Math.min(...ranks.slice(i)) * 1.01));
+      }
+    }
+  });
+
   it('proposent les grandes méthodes attendues', () => {
     expect(option('399', 'bdsp')?.cfg.method).toBe('radar'); // Keunotor au Poké Radar
     expect(option('570-hisui', 'pla')?.cfg.method).toBe('pla_mo'); // Zorua de Hisui en apparition massive
