@@ -57,6 +57,20 @@ describe('assistant : noms compris par les outils', () => {
     expect(() => resolveMethod('sauvage', GAME_BY_ID.rbj)).toThrow(/aucune méthode/i);
   });
 
+  it('Ball du jeu d\'abord : Légendes Arceus a les siennes', () => {
+    const pla = resolveGame('pla');
+    const sv = resolveGame('sv');
+    for (const b of POKE_BALLS) {
+      const hisui = 'hisui' in b;
+      const name = b.name.replace(' (Hisui)', '');
+      // « Hyper Ball » désigne celle du jeu ; le nom complet, toujours la même.
+      for (const said of [name, name.toLowerCase(), name.replace(' ', '')]) expect(resolveBall(said, hisui ? pla : sv).id, said).toBe(b.id);
+      if (hisui) for (const said of [b.id, b.name]) expect(resolveBall(said, sv).id, said).toBe(b.id);
+    }
+    // Pokémon échangé : une Ball absente du jeu reste reconnue.
+    expect(resolveBall('Rapide Ball', pla).id).toBe('rapideball');
+  });
+
   it('Balls et consoles', () => {
     for (const b of POKE_BALLS) for (const name of [b.id, b.name, b.name.toLowerCase()]) expect(resolveBall(name).id, name).toBe(b.id);
     expect(resolveBall('hyper').id).toBe('hyperball');

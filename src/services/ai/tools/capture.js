@@ -48,7 +48,7 @@ export const proposerCapture = {
       method,
       ...readDate(args.date),
       ...(count ? { count } : {}),
-      ...(args.ball ? { ball: resolveBall(args.ball).id } : {}),
+      ...(args.ball ? { ball: resolveBall(args.ball, g).id } : {}),
       ...(args.surnom?.trim() ? { nickname: args.surnom.trim().slice(0, 40) } : {})
     };
 
