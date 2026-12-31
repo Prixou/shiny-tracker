@@ -46,10 +46,18 @@ export default function App() {
   const [open, setOpen] = useState({ assistant: false, bank: false });
   const [mounted, setMounted] = useState({ assistant: false, bank: false });
   const [importCode, setImportCode] = useState(importFromHash);
-
+  // Le lien quitte l'adresse dès qu'il est lu. App déjà ouverte : la page ne se recharge pas, l'adresse seule change.
   useEffect(() => {
-    if (importCode) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  }, [importCode]);
+    const readLink = () => {
+      const code = importFromHash();
+      if (!code) return;
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setImportCode(code);
+    };
+    readLink();
+    window.addEventListener('hashchange', readLink);
+    return () => window.removeEventListener('hashchange', readLink);
+  }, []);
 
   const goTo = useCallback(next => {
     setTab(next);
