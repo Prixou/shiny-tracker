@@ -142,7 +142,7 @@ export const prioritesBanque = {
   },
   async run(args, { s }) {
     if (!bankOpen()) {
-      return { fermee: true, message: `La Banque Pokémon a fermé le ${BANK_DEADLINE_SHORT} : plus rien n'est à chasser avant. Un shiny DS, 3DS ou Console virtuelle ne peut plus aller dans Pokémon HOME, il reste dans son jeu.` };
+      return { fermee: true, message: `La Banque Pokémon a fermé le ${BANK_DEADLINE_SHORT} : il n'y a plus rien à chasser avant. Un shiny DS, 3DS ou Console virtuelle ne peut plus aller dans Pokémon HOME, il reste dans son jeu.` };
     }
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();

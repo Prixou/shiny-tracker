@@ -22,9 +22,9 @@ const listNamed = (name, lists) => lists.find(l => l.name === name) || lists.fin
  */
 function resolveList(name, lists) {
   if (!lists.length) throw new Error('L\'utilisateur n\'a aucune liste : utilise creer_liste.');
-  if (!name && lists.length > 1) throw new Error(`Liste à préciser dans « liste » : ${lists.map(l => l.name).join(', ')}.`);
-  if (!name) return lists[0];
-  return listNamed(name, lists) || pick(name, lists.map(l => ({ item: l, id: l.name, label: l.emoji, names: [l.name] })), { unknown: 'Liste introuvable', vague: 'Liste à préciser' });
+  if (name) return listNamed(name, lists) || pick(name, lists.map(l => ({ item: l, id: l.name, label: l.emoji, names: [l.name] })), { unknown: 'Liste introuvable', vague: 'Liste à préciser' });
+  if (lists.length > 1) throw new Error(`Liste à préciser dans « liste » : ${lists.map(l => l.name).join(', ')}.`);
+  return lists[0];
 }
 
 /** @type {Tool} */

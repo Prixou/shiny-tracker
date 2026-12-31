@@ -36,7 +36,7 @@ function choicesOf(o) {
  */
 export function resolveMethodOptions(asked, game, method, said = '') {
   const choices = methodOptions(game.id, method.id).flatMap(choicesOf);
-  if (asked.length && !choices.length) throw new Error(`« ${method.name} » n'a aucun réglage dans ${game.short} : retire « reglages ».`);
+  if (asked.length && !choices.length) throw new Error(`« ${method.name} » n'a aucun réglage dans ${game.short} : précise la bonne « methode », ou retire « reglages ».`);
   const implied = matching(said, choices);
   return Object.assign({}, implied.length === 1 && implied[0].item, ...asked.map(q => pick(q, choices, { unknown: 'Réglage inconnu', vague: 'Réglage à préciser' })));
 }

@@ -118,10 +118,9 @@ describe('assistant : noms compris par les outils', () => {
     expect(resolveMethodOptions([said], GAME_BY_ID[game], METHOD_BY_ID[method])).toEqual(opts);
   });
 
-  it('réglage dit dans le nom de la méthode', () => {
-    const sv = said => resolveMethodOptions([], GAME_BY_ID.sv, METHOD_BY_ID.sv_wild, said);
-    expect(sv('apparition massive')).toEqual({ outbreak: true });
-    for (const said of ['sv_wild', METHOD_BY_ID.sv_wild.name, 'sandwich', undefined]) expect(sv(said), said).toEqual({});
+  it('réglage dit dans le nom de la méthode ; le nom de la méthode seul n\'en ajoute aucun', () => {
+    expect(resolveMethodOptions([], GAME_BY_ID.sv, METHOD_BY_ID.sv_wild, 'apparition massive')).toEqual({ outbreak: true });
+    for (const g of GAMES) for (const m of gameMethods(g.id)) for (const said of [m.id, m.name, undefined]) expect(resolveMethodOptions([], g, m, said), `${g.id} ${said}`).toEqual({});
   });
 
   it('Ball du jeu d\'abord : Légendes Arceus a les siennes', () => {
