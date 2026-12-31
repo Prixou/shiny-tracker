@@ -76,4 +76,11 @@ describe('lieux faux à la source', () => {
     expect(at('41', 'frlg').map(x => x.name)).toContain('Grotte Métamo');
     for (const key of ['179', '190', '204', '213', '216', '228', '234', '235']) expect(option(key, 'frlg', 'wild'), key).toBeUndefined();
   });
+
+  it('Giratina : Grotte Retour dans les trois versions de Sinnoh, Monde Distorsion dans Platine seulement', () => {
+    expect(option('487', 'dpp', 'reset').versions).toBeUndefined();
+    const place = name => at('487', 'dpp').find(x => x.name.startsWith(name));
+    expect(place('Grotte Retour')).toMatchObject({ min: 47, max: 70, versions: 0 });
+    expect(versionNames('dpp', place('Monde Distorsion').versions)).toEqual(['Platine']);
+  });
 });

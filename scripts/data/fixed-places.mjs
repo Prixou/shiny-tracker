@@ -37,6 +37,9 @@ const ORAS = [
   ...[140, 410, 566].map(k => [k, 'Mérouville', 'fossil', 20, 0]), ...[138, 408, 564].map(k => [k, 'Mérouville', 'fossil', 20, 1])
 ];
 
+// Giratina : PokéAPI n'a que Platine (niveau 47). Dans Diamant et Perle, la même grotte le donne au niveau 70.
+const DPP = [0, 1].map(version => [487, 'Grotte Retour (après 3e pilier)', 'static', 70, version]);
+
 // Concours de Capture d'Insectes de la Gen 2, absent de PokéAPI.
 const GSC = [123, 127].map(k => [k, 'Parc Naturel', 'bug-contest', 13]);
 
@@ -44,7 +47,7 @@ const GSC = [123, 127].map(k => [k, 'Parc Naturel', 'bug-contest', 13]);
 export function addFixedPlaces(places) {
   // PokéAPI place les deux fossiles de Kalos là où on les trouve, pas là où on les ranime.
   places.drop(r => r.game === 'xy' && r.method === 'fossil');
-  for (const [game, list] of Object.entries({ bdsp: BDSP, za: ZA, swsh: SWSH, xy: XY, oras: ORAS, gsc: GSC })) {
+  for (const [game, list] of Object.entries({ bdsp: BDSP, za: ZA, swsh: SWSH, xy: XY, oras: ORAS, dpp: DPP, gsc: GSC })) {
     for (const [key, place, method, level, version] of list) places.add(key, game, place, method, level, level, { version });
   }
 }
