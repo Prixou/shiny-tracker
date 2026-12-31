@@ -133,12 +133,13 @@ export function createCloudMemory(storage = globalThis.localStorage) {
 
   /**
    * @param {CloudMemory} next
-   * @param {{ persist?: boolean }} [options] `persist` à faux : retenu pour cette fois, sans l'écrire.
+   * @param {{ isAhead?: boolean }} [options] `isAhead` : stockage plein, les données qui vont avec ne sont pas écrites.
+   *   Relue sans elles, la version commune ferait passer pour supprimé ce qui manque : elle ne sert que jusqu'à la
+   *   fermeture, et l'app rouverte fusionne avec le cloud sans rien supprimer.
    */
-  function save(next, { persist = true } = {}) {
-    next = { ...next, device };
-    current = next;
-    if (!persist) return;
+  function save(next, { isAhead = false } = {}) {
+    current = { ...next, device };
+    next = isAhead ? { ...current, remoteStamp: 0, base: null, sent: [] } : current;
     const catches = next.base?.catches;
     if (catches !== saved || !saved) {
       const isWritten = Array.isArray(catches) && write(CLOUD_CATCHES_KEY, JSON.stringify(catches));

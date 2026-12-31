@@ -3,7 +3,7 @@
 /** @import { AppData } from '../domain/types.js' */
 /** @import { PointReason } from '../domain/restorePoints.js' */
 /** @import { SyncBase } from '../domain/sync.js' */
-/** @import { SentVersion } from '../services/cloudMemory.js' */
+/** @import { CloudMemory, SentVersion } from '../services/cloudMemory.js' */
 import { createStore } from 'zustand/vanilla';
 import { NO_DATA, dataOf } from '../domain/appData.js';
 import { isBigLoss } from '../domain/sync.js';
@@ -55,6 +55,8 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   let copied = null;
 
   const isDirty = () => store.getState().stamp > (memory.load().pushedStamp || 0);
+  /** @param {CloudMemory} next */
+  const keep = next => memory.save(next, { isAhead: store.getState().saveFailed });
 
   function schedule(delay = AFTER_CHANGE) {
     if (!account || view.getState().conflict) return;
@@ -83,10 +85,10 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
    * @param {number} pushedStamp
    */
   function remember({ stamp, base = memory.load().base }, pushedStamp) {
-    // Les données d'abord : relues sans elles, cette mémoire ferait passer l'ancien état pour une modification.
+    // Les données d'abord : cette mémoire ne vaut qu'avec elles.
     disk.flush();
     const lastSync = now();
-    memory.save({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [] }, { persist: !store.getState().saveFailed });
+    keep({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [] });
     view.setState({ ...calm, lastSync });
     // Changé pendant l'échange : au suivant.
     if (isDirty()) schedule();
@@ -95,7 +97,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   function fail(e) {
     const t = now();
     const { failingSince = t } = memory.load();
-    if (failingSince === t) memory.save({ ...memory.load(), failingSince });
+    if (failingSince === t) keep({ ...memory.load(), failingSince });
     view.setState(({ conflict }) => ({ status: conflict ? 'conflict' : 'error', error: cloudError(e), isStuck: t - failingSince > STUCK_AFTER }));
     schedule(RETRY);
   }
@@ -108,7 +110,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   function keepSent(next, arrived) {
     const sent = memory.load().sent || [];
     const from = sent.findIndex(x => x.rev === arrived?.rev);
-    memory.save({ ...memory.load(), sent: [...sent.slice(from, from + 1), ...[...sent.slice(from + 1), next].slice(-3)] });
+    keep({ ...memory.load(), sent: [...sent.slice(from, from + 1), ...[...sent.slice(from + 1), next].slice(-3)] });
   }
 
   async function cycle(force) {
@@ -187,7 +189,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     /** Compte connecté : les échanges peuvent commencer. */
     connect(client, userId) {
       account = { client, userId };
-      if (memory.load().hasLeft) memory.save({ ...memory.load(), hasLeft: false });
+      if (memory.load().hasLeft) keep({ ...memory.load(), hasLeft: false });
     },
     /** Plus rien ne part ni n'arrive. `isWanted` : demandé par l'utilisateur ; `forget` : le lien avec le compte est oublié. */
     disconnect({ isWanted = false, forget = false } = {}) {
@@ -195,7 +197,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
       clearTimeout(timer);
       waitingSince = 0;
       if (forget) memory.save({});
-      else if (isWanted) memory.save({ ...memory.load(), hasLeft: true, failingSince: undefined });
+      else if (isWanted) keep({ ...memory.load(), hasLeft: true, failingSince: undefined });
       view.setState({ ...calm, lastSync: memory.load().lastSync || null });
     },
     /** Cet appareil devrait être connecté, et ne l'est plus (session expirée ou fermée d'ailleurs). */

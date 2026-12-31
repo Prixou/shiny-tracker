@@ -595,6 +595,34 @@ describe('document et mémoire', () => {
     createCloudMemory(storage).save({ ...next, remoteStamp: 8, base: { ...next.base, hunts: [{ id: 'h1', targetId: '25', notes: c.notes }] } });
     expect(createCloudMemory(storage).load()).toMatchObject({ remoteStamp: 8, base: null });
   });
+
+  it.each([
+    ['', () => {}],
+    [', puis réseau coupé', async ({ db, phone }) => { db.down = true; await phone.exchange(); }],
+    [', puis réseau coupé pendant un envoi', async ({ db, phone }) => { db.beforeWrite = () => { db.down = true; }; phone.a.toggleWish('9'); await phone.exchange(); }]
+  ])('stockage plein%s : après un redémarrage, ce qui n\'était parti qu\'au cloud y est encore, compté une fois', async (_, ending) => {
+    const lab = await linked(a => { a.addCatch('1'); return a.createHunt({ targetId: '133' }); });
+    const { db, phone, pc, reopen, made: id } = lab;
+    // Une capture de plus ne tient plus ; un compteur, si.
+    const { catches } = phone.get();
+    phone.store.setState({ saveFailed: true });
+    phone.a.addCatch('25');
+    phone.a.increment(id, 50);
+    await phone.exchange();
+    phone.a.increment(id, 10);
+    await phone.exchange();
+    expect(cloud(db).hunts[0].count).toBe(60);
+    await ending(lab);
+    db.down = false;
+    const again = reopen({ storage: phone.storage, get: () => ({ ...phone.get(), catches }) });
+    again.a.addCatch('4');
+    await again.exchange();
+    await pc.exchange();
+    for (const d of [again, pc]) {
+      expect(keys(d)).toEqual(['1', '25', '4']);
+      expect(d.get().hunts[0].count).toBe(60);
+    }
+  });
 });
 
 describe('quand échanger', () => {
@@ -700,21 +728,14 @@ describe('quand échanger', () => {
     expect(cloud(db).hunts[0].count).toBe(1);
   });
 
-  it('hors ligne : rien n\'est tenté ; données non enregistrées sur l\'appareil : mémoire inchangée', async () => {
+  it('hors ligne : rien n\'est tenté', async () => {
     const { db, phone, id } = await phoneOnly();
     phone.env.online = false;
     phone.a.increment(id, 1);
     await vi.advanceTimersByTimeAsync(3000);
     expect(phone.status()).toBe('offline');
     phone.env.online = true;
-    phone.store.setState({ saveFailed: true });
-    const before = phone.storage.getItem('shp:cloud-meta');
     await phone.exchange();
     expect(cloud(db).hunts[0].count).toBe(1);
-    expect(JSON.parse(phone.storage.getItem('shp:cloud-meta'))).toMatchObject({ remoteStamp: JSON.parse(before).remoteStamp });
-    // Dans cette session, la version commune est bien connue : rien n'est compté deux fois.
-    phone.a.increment(id, 1);
-    await phone.exchange();
-    expect(cloud(db).hunts[0].count).toBe(2);
   });
 });
