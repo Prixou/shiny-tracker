@@ -17,7 +17,7 @@ export default function RecipesTool() {
         options={[{ id: 'sparkling', label: '✨ Brillance' }, { id: 'nospice', label: '🥪 Sans épice' }, { id: 'donuts', label: '🍩 Z-A' }]} />
       {tab !== 'donuts' && (
         <div className="relative">
-          <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+          <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input type="search" className="input pl-11" value={q} onChange={e => setQ(e.target.value)} placeholder="Type ou ingrédient…" aria-label="Chercher une recette" />
         </div>
       )}

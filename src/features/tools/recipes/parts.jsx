@@ -11,7 +11,7 @@ const POWER_LABEL = {
 const WHERE = {
   sandwicherie: 'donnée par un homme dans une sandwicherie',
   maman: 'donnée par ta mère, à la maison',
-  sushi: 'donnée par un amateur de sushis (Casseroya Lake)'
+  sushi: 'donnée par un amateur de sushis, au Lac Asrol'
 };
 
 /**
@@ -19,6 +19,9 @@ const WHERE = {
  * @param {{ charm?: boolean, sparkling?: number }} options
  */
 export const outbreakOdds = ({ charm = false, sparkling = 0 }) => fmtOdds(oddsAt({ game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling }, charm }, 60));
+
+/** Charme compté ou non dans le taux qui suit, d'après les Réglages. */
+export const charmNote = charm => (charm ? 'Avec ton Charme Chroma' : 'Sans Charme Chroma');
 
 /** « Rencontre Électrik Nv. 2 » */
 export const powerText = p => `${POWER_LABEL[p.power] || p.power}${p.type ? ` ${TYPE_BY_ID[p.type]?.name || p.type}` : ''} Nv. ${p.level}`;
@@ -33,8 +36,8 @@ const list = items => items.map(i => `${i.n} × ${i.name}`).join(' · ');
 export function Ingredients({ fillings, condiments }) {
   return (
     <div className="text-sm text-slate-100 leading-relaxed">
-      <div><span className="text-xs font-bold text-slate-400">Garnitures : </span>{list(fillings)}</div>
-      <div><span className="text-xs font-bold text-slate-400">Condiments : </span>{list(condiments)}</div>
+      <div><span className="text-xs font-bold text-slate-400">Garnitures&nbsp;: </span>{list(fillings)}</div>
+      <div><span className="text-xs font-bold text-slate-400">Condiments&nbsp;: </span>{list(condiments)}</div>
     </div>
   );
 }
@@ -72,5 +75,5 @@ export function SourceBadge({ recipe }) {
 
 /** Nom et provenance d'une recette du jeu. */
 export const RecipeName = ({ recipe }) => (
-  <div className="text-xs text-slate-400">« {recipe.name} », {WHERE[recipe.where]}</div>
+  <div className="text-xs text-slate-400">«&nbsp;{recipe.name}&nbsp;», {WHERE[recipe.where]}</div>
 );
