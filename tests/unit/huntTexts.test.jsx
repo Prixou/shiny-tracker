@@ -16,6 +16,9 @@ const text = node => renderToStaticMarkup(node).replace(/<[^>]*>/g, ' ').replace
 /** Composant qui se sert des actions de l'app ou de sa navigation. */
 const inApp = node => <NavContext.Provider value={/** @type {any} */ ({})}><StoreProvider store={createAppStore()}>{node}</StoreProvider></NavContext.Provider>;
 
+/** Noms des boutons, tels que le lecteur d'écran les annonce. */
+const buttonNames = node => [...renderToStaticMarkup(node).matchAll(/<button [^>]*aria-label="([^"]*)"/g)].map(m => m[1]);
+
 describe('textes des chasses', () => {
   it('palier suivant de la chaîne : « bonus », ou « maximum » si c\'est le dernier', () => {
     const card = (game, method, count) => text(inApp(<HuntCard hunt={{ ...createHunt({ targetId: '133', game, method }), count }} elapsed={0} />));
@@ -32,6 +35,17 @@ describe('textes des chasses', () => {
     expect(list(false, 1)).toMatch(/^ Phase \(1\)/);
     expect(list(true)).toMatch(/^ Chaînes \(2\).* Chaîne 1 .* Chaîne 2 /);
     expect(list(true)).not.toContain('hase');
+  });
+
+  it('lecteur d\'écran : chaque bouton des phases a son nom, et les puces de « ce soir » disent ce qu\'elles affichent', () => {
+    const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
+    const list = dynamic => buttonNames(inApp(<PhaseList hunt={{ id: 'h1', phases }} dynamic={dynamic} />));
+    expect(list(false)).toEqual(['Supprimer la phase 1', 'Supprimer la phase 2']);
+    expect(list(true)).toEqual(['Supprimer la chaîne 1', 'Supprimer la chaîne 2']);
+    const option = { game: 'xy', cfg: { game: 'xy', method: 'radar', opts: {} }, odds: 100, label: '' };
+    const items = [{ p: getPokemon('133'), option }, { p: getPokemon('229'), option: { ...option, via: '228', versions: ['X'] }, wished: true }];
+    expect(buttonNames(<TonightSession session={{ best: { option, chance: 0.2, avgHours: 3, pace: 100, mine: false }, items }} hours={1} onHunt={() => {}} />))
+      .toEqual(['Chasser Évoli', 'Chasser Malosse pour avoir Démolosse, version X, objectif']);
   });
 
   it('au-delà du taux : dit en français, et sans faute d\'accord pour des œufs', () => {

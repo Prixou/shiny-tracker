@@ -13,16 +13,18 @@ const SHOWN = 6;
 /** Un Pokémon de la session : un toucher prépare la chasse (celle de sa pré-évolution, si c'est elle qu'il faut chasser). */
 function Target({ o, onHunt }) {
   const target = o.option.via ? getPokemon(o.option.via) : null;
-  const detail = [target && `en chassant ${target.name}`, o.option.versions?.join(' / ')].filter(Boolean).join(' · ');
+  const version = o.option.versions?.join(' / ');
+  const detail = [target && `en chassant ${target.name}`, version].filter(Boolean).join(' · ');
+  const spoken = [`Chasser ${target ? `${target.name} pour avoir ` : ''}${o.p.name}`, version && `version ${version}`, o.wished && 'objectif'];
   return (
-    <button onClick={() => onHunt(o)} aria-label={target ? `Chasser ${target.name} pour avoir ${o.p.name}` : `Chasser ${o.p.name}`}
+    <button onClick={() => onHunt(o)} aria-label={spoken.filter(Boolean).join(', ')}
       className="flex items-center gap-1 pl-0.5 pr-2.5 min-h-11 max-w-full rounded-xl bg-slate-950 border border-slate-800 text-left active:bg-slate-800">
       <Sprite pokemon={o.p} className="w-9 h-9 shrink-0" alt="" />
       <span className="min-w-0">
         <span className="block text-xs font-bold text-slate-200 truncate">{o.p.name}</span>
         {detail && <span className="block text-[11px] leading-tight text-slate-400 truncate">{detail}</span>}
       </span>
-      {o.wished && <Star className="w-3.5 h-3.5 shrink-0 text-amber-400 fill-amber-400" aria-label="Objectif" />}
+      {o.wished && <Star className="w-3.5 h-3.5 shrink-0 text-amber-400 fill-amber-400" />}
     </button>
   );
 }
