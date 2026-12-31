@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense } from 'react';
 import { Sparkles } from 'lucide-react';
-import { TABS } from './navigation.js';
+import { NAV } from './navigation.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import DexView from '../features/dex/DexView.jsx';
 
@@ -17,8 +17,10 @@ const Loading = () => <div className="py-20 flex justify-center"><Sparkles class
 
 /** Onglets déjà ouverts : celui qui est affiché, et les autres, masqués et en pause (chrono, veille, clavier…). */
 export default function Tabs({ tab, opened }) {
-  return TABS.filter(id => opened[id]).map(id => (
+  return NAV.filter(({ id }) => opened[id]).map(({ id, label }) => (
     <Activity key={`${id}-${opened[id]}`} mode={id === tab ? 'visible' : 'hidden'}>
+      {/* Titre de l'écran pour le lecteur d'écran : à l'image, la barre du bas le dit déjà. */}
+      <h1 className="sr-only">{label}</h1>
       <ErrorBoundary resetKey={id === tab}>
         <Suspense fallback={<Loading />}>{SCREENS[id]}</Suspense>
       </ErrorBoundary>

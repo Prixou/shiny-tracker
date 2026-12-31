@@ -41,6 +41,14 @@ test('Bouton retour : ferme le panneau, puis ramène au Pokédex depuis n\'impor
   await expect(tab(page, 'Pokédex')).toHaveAttribute('aria-current', 'page');
 });
 
+test('Lecteur d\'écran : chaque onglet a son titre, un seul à la fois', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Chasses', 'Journal', 'Stats', 'Outils', 'Pokédex']) {
+    await tab(page, name).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText([name]);
+  }
+});
+
 test('Panneau : se ferme en le tirant vers le bas, reste ouvert pour un petit geste', async ({ page }) => {
   await page.goto('/');
   const filters = page.getByLabel('Filtres');

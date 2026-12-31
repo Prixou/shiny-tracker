@@ -7,6 +7,7 @@ import { DEFAULT_FILTERS, countActive, filterPokedex, singleGame, usableFilters 
 import { hasDetails, quickAddFields } from '../../domain/catch.js';
 import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
 import { feedback } from '../../lib/feedback.js';
+import { plural } from '../../lib/format.js';
 import { Segmented, EmptyState, RetryNotice } from '../../ui/index.js';
 import { useRemoveCopies } from '../pokemon/useRemoveCopies.js';
 import PokemonCard from './PokemonCard.jsx';
@@ -83,7 +84,8 @@ export default function DexView() {
       <div className="sticky z-20 top-[calc(3.5rem+var(--safe-top))] -mx-4 px-4 md:mx-0 md:px-0 pt-1 pb-2 bg-slate-950/90 backdrop-blur-xl space-y-2">
         <div className="flex gap-2">
           <SearchField value={query} onChange={setQuery} label="Rechercher un Pokémon" placeholder="Nom ou numéro…" />
-          <button onClick={() => setShowFilters(true)} className={`relative icon-btn w-12 h-12 border ${activeCount ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-900 border-slate-800'}`} aria-label="Filtres">
+          <button onClick={() => setShowFilters(true)} className={`relative icon-btn w-12 h-12 border ${activeCount ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-900 border-slate-800'}`}
+            aria-label={activeCount ? `Filtres\u00a0: ${activeCount} ${plural(activeCount, 'actif', 'actifs')}` : 'Filtres'}>
             <SlidersHorizontal className="w-5 h-5" />
             {activeCount > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-amber-500 text-slate-950 text-[11px] font-black flex items-center justify-center">{activeCount}</span>}
           </button>

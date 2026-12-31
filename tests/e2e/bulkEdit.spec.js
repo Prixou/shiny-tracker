@@ -12,7 +12,7 @@ test('Journal : corriger en lot le jeu et la Ball des shiny à vérifier', async
   await page.getByRole('button', { name: 'À vérifier · 7' }).click();
   await page.getByRole('button', { name: 'N° du Pokédex' }).click();
   await page.getByRole('button', { name: 'Sélectionner plusieurs shiny' }).click();
-  await page.getByRole('button', { name: 'Sélectionner : Kalos' }).click();
+  await page.getByRole('button', { name: 'Tout sélectionner : Kalos' }).click();
   await expect(page.getByText('3 sélectionnés')).toBeVisible();
 
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();

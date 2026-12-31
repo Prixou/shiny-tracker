@@ -143,7 +143,7 @@ export default function JournalView() {
                 </h3>
                 {sel.active && (
                   <button onClick={() => sel.setMany(ids, !all)} className="shrink-0 min-h-11 -my-2 px-3 text-xs font-bold text-amber-400"
-                    aria-label={`${all ? 'Désélectionner' : 'Sélectionner'}\u00a0: ${label}`}>
+                    aria-label={`${all ? 'Aucun, désélectionner' : 'Tout sélectionner'}\u00a0: ${label}`}>
                     {all ? 'Aucun' : 'Tout'}
                   </button>
                 )}

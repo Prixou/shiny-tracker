@@ -150,7 +150,8 @@ test('Grand nombre et texte agrandi à 130 % : aucun chiffre coupé', async ({ p
   await page.goto('/?tab=hunts');
   /** Largeur des textes comparée à celle de l'écran et de leur bouton. */
   const cut = () => page.evaluate(() => [...document.querySelectorAll('main *')].filter(el => {
-    if (!el.getClientRects().length || ![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) return false;
+    // Titre réservé au lecteur d'écran : jamais à l'image.
+    if (!el.getClientRects().length || el.matches('.sr-only') || ![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) return false;
     const range = document.createRange();
     range.selectNodeContents(el);
     const box = range.getBoundingClientRect();
