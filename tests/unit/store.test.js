@@ -165,6 +165,21 @@ describe('store : chasses', () => {
     expect('idleMs' in h()).toBe(false);
   });
 
+  it('chrono oublié deux fois sans répondre : les deux temps sont proposés ensemble', () => {
+    const { a, get, now } = setup();
+    const id = a.createHunt({ targetId: '133' });
+    for (const hours of [1, 2]) {
+      a.increment(id, 1);
+      now.set(now.peek() + hours * 60 * 60_000);
+      a.stopIdleTimers();
+    }
+    const h = () => get().hunts[0];
+    expect(h().elapsedMs / 60_000).toBeCloseTo(180, 0);
+    expect(h().idleMs / 60_000).toBeCloseTo(180, 0);
+    a.settleIdleTime(id, true);
+    expect(h().elapsedMs / 60_000).toBeCloseTo(0, 0);
+  });
+
   it('phase avec un shiny : la capture et la phase s\'annulent ensemble', () => {
     const { a, get } = setup({ wishlist: { 25: true } });
     const id = a.createHunt({ targetId: '133', count: 40 });

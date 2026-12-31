@@ -55,12 +55,12 @@ export function createHuntActions(get, commit, now) {
     },
     /**
      * L'écran n'a plus été touché depuis longtemps : les chronos s'arrêtent. Le temps passé sans rien compter n'est
-     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose.
+     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose, avec celui d'un arrêt resté sans réponse.
      */
     stopIdleTimers() {
       if (!get().hunts.some(h => h.startedAt)) return;
       const t = now();
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: t - lastActivity(h), updatedAt: t } : h)) }));
+      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: (h.idleMs || 0) + t - lastActivity(h), updatedAt: t } : h)) }));
     },
     /**
      * Réponse à la proposition : retire du chrono le temps passé sans rien compter, ou le garde.
