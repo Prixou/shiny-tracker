@@ -185,6 +185,20 @@ function complete(mine, incoming) {
   };
 }
 
+/** @type {(mine: AppData, incoming: Incoming) => Incoming} Sans version commune : ce qui est déjà ici y est reconnu. */
+function recognized(mine, incoming) {
+  const theirs = incoming.partial ? complete(mine, incoming) : incoming;
+  return { ...theirs, catches: withoutTwins(mine.catches, theirs) };
+}
+
+/** @type {(mine: AppData, theirs: AppData, base: SyncBase | null, now: number) => AppData} */
+const merge = (mine, theirs, base, now) => ({
+  catches: mergeItems('catches', mine.catches, theirs.catches, base?.catches, now),
+  hunts: mergeItems('hunts', mine.hunts, theirs.hunts, base?.hunts, now),
+  wishlist: mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist),
+  lists: mergeItems('lists', mine.lists, theirs.lists, base?.lists, now)
+});
+
 /**
  * Fusion des données de cet appareil avec d'autres.
  * @param {AppData} mine
@@ -193,12 +207,23 @@ function complete(mine, incoming) {
  * @param {number} [now]
  * @returns {AppData}
  */
-export function mergeData(mine, incoming, base = null, now = Date.now()) {
-  const theirs = incoming.partial ? complete(mine, incoming) : incoming;
-  return {
-    catches: mergeItems('catches', mine.catches, base ? theirs.catches : withoutTwins(mine.catches, theirs), base?.catches, now),
-    hunts: mergeItems('hunts', mine.hunts, theirs.hunts, base?.hunts, now),
-    wishlist: mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist),
-    lists: mergeItems('lists', mine.lists, theirs.lists, base?.lists, now)
-  };
+export const mergeData = (mine, incoming, base = null, now = Date.now()) => merge(mine, base ? incoming : recognized(mine, incoming), base, now);
+
+/** De chaque élément présent des deux côtés, la version la plus ancienne. */
+function oldest(mine, theirs) {
+  const there = byId(theirs);
+  return mine.filter(m => there.has(m.id)).map(m => (latest(m, there.get(m.id)) === m ? there.get(m.id) : m));
+}
+/**
+ * Sauvegarde ou lien fusionné avec les données d'ici : une chasse ou une liste présente des deux côtés garde sa version
+ * la plus récente, telle quelle. Une ancienne sauvegarde ne défait donc ni un compteur corrigé, ni une phase supprimée.
+ * @param {AppData} mine
+ * @param {Incoming} incoming
+ * @param {number} [now]
+ * @returns {AppData}
+ */
+export function mergeImport(mine, incoming, now = Date.now()) {
+  const theirs = recognized(mine, incoming);
+  // Prise pour version commune, la plus ancienne des deux laisse l'autre l'emporter.
+  return merge(mine, theirs, { catches: {}, hunts: oldest(mine.hunts, theirs.hunts), lists: oldest(mine.lists, theirs.lists), wishlist: {} }, now);
 }

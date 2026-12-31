@@ -2,7 +2,7 @@ import LZString from 'lz-string';
 import { describe, it, expect } from 'vitest';
 import { buildExport, parseImport, encodeCompact } from '../../src/domain/backup.js';
 import { NO_DATA } from '../../src/domain/appData.js';
-import { mergeData } from '../../src/domain/sync.js';
+import { mergeData, mergeImport } from '../../src/domain/sync.js';
 import { createCatch } from '../../src/domain/catch.js';
 import { createHunt, huntElapsed, huntTotal } from '../../src/domain/hunt.js';
 import { createList } from '../../src/domain/lists.js';
@@ -55,7 +55,7 @@ describe('QR code ou lien importé sur un appareil déjà rempli', () => {
     hunts: [{ ...hunts[0], count: 50, startedAt: null, notes: 'Zone 3', updatedAt: T, createdAt: 1, phases: [{ count: 80, at: T - 60_000, key: '25', note: 'fui' }] }],
     wishlist: {}, lists: [{ id: 'l1', name: 'Nouveau nom', emoji: '⏳', keys: {}, updatedAt: T }]
   };
-  const scan = other => mergeData(phone, parseImport(encodeCompact(other)));
+  const scan = other => mergeImport(phone, parseImport(encodeCompact(other)));
 
   it('données plus anciennes : rien ne change, ni les notes ni les détails', () => {
     const old = { ...phone, hunts: [{ ...phone.hunts[0], count: 12, phases: [], updatedAt: T - 60_000 }], lists: [{ ...phone.lists[0], name: 'Ancien nom', updatedAt: T - 60_000 }] };
@@ -71,8 +71,36 @@ describe('QR code ou lien importé sur un appareil déjà rempli', () => {
 
   it('ancien lien, sans date de modification : la chasse de l\'appareil est gardée', () => {
     const link = parseImport(encodeCompact({ ...phone, hunts: [{ ...phone.hunts[0], count: 1, updatedAt: 0 }] }));
-    expect(mergeData(phone, link).hunts[0].count).toBe(50);
-    expect(mergeData({ ...phone, hunts: [] }, link).hunts[0].count).toBe(1); // absente d'ici : ajoutée
+    expect(mergeImport(phone, link).hunts[0].count).toBe(50);
+    expect(mergeImport({ ...phone, hunts: [] }, link).hunts[0].count).toBe(1); // absente d'ici : ajoutée
+  });
+});
+
+describe('sauvegarde fusionnée avec les données de cet appareil', () => {
+  const T = 1_700_000_000_000;
+  const file = () => parseImport(JSON.stringify(buildExport({
+    ...NO_DATA,
+    hunts: [
+      { ...createHunt({ targetId: '25', count: 230 }, { now: T }), id: 'h1' },
+      { ...createHunt({ targetId: '133', count: 12 }, { now: T }), id: 'h2', phases: [{ count: 41, at: T, key: '16', note: 'erreur' }] }
+    ],
+    lists: [{ ...createList({ name: 'Équipe', keys: { 1: true, 2: true } }, T), id: 'l1' }],
+    wishlist: { 150: true }
+  })));
+  /** Compteur corrigé, phase et Pokémon de la liste retirés depuis la sauvegarde. */
+  const corrected = at => {
+    const { hunts, lists } = file();
+    return { ...NO_DATA, hunts: [{ ...hunts[0], count: 24, updatedAt: at }, { ...hunts[1], count: 13, phases: [], updatedAt: at }], lists: [{ ...lists[0], keys: { 1: true }, updatedAt: at }] };
+  };
+
+  it('ancienne sauvegarde : corrections gardées, ce qui manque ajouté', () => {
+    const mine = corrected(T + 60_000);
+    expect(mergeImport(mine, file())).toEqual({ ...mine, wishlist: { 150: true } });
+  });
+
+  it('sauvegarde plus récente : ses chasses et ses listes remplacent celles d\'ici', () => {
+    const { hunts, lists } = file();
+    expect(mergeImport(corrected(T - 60_000), file())).toMatchObject({ hunts, lists });
   });
 });
 

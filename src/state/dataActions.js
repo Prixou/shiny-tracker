@@ -7,7 +7,7 @@
 import { NO_DATA, dataOf, isEmptyData } from '../domain/appData.js';
 import { knownSettings, settingsToTake } from '../domain/importSettings.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
-import { mergeData } from '../domain/sync.js';
+import { mergeData, mergeImport } from '../domain/sync.js';
 
 /**
  * @param {() => AppState} get
@@ -28,7 +28,7 @@ export function createDataActions(get, commit, { now, onReset, beforeLoss }) {
       commit('Import de données', s => {
         const taken = replace ? knownSettings(incoming.settings) : settingsToTake(s.settings, incoming.settings, isEmptyData(s));
         return {
-          ...mergeData(replace ? NO_DATA : s, incoming, null, now()),
+          ...mergeImport(replace ? NO_DATA : s, incoming, now()),
           ...(Object.keys(taken).length ? { settings: { ...s.settings, ...taken } } : {})
         };
       });
