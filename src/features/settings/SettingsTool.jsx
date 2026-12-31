@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Vibrate, Volume2, Sun, PauseCircle, Palette, ShieldAlert, AlertTriangle, Sparkles, Trash2, Info, Layers, Film, ListPlus, Gamepad2, ChevronRight } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { MAIN_DEX, POKEDEX } from '../../data/pokedex.js';
+import { hasCharm } from '../../domain/settings.js';
 import EraseSheet from '../backup/EraseSheet.jsx';
 import ListsSheet from '../lists/ListsSheet.jsx';
 import AppVersion from './AppVersion.jsx';
 import MyGamesSheet from './MyGamesSheet.jsx';
 import HiddenMethodsField from './HiddenMethodsField.jsx';
 import { feedback } from '../../lib/feedback.js';
+import { plural } from '../../lib/format.js';
 import { Toggle, Field, Segmented, GameOptions } from '../../ui/index.js';
 
 export default function SettingsTool() {
@@ -17,7 +19,7 @@ export default function SettingsTool() {
   const [showGames, setShowGames] = useState(false);
   const [isErasing, setIsErasing] = useState(false);
   const myCount = settings.myGames?.length || 0;
-  const charmCount = Object.values(settings.charmGames || {}).filter(Boolean).length;
+  const charmCount = (settings.myGames || []).filter(id => hasCharm(settings, id)).length;
   const wakeLockSupported = 'wakeLock' in navigator;
   const vibrateSupported = 'vibrate' in navigator;
 
@@ -58,7 +60,7 @@ export default function SettingsTool() {
           <Gamepad2 className="w-5 h-5 text-amber-400 shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-bold text-slate-100">Mes jeux et Charmes Chroma</span>
-            <span className="block text-xs text-slate-400">{myCount ? `${myCount} jeu${myCount > 1 ? 'x' : ''} · Charme dans ${charmCount}` : 'Non renseigné\u00a0: tous les jeux sont proposés'}</span>
+            <span className="block text-xs text-slate-400">{myCount ? `${myCount} ${plural(myCount, 'jeu', 'jeux')} · ${charmCount ? `Charme dans ${charmCount}` : 'aucun Charme'}` : 'Non renseigné\u00a0: tous les jeux sont proposés'}</span>
           </span>
           <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>

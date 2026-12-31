@@ -8,6 +8,11 @@ test('Mes jeux : réglage, filtre « Dans mes jeux » et meilleures options', as
   await sheet.getByRole('button', { name: /^.{0,3}X \/ Y$/ }).click();
   await expect(sheet).toContainText('1 jeu coché');
   await page.goBack();
+  const line = page.getByRole('button', { name: /Mes jeux et Charmes Chroma/ });
+  await expect(line).toContainText('1 jeu · aucun Charme');
+  // Le Charme par défaut vaut dans les jeux non précisés : il compte aussi.
+  await page.getByRole('switch', { name: /Charme Chroma par défaut/ }).click();
+  await expect(line).toContainText('1 jeu · Charme dans 1');
   await page.getByRole('button', { name: 'Pokédex' }).click();
   await page.getByLabel('Filtres').click();
   await page.getByRole('dialog').locator('select').first().selectOption('mine');
