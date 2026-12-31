@@ -13,6 +13,7 @@ import SaveAlert from './SaveAlert.jsx';
 import BottomNav from './BottomNav.jsx';
 import DexView from '../features/dex/DexView.jsx';
 import HeadsetRemote from '../features/hunts/HeadsetRemote.jsx';
+import CloudAlert from '../features/backup/CloudAlert.jsx';
 
 // Chargés à la demande (fichiers déjà en cache grâce au service worker) : démarrage plus léger.
 const HuntsView = lazy(() => import('../features/hunts/HuntsView.jsx'));
@@ -87,6 +88,7 @@ export default function App() {
 
         {/* Marge basse : la fin de page se dégage du bouton flottant de l'assistant (absent des chasses). */}
         <main className={`relative max-w-6xl mx-auto px-4 pt-4 md:pb-24 ${tab === 'hunts' ? 'pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)]' : 'pb-[calc(var(--nav-h)+var(--safe-bottom)+88px)]'}`}>
+          <CloudAlert />
           <SaveAlert />
           <ErrorBoundary resetKey={tab}>
             {tab === 'dex' && <DexView />}

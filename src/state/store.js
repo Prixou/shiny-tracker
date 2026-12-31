@@ -4,19 +4,19 @@
 /** @import { AppData, Catch, Hunt, PokemonList, UndoEntry, Wishlist } from '../domain/types.js' */
 /** @import { Settings } from '../domain/settings.js' */
 /** @import { CatchPatch } from '../domain/bulkEdit.js' */
+/** @import { PointReason } from '../domain/restorePoints.js' */
 import { createStore } from 'zustand/vanilla';
 import { createCatch, groupByKey, latestByKey } from '../domain/catch.js';
 import { createHunt, huntChance, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { createList, setKeys } from '../domain/lists.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
-import { mergeData } from '../domain/backup.js';
 import { changedSlices, revertEntry } from '../domain/history.js';
 import { luckRatio } from '../data/methods.js';
 import { MAIN_DEX, getPokemon } from '../data/pokedex.js';
 import { uid } from '../lib/id.js';
-import { applyChange, applyListChange } from '../lib/merge.js';
 import { timestampFromIso } from '../lib/format.js';
 import { editCatch, isEmptyPatch } from '../domain/bulkEdit.js';
+import { createDataActions } from './dataActions.js';
 
 const UNDO_LIMIT = 25;
 
@@ -80,18 +80,35 @@ export const selectSnapshot = s => ({
 const pauseOnStart = hunts => hunts.map(h => (h.startedAt ? { ...h, elapsedMs: h.elapsedMs + Math.max(0, (h.updatedAt || h.startedAt) - h.startedAt), startedAt: null } : h));
 
 /**
+ * Ce que le store demande à l'extérieur : `now`, horloge (injectable pour les tests) ; `onReset`, appelé quand
+ * l'utilisateur efface tout ; `beforeLoss`, appelé juste avant de remplacer des données, pour en garder une copie.
+ * @typedef {object} StoreEnv
+ * @property {() => number} now
+ * @property {() => void} onReset
+ * @property {(reason: PointReason, state: AppState) => void} beforeLoss
+ */
+
+/**
  * Actions du store : toute modification de données passe par `commit`.
  * @param {AppStore['setState']} set
  * @param {AppStore['getState']} get
- * @param {{ now: () => number, onReset: () => void }} env
+ * @param {StoreEnv} env
  */
-function createActions(set, get, { now, onReset }) {
+function createActions(set, get, env) {
+  const { now } = env;
   const push = (stack, entry) => [...stack.slice(-(UNDO_LIMIT - 1)), entry];
-  // Modifie des données : horodatage pour la synchro et, si `label`, entrée d'annulation (dans le même rendu).
+  // Chaque modification a son horodatage, même si l'horloge recule : sinon elle passerait pour déjà synchronisée.
+  const nextStamp = s => Math.max(now(), s.stamp + 1);
+  /**
+   * Modifie des données : horodatage pour la synchro et, si `label`, entrée d'annulation (dans le même rendu).
+   * @param {string | null | undefined} label
+   * @param {Partial<StoreData> | ((s: AppState) => Partial<StoreData>)} update
+   */
   const commit = (label, update) => set(s => {
     const patch = typeof update === 'function' ? update(s) : update;
-    if (!label) return { ...patch, stamp: now() };
-    return { ...patch, undoStack: push(s.undoStack, { id: uid(), label, ...changedSlices(s, patch), at: now() }), redoStack: [], stamp: now() };
+    const stamp = nextStamp(s);
+    if (!label) return { ...patch, stamp };
+    return { ...patch, undoStack: push(s.undoStack, { id: uid(), label, ...changedSlices(s, patch), at: now() }), redoStack: [], stamp };
   });
   // Défait la dernière entrée d'une pile ; l'opération inverse va sur l'autre pile.
   const revert = (from, to) => {
@@ -99,7 +116,7 @@ function createActions(set, get, { now, onReset }) {
     if (!entry) return null;
     set(s => {
       const patch = revertEntry(s, entry, now());
-      return { ...patch, [from]: s[from].slice(0, -1), [to]: push(s[to], { id: uid(), label: entry.label, ...changedSlices(s, patch), at: now() }), stamp: now() };
+      return { ...patch, [from]: s[from].slice(0, -1), [to]: push(s[to], { id: uid(), label: entry.label, ...changedSlices(s, patch), at: now() }), stamp: nextStamp(s) };
     });
     return entry;
   };
@@ -248,7 +265,7 @@ function createActions(set, get, { now, onReset }) {
      */
     createList(fields) {
       const list = createList(fields, now());
-      commit(`Liste « ${list.name} » créée`, s => ({ lists: [...s.lists, list] }));
+      commit(`Liste «\u00a0${list.name}\u00a0» créée`, s => ({ lists: [...s.lists, list] }));
       return list.id;
     },
     /**
@@ -263,7 +280,7 @@ function createActions(set, get, { now, onReset }) {
      */
     deleteList(id) {
       const list = get().lists.find(l => l.id === id);
-      commit(`Liste « ${list?.name || ''} » supprimée`, s => ({ lists: s.lists.filter(l => l.id !== id) }));
+      commit(`Liste «\u00a0${list?.name || ''}\u00a0» supprimée`, s => ({ lists: s.lists.filter(l => l.id !== id) }));
     },
     /**
      * @param {string} listId
@@ -434,61 +451,22 @@ function createActions(set, get, { now, onReset }) {
     pauseAll() {
       if (!get().hunts.some(h => h.startedAt)) return;
       const t = now();
-      set(s => ({ hunts: s.hunts.map(h => pauseHunt(h, t)), stamp: t }));
+      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), updatedAt: t } : h)) }));
     },
 
     /* ---------- Sauvegardes et synchronisation ---------- */
-    /**
-     * @param {AppData & { settings?: Partial<Settings> }} incoming
-     * @param {'merge' | 'replace'} [mode]
-     */
-    importData(incoming, mode = 'merge') {
-      commit('Import de données', s => {
-        const next = mode === 'replace'
-          ? { catches: incoming.catches, hunts: incoming.hunts, wishlist: incoming.wishlist || {}, lists: incoming.lists || [] }
-          : mergeData(s, incoming);
-        return mode === 'replace' && incoming.settings ? { ...next, settings: { ...s.settings, ...incoming.settings } } : next;
-      });
-    },
-    /**
-     * Remplacement silencieux par la synchronisation cloud (sans annulation). `sent` : données au début de
-     * l'échange ; ce qui a changé ici depuis (rencontres comptées pendant la requête…) est conservé.
-     * @param {AppData} doc
-     * @param {AppData} [sent]
-     * @returns {number} Horodatage jusqu'auquel les données sont synchronisées.
-     */
-    replaceData(doc, sent) {
-      const s = get();
-      const from = sent || s;
-      const how = { change: (theirs, before, mine) => mine };
-      const running = new Map(s.hunts.filter(h => h.startedAt).map(h => [h.id, h.startedAt]));
-      commit(null, {
-        catches: applyListChange(doc.catches, from.catches, s.catches, how),
-        // Un chrono en cours sur cet appareil continue.
-        hunts: applyListChange(doc.hunts, from.hunts, s.hunts, how)
-          .map(h => (running.has(h.id) && !h.startedAt ? { ...h, startedAt: running.get(h.id) } : h)),
-        wishlist: applyChange(doc.wishlist || {}, from.wishlist, s.wishlist),
-        lists: applyListChange(doc.lists || [], from.lists, s.lists, how)
-      });
-      const changed = s.catches !== from.catches || s.hunts !== from.hunts || s.wishlist !== from.wishlist || s.lists !== from.lists;
-      return get().stamp - (changed ? 1 : 0);
-    },
-    resetAll() {
-      onReset();
-      commit('Données effacées', { catches: [], hunts: [], wishlist: {}, lists: [], settings: DEFAULT_SETTINGS, ui: { tab: 'dex' } });
-    }
+    ...createDataActions(get, commit, env)
   };
   return actions;
 }
 
 /**
  * Crée le store. `initial` : { catches, hunts, wishlist, lists, settings, ui, stamp } (voir loadState).
- * `now` : horloge injectable pour les tests ; `onReset` : appelé quand l'utilisateur efface tout.
  * @param {Partial<AppData & { settings: Partial<Settings>, ui: Record<string, any>, stamp: number }>} [initial]
- * @param {{ now?: () => number, onReset?: () => void }} [options]
+ * @param {Partial<StoreEnv>} [env]
  * @returns {AppStore}
  */
-export function createAppStore(initial = {}, { now = () => Date.now(), onReset = () => {} } = {}) {
+export function createAppStore(initial = {}, { now = () => Date.now(), onReset = () => {}, beforeLoss = () => {} } = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(initial.settings || {}) };
   const hunts = initial.hunts || [];
   return createStore(/** @type {import('zustand/vanilla').StateCreator<AppState>} */ ((set, get) => ({
@@ -503,6 +481,6 @@ export function createAppStore(initial = {}, { now = () => Date.now(), onReset =
     undoStack: [],
     redoStack: [],
     saveFailed: false,
-    actions: createActions(set, get, { now, onReset })
+    actions: createActions(set, get, { now, onReset, beforeLoss })
   })));
 }

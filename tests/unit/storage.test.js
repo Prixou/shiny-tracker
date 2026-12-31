@@ -5,6 +5,7 @@ import { createAppStore } from '../../src/state/store.js';
 import { normalizeCatch } from '../../src/domain/catch.js';
 import { normalizeHunt } from '../../src/domain/hunt.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
+import { createCloudMemory } from '../../src/services/cloudMemory.js';
 
 beforeEach(() => localStorage.clear());
 
@@ -33,6 +34,16 @@ describe('migration des anciennes sauvegardes', () => {
     expect(s.settings.haptics).toBe(false);
     expect(s.settings.myGames).toEqual(DEFAULT_SETTINGS.myGames);
     expect(s.settings.charmGames).toEqual({});
+  });
+
+  it('réglages et objectifs abîmés : l\'app s\'ouvre quand même', () => {
+    localStorage.setItem('shp:settings', JSON.stringify({ myGames: 'sv', charmGames: null, density: 'x', defaultGame: 'constructor', sound: true, futur: 1 }));
+    localStorage.setItem('shp:wishlist', '["25"]');
+    localStorage.setItem('shp:ui', '"dex"');
+    const s = loadState();
+    expect(s.settings).toEqual({ ...DEFAULT_SETTINGS, sound: true, futur: 1 });
+    expect(s.wishlist).toEqual({ 25: true });
+    expect(s.ui).toEqual({});
   });
 
   it('captures : champs facultatifs conservés (dont « transféré dans HOME »)', () => {
@@ -140,6 +151,32 @@ describe('app ouverte à deux endroits (app installée et onglet du navigateur)'
     expect(browser.get().catches).toHaveLength(3);
   });
 
+  it('même chasse comptée et même liste remplie des deux côtés : tout s\'additionne', () => {
+    const app = open();
+    const id = app.a.createHunt({ targetId: '133', count: 100 });
+    const list = app.a.createList({ name: 'À faire', keys: { 1: true } });
+    app.flush();
+    const browser = open();
+    app.a.increment(id, 10, '+10 rencontres');
+    app.a.setInList(list, ['4'], true);
+    app.flush();
+    browser.a.increment(id, 5, '+5 rencontres');
+    browser.a.setInList(list, ['7'], true);
+    browser.a.toggleInList(list, '1');
+    browser.flush();
+    app.refresh();
+    for (const d of [app, browser]) {
+      expect(d.get().hunts[0].count).toBe(115);
+      expect(Object.keys(d.get().lists[0].keys)).toEqual(['4', '7']);
+    }
+    // Rien ne tourne en boucle : plus rien à reprendre ni à écrire.
+    const before = localStorage.getItem('shp:hunts');
+    browser.refresh();
+    browser.flush();
+    app.flush();
+    expect(localStorage.getItem('shp:hunts')).toBe(before);
+  });
+
   it('un stockage vidé ou illisible n\'efface pas les données en mémoire', () => {
     const app = open();
     app.a.addCatch('25');
@@ -173,5 +210,29 @@ describe('écriture impossible', () => {
     flush();
     expect(store.getState().saveFailed).toBe(false);
     expect(JSON.parse(localStorage.getItem('shp:catches')).map(c => c.key)).toEqual(['25']);
+  });
+
+  it('stockage plein : la mémoire de la synchro cède sa place, et garde de quoi reconnaître les suppressions', () => {
+    const synced = Array.from({ length: 200 }, (_, i) => normalizeCatch({ id: `c${i}`, key: '25', updatedAt: 5 + i }));
+    const memory = createCloudMemory();
+    memory.save({ userId: 'u1', remoteStamp: 9, base: { catches: synced, hunts: [], wishlist: {}, lists: [] } });
+    const store = createAppStore({ ...loadState(), catches: synced });
+    const { flush } = attachPersistence(store);
+    // Une place limitée, déjà presque prise par la version commune.
+    const used = () => Object.keys(localStorage).reduce((n, k) => n + localStorage.getItem(k).length, 0);
+    const limit = used() + 30_000;
+    const { setItem } = Storage.prototype;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(k, v) {
+      if (used() - (localStorage.getItem(k) || '').length + v.length > limit) throw new DOMException('plein', 'QuotaExceededError');
+      setItem.call(this, k, v);
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    store.getState().actions.addCatch('133');
+    flush();
+    full.mockRestore();
+    error.mockRestore();
+    expect(store.getState().saveFailed).toBe(false);
+    expect(JSON.parse(localStorage.getItem('shp:catches'))).toHaveLength(201);
+    expect(createCloudMemory().load().base.catches).toMatchObject({ c0: 5, c199: 204 });
   });
 });

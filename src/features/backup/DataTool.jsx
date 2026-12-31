@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, Share2, Copy, QrCode, ScanLine, ClipboardPaste, Smartphone, Link2, CalendarX } from 'lucide-react';
+import { Download, Upload, Share2, Copy, QrCode, ScanLine, ClipboardPaste, Smartphone, Link2, CalendarX, Trash2 } from 'lucide-react';
 import { useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { buildExport, backupFilename, importLink } from '../../domain/backup.js';
 import { downloadFile, shareFile, copyText } from '../../lib/share.js';
 import ImportSheet from './ImportSheet.jsx';
 import QrScanner from './QrScanner.jsx';
 import CloudSection from './CloudSection.jsx';
+import EraseSheet from './EraseSheet.jsx';
 import OfflineSection from './OfflineSection.jsx';
+import RestoreSection from './RestoreSection.jsx';
 import DateFixSheet from '../journal/DateFixSheet.jsx';
 import { Sheet, useToast } from '../../ui/index.js';
 
@@ -20,6 +22,7 @@ export default function DataTool() {
   const [showQr, setShowQr] = useState(false);
   const [showScan, setShowScan] = useState(false);
   const [showDateFix, setShowDateFix] = useState(false);
+  const [showErase, setShowErase] = useState(false);
   const fileRef = useRef(null);
   const json = () => JSON.stringify(buildExport(store.getState()), null, 1);
   const canShareFiles = typeof navigator.canShare === 'function';
@@ -70,6 +73,8 @@ export default function DataTool() {
         <p className="text-xs text-slate-500">Compatible avec les sauvegardes de l'ancienne version (JSON « shinyState »).</p>
       </section>
 
+      <RestoreSection />
+
       <section className="card p-4 space-y-3">
         <h3 className="label-caps flex items-center gap-2"><CalendarX className="w-4 h-4" /> Dates des captures</h3>
         <p className="text-sm text-slate-400">Historique saisi d'un coup ? Passe ces shiny en « date inconnue » pour qu'ils ne faussent pas le journal ni les stats.</p>
@@ -86,6 +91,8 @@ export default function DataTool() {
       </section>
 
       <OfflineSection />
+
+      <button className="btn-secondary w-full text-rose-300" onClick={() => setShowErase(true)}><Trash2 className="w-4 h-4" /> Effacer mes données</button>
 
       <QrSheet open={showQr} onClose={() => setShowQr(false)} />
       <QrScanner open={showScan} onClose={() => setShowScan(false)} onResult={code => { setShowScan(false); setImportCode(code); }} />
@@ -104,6 +111,7 @@ export default function DataTool() {
 
       <ImportSheet code={importCode} onClose={() => setImportCode(null)} />
       <DateFixSheet open={showDateFix} onClose={() => setShowDateFix(false)} />
+      <EraseSheet open={showErase} onClose={() => setShowErase(false)} />
     </div>
   );
 }

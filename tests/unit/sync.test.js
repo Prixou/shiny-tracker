@@ -1,5 +1,11 @@
+import LZString from 'lz-string';
 import { describe, it, expect } from 'vitest';
-import { buildExport, parseImport, mergeData, encodeCompact } from '../../src/domain/backup.js';
+import { buildExport, parseImport, encodeCompact } from '../../src/domain/backup.js';
+import { NO_DATA } from '../../src/domain/appData.js';
+import { mergeData } from '../../src/domain/sync.js';
+import { createCatch } from '../../src/domain/catch.js';
+import { createHunt, huntElapsed, huntTotal } from '../../src/domain/hunt.js';
+import { createList } from '../../src/domain/lists.js';
 
 const catches = [
   { id: 'c1', key: '25', date: '2026-10-01', method: 'sv_wild', ball: 'pokeball', game: 'sv', count: 120, odds: 512, elapsedMs: 3600000, nickname: 'Pika', updatedAt: 10 },
@@ -29,9 +35,16 @@ describe('sauvegarde et restauration', () => {
     }
   });
 
+  it('un lien d\'import cité dans une note n\'est pas pris pour la sauvegarde', () => {
+    const file = buildExport({ ...data, catches: [{ ...data.catches[0], notes: `reçu par https://exemple.fr/#import=${encodeCompact(data)}` }] });
+    expect(parseImport(JSON.stringify(file))).toMatchObject({ partial: false, catches: [{ id: data.catches[0].id }] });
+  });
+
   it('refuse un contenu vide ou illisible', () => {
-    expect(() => parseImport('{}')).toThrow();
-    expect(() => parseImport('n\'importe quoi')).toThrow();
+    for (const text of ['n\'importe quoi', '', '{"catches":[{"id":"a"', '[1, 2]', 'https://exemple.fr/#import=coupe', LZString.compressToEncodedURIComponent('{"c":3,"s":5}')]) {
+      expect(() => parseImport(text), text).toThrow('vérifie que le fichier ou le code est complet');
+    }
+    for (const data of ['{}', { catches: [null] }, { settings: { haptics: false } }]) expect(() => parseImport(data)).toThrow('ni shiny, ni chasse, ni liste');
   });
 });
 
@@ -81,9 +94,156 @@ describe('fusion de deux appareils', () => {
     expect(merged.wishlist).toEqual({ 448: true, 1: true });
   });
 
-  it('les anciennes captures sans identifiant ne sont pas dupliquées', () => {
-    const current = { catches: [{ ...catches[0] }], hunts: [], wishlist: {}, lists: [] };
-    const incoming = { catches: [{ ...catches[0], id: 'autre-id' }], hunts: [], wishlist: {}, lists: [] };
-    expect(mergeData(current, incoming).catches).toHaveLength(1);
+  it('un deuxième exemplaire du même Pokémon, le même jour ou sans date, n\'est jamais pris pour un doublon', () => {
+    const a = createCatch('129', { date: '2026-10-05' });
+    const b = createCatch('129', { date: '2026-10-05', nickname: 'Deuxième', notes: 'le vrai', game: 'xy' });
+    const undated = ['X', 'Y'].map(id => ({ ...createCatch('25', { date: '', timestamp: 0 }), id }));
+    const only = (...list) => ({ catches: list, hunts: [], wishlist: {}, lists: [] });
+    expect(mergeData(only(a), only(b, a)).catches.map(c => c.nickname).sort()).toEqual(['', 'Deuxième']);
+    expect(mergeData(only(undated[0]), only(undated[1])).catches).toHaveLength(2);
+    // Même chose par un fichier de sauvegarde ou un lien, qui portent les identifiants.
+    for (const file of [JSON.stringify(buildExport(only(b, a))), encodeCompact(only(b, a))]) {
+      expect(mergeData(only(a), parseImport(file)).catches).toHaveLength(2);
+    }
+  });
+
+  it('fichier où une même capture figure deux fois : une seule est ajoutée', () => {
+    const { catches: found } = mergeData(NO_DATA, { ...NO_DATA, catches: [{ ...catches[0], notes: 'avant' }, { ...catches[0], notes: 'après' }] });
+    expect(found.map(c => c.notes)).toEqual(['après']);
+  });
+
+  it('anciens fichiers sans identifiant : réimportés, ils n\'ajoutent que ce qui manque', () => {
+    const v1 = { 25: { caught: true, date: '12/05/2024', timestamp: Date.parse('2024-05-12T18:00:00Z'), method: 'wild', ball: 'loveball', count: 320 } };
+    const file = JSON.stringify({ shinyState: { ...v1, 133: { caught: true, date: '01/02/2025', method: 'wild', ball: 'pokeball' } } });
+    const here = parseImport(JSON.stringify({ shinyState: v1 }));
+    // Depuis, la fiche a été corrigée ici : la réimporter ne la double pas et n'y touche pas.
+    const current = { ...here, catches: [{ ...here.catches[0], ball: 'ultra', notes: 'Corrigée' }] };
+    const merged = mergeData(current, parseImport(file));
+    expect(merged.catches.map(c => [c.key, c.ball]).sort()).toEqual([['133', 'pokeball'], ['25', 'ultra']]);
+    // Deux exemplaires dans le fichier, un seul ici : le deuxième est ajouté.
+    const twice = parseImport(JSON.stringify({ catches: [{ key: '25', date: '2024-05-12' }, { key: '25', date: '2024-05-12' }] }));
+    expect(mergeData(current, twice).catches).toHaveLength(2);
+  });
+
+  it('même ancienne sauvegarde reprise séparément par deux appareils : pas de collection en double', () => {
+    const file = JSON.stringify({ shinyState: { 25: { caught: true, timestamp: Date.parse('2024-05-12T18:21:07.123Z') }, 4: { caught: true, timestamp: Date.parse('2025-01-02T07:03:59.456Z') } } });
+    const [phone, pc] = [parseImport(file), parseImport(file)];
+    expect(phone.catches[0].id).not.toBe(pc.catches[0].id);
+    const doc = { ...pc, catches: pc.catches.map(c => ({ ...c, nickname: 'PC', updatedAt: c.updatedAt + 1000 })) };
+    const merged = mergeData(phone, { ...doc, noId: [] });
+    expect(merged.catches.map(c => [c.key, c.nickname]).sort()).toEqual([['25', 'PC'], ['4', 'PC']]);
+  });
+});
+
+describe('fusion à trois versions : ce que chaque appareil a ajouté depuis la dernière synchro', () => {
+  const T = Date.parse('2026-12-31T20:00:00Z');
+  const MIN = 60_000;
+  const start = { ...createHunt({ targetId: '133', game: 'sv', count: 100 }, { now: T }), id: 'h1', elapsedMs: 60 * MIN };
+  const only = (hunts, lists = [], wishlist = {}, catches = []) => ({ catches, hunts, wishlist, lists });
+  /** Fusion de la même chasse avancée des deux côtés depuis `base`. */
+  const merge = (mine, theirs, base = start) => mergeData(only([mine]), only([theirs]), base && only([base]), T + 90 * MIN).hunts[0];
+  const later = (patch, min = 10) => ({ ...start, ...patch, updatedAt: T + min * MIN });
+
+  it('300 rencontres ici, une note et 20 rencontres là-bas : tout est gardé', () => {
+    const phone = later({ count: 400, elapsedMs: 180 * MIN }, 30);
+    const pc = later({ count: 120, elapsedMs: 75 * MIN, notes: 'penser au Charme' }, 60);
+    for (const merged of [merge(phone, pc), merge(pc, phone)]) {
+      expect(merged).toMatchObject({ count: 420, elapsedMs: 195 * MIN, notes: 'penser au Charme', phases: [] });
+      // Nouvelle version : ni celle d'ici, ni celle de là-bas.
+      expect([phone.updatedAt, pc.updatedAt, start.updatedAt]).not.toContain(merged.updatedAt);
+    }
+  });
+
+  it('un seul côté a changé : sa version est reprise telle quelle, même si son horloge retarde', () => {
+    const pc = later({ count: 150 }, -60);
+    expect(merge(start, pc)).toBe(pc);
+    expect(merge(pc, start)).toBe(pc);
+  });
+
+  it('correction du compteur d\'un côté, rencontres de l\'autre', () => {
+    expect(merge(later({ count: 90 }), later({ count: 130 })).count).toBe(120);
+    // Remise à zéro ici : il reste ce que l'autre appareil a compté depuis.
+    expect(merge(later({ count: 0, elapsedMs: 0 }), later({ count: 130, elapsedMs: 70 * MIN }))).toMatchObject({ count: 30, elapsedMs: 10 * MIN });
+  });
+
+  it('phase terminée ici, rencontres comptées là-bas : le total est exact', () => {
+    const phone = later({ count: 5, phases: [{ count: 120, at: T + MIN, key: '25', note: '' }] });
+    const merged = merge(phone, later({ count: 110 }));
+    expect(merged.phases).toEqual(phone.phases);
+    expect(huntTotal(merged)).toBe(100 + 25 + 10);
+  });
+
+  it('une phase terminée de chaque côté : les deux sont gardées, dans l\'ordre, sans compter deux fois le départ', () => {
+    const phone = later({ count: 5, phases: [{ count: 120, at: T + 2 * MIN, key: '25', note: '' }] });
+    const pc = later({ count: 7, phases: [{ count: 130, at: T + MIN, key: '4', note: '' }] });
+    const merged = merge(phone, pc);
+    expect(merged.phases.map(p => p.key)).toEqual(['4', '25']);
+    expect(huntTotal(merged)).toBe(100 + 25 + 37);
+    expect(merged.count).toBe(12);
+  });
+
+  it('chrono en marche ici : il continue, et le temps de l\'autre appareil s\'ajoute', () => {
+    const phone = later({ count: 160, startedAt: T + 30 * MIN });
+    const merged = merge(phone, later({ count: 110, elapsedMs: 65 * MIN }));
+    expect(merged.startedAt).toBe(phone.startedAt);
+    expect(merged.count).toBe(170);
+    expect(huntElapsed(merged, T + 90 * MIN)).toBe((60 + 60 + 5) * MIN);
+    // Chasse terminée là-bas pendant ce temps : plus de chrono en marche sur une chasse finie.
+    const done = merge(phone, later({ status: 'done', finishedAt: T + 20 * MIN }));
+    expect(done).toMatchObject({ status: 'done', startedAt: null, finishedAt: T + 20 * MIN, count: 160 });
+    expect(huntElapsed(done, T + 200 * MIN)).toBe(120 * MIN);
+  });
+
+  it('sans version commune : la plus grande valeur de chaque côté, les réglages de la plus récente', () => {
+    const phone = later({ count: 400, elapsedMs: 180 * MIN, notes: 'ancienne note' }, 30);
+    const pc = later({ count: 120, elapsedMs: 200 * MIN, notes: 'note récente', method: 'masuda' }, 60);
+    for (const merged of [merge(phone, pc, null), merge(pc, phone, null)]) {
+      expect(merged).toMatchObject({ count: 400, elapsedMs: 200 * MIN, notes: 'note récente', method: 'masuda' });
+    }
+    // Plus de phases d'un côté : elles sont gardées, et le plus grand total aussi.
+    const phased = later({ count: 5, phases: [{ count: 80, at: T, key: '25', note: 'fui' }] }, 5);
+    expect(merge(phased, pc, null)).toMatchObject({ phases: phased.phases, count: 40 });
+  });
+
+  it('liste remplie des deux côtés : union des Pokémon, sans les retraits, nom le plus récent', () => {
+    const list = { ...createList({ name: 'Z-A', keys: { 1: true, 2: true } }, T), id: 'l1' };
+    const phone = { ...list, keys: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true }, updatedAt: T + MIN };
+    const pc = { ...list, name: 'Légendes Z-A', keys: { 2: true, 7: true }, updatedAt: T + 2 * MIN };
+    const base = only([], [list]);
+    expect(mergeData(only([], [phone]), only([], [pc]), base).lists).toMatchObject([{ id: 'l1', name: 'Légendes Z-A', keys: { 2: true, 3: true, 4: true, 5: true, 6: true, 7: true } }]);
+    expect(Object.keys(mergeData(only([], [phone]), only([], [pc]), base).lists[0].keys)).not.toContain('1');
+    // Sans version commune, rien n'est retiré.
+    expect(Object.keys(mergeData(only([], [phone]), only([], [pc])).lists[0].keys)).toHaveLength(7);
+  });
+
+  it('même capture complétée des deux côtés : surnom d\'ici, rangement de là-bas', () => {
+    const c = { ...createCatch('25', { date: '2026-10-05' }, {}, T), id: 'c1' };
+    const phone = { ...c, nickname: 'Étincelle', boxed: true, updatedAt: T + 2 * MIN };
+    const pc = { ...c, notes: 'Zone 3', inHome: true, updatedAt: T + MIN };
+    const merged = mergeData(only([], [], {}, [phone]), only([], [], {}, [pc]), only([], [], {}, [c])).catches[0];
+    expect(merged).toMatchObject({ nickname: 'Étincelle', boxed: true, notes: 'Zone 3', inHome: true });
+  });
+
+  it('mémoire de synchro d\'une version précédente (dates seules) : suppressions reconnues, rien de perdu', () => {
+    const c = { ...createCatch('25', {}, {}, T), id: 'c1' };
+    const base = { catches: { c1: T }, hunts: { h1: start.updatedAt }, lists: {}, wishlist: {} };
+    const mine = only([later({ count: 400 })], [], {}, [c]);
+    const merged = mergeData(mine, only([later({ count: 120, notes: 'PC' }, 60)]), base, T + 90 * MIN);
+    expect(merged.catches).toEqual([]);
+    expect(merged.hunts[0]).toMatchObject({ count: 400, notes: 'PC' });
+  });
+});
+
+describe('temps d\'un chrono en marche', () => {
+  it('compté dans le fichier de sauvegarde et dans le lien', () => {
+    const now = Date.now();
+    const running = { ...createHunt({ targetId: '133', count: 90 }), startedAt: now - 2 * 3600_000, elapsedMs: 600_000 };
+    const mine = { catches: [], hunts: [running], wishlist: {}, lists: [] };
+    for (const file of [JSON.stringify(buildExport(mine)), encodeCompact(mine)]) {
+      const [h] = parseImport(file).hunts;
+      expect(h.startedAt).toBe(null);
+      expect(h.elapsedMs / 60_000).toBeCloseTo(130, 0);
+    }
+    expect(running.startedAt).toBe(now - 2 * 3600_000); // l'export ne touche pas au chrono
   });
 });

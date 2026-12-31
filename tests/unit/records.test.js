@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createCatch, normalizeCatch, normalizeCatches } from '../../src/domain/catch.js';
 import { createHunt, huntChance, huntTotal, normalizeHunt } from '../../src/domain/hunt.js';
 import { createList, normalizeLists } from '../../src/domain/lists.js';
+import { parseImport } from '../../src/domain/backup.js';
 import { journalCsv, journalEntries } from '../../src/domain/journal.js';
 import { POKEDEX } from '../../src/data/pokedex.js';
 
@@ -77,11 +78,16 @@ describe('données abîmées : elles s\'affichent, ou sont laissées de côté',
     expect(journalCsv(journalEntries([c]))).toContain('Pikachu');
   });
 
-  it('clés de Pokémon : bien formées seulement', () => {
+  it('clés de Pokémon : bien formées seulement, y compris dans les objectifs et les listes', () => {
     expect(['constructor', '__proto__', '', 'Pikachu', '25 ', '[object Object]'].map(key => normalizeCatch({ key }))).toEqual(Array(6).fill(null));
     expect(normalizeCatches([null, 'x', 5, { key: '25' }])).toHaveLength(1);
     // Clé inconnue mais bien formée : un Pokémon d'une version plus récente, gardé.
     expect(['1100', 'v-nouveau-mega'].map(key => normalizeCatch({ key }).key)).toEqual(['1100', 'v-nouveau-mega']);
     expect(normalizeCatches(POKEDEX.map(p => ({ key: p.key }))).map(c => c.key)).toEqual(POKEDEX.map(p => p.key));
+    const data = parseImport({ wishlist: { 25: true, 4: false, constructor: true }, lists: [
+      { id: 'l1', name: { a: 1 }, emoji: { a: 1 }, keys: ['25', 'x'] }, { id: 'l2', name: 'Bien', emoji: '👨‍👩‍👧', keys: { 133: true, toString: true } }, null, 'x'
+    ] });
+    expect(data.wishlist).toEqual({ 25: true });
+    expect(data.lists).toMatchObject([{ id: 'l1', name: 'Nouvelle liste', emoji: '📌', keys: { 25: true } }, { id: 'l2', name: 'Bien', emoji: '👨‍👩‍👧', keys: { 133: true } }]);
   });
 });

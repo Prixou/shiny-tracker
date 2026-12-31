@@ -4,17 +4,23 @@ import { useShallow } from 'zustand/react/shallow';
 /** @import { AppState, AppStore, Actions } from './store.js' */
 import { createAppStore, selectCatchesByKey, selectShinies } from './store.js';
 import { attachPersistence, clearAll, loadState } from './persistence.js';
+import { keepPoint, watchDays } from './restorePoints.js';
 import { feedback } from '../lib/feedback.js';
 import { getRemoteState, subscribeRemote } from '../lib/mediaRemote.js';
 
 const StoreContext = createContext(null);
+const DiskContext = createContext(null);
 
 /** Fournit le store (créé depuis le stockage local) et gère sauvegarde, pause auto et retours tactiles. */
 export function StoreProvider({ children, store: provided = null }) {
-  const [store] = useState(() => provided || createAppStore(loadState(), { onReset: clearAll }));
+  const [store] = useState(() => provided || createAppStore(loadState(), { onReset: clearAll, beforeLoss: keepPoint }));
+  // Branché ci-dessous : les composants enfants le reçoivent avant.
+  const [disk] = useState(() => ({ flush() {}, refresh() {} }));
 
   useEffect(() => {
     const { flush, refresh, detach } = attachPersistence(store);
+    Object.assign(disk, { flush, refresh });
+    const offDays = watchDays(store);
     const applyFeedback = ({ settings }) => {
       feedback.enabledHaptics = settings.haptics;
       feedback.enabledSound = settings.sound;
@@ -45,13 +51,20 @@ export function StoreProvider({ children, store: provided = null }) {
       window.removeEventListener('storage', refresh);
       window.removeEventListener('pagehide', flush);
       offRemote();
+      offDays();
       unsubscribe();
       detach();
     };
-  }, [store]);
+  }, [store, disk]);
 
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  return <StoreContext.Provider value={store}><DiskContext.Provider value={disk}>{children}</DiskContext.Provider></StoreContext.Provider>;
 }
+
+/**
+ * Stockage de l'appareil : écrire tout de suite ce qui attend, relire ce qu'un autre onglet a enregistré.
+ * @returns {{ flush: () => void, refresh: () => void }}
+ */
+export const useDisk = () => useContext(DiskContext);
 
 /**
  * Le store lui-même (lecture ponctuelle avec getState(), sans abonnement).
