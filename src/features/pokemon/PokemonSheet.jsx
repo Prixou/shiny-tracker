@@ -8,7 +8,6 @@ import { useNav } from '../../state/nav.jsx';
 import { getPokemon, artworkUrl, animatedUrl, POKEDEX, gamesFor, isPixelArtwork, VARIANT_LABELS } from '../../data/pokedex.js';
 import { REGION_BY_ID } from '../../data/constants.js';
 import { GAME_BY_ID, isLockedIn } from '../../data/games.js';
-import { getHuntingTip } from '../../domain/tips.js';
 import { padId, fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import CopyCard from './CopyCard.jsx';
@@ -45,7 +44,6 @@ function PokemonDetails({ p, onClose }) {
   const [shinyView, setShinyView] = useState(true);
   const [animated, setAnimated] = useState(animatedSprites);
   const [showLists, setShowLists] = useState(false);
-  const tip = getHuntingTip(p);
   const region = REGION_BY_ID[p.region];
   const family = POKEDEX.filter(x => x.baseId === p.baseId && x.key !== p.key);
   const available = gamesFor(p);
@@ -181,7 +179,7 @@ function PokemonDetails({ p, onClose }) {
         </section>
       )}
 
-      <BestOptions pokemon={p} fallbackTip={tip?.tip} onHunt={cfg => { onClose(); openNewHunt(p.key, cfg); }}
+      <BestOptions pokemon={p} onHunt={(cfg, key) => { onClose(); openNewHunt(key, cfg); }}
         provisional={copies.length > 0 && copies.every(c => c.provisional)} />
 
       <EncountersSection pokemon={p} />

@@ -1,6 +1,6 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
-import { METHOD_BY_ID, oddsContext, isDynamic, luckRatio, oddsAt, unitOf } from '../../data/methods.js';
-import { huntTotal, huntChance, huntLeft, timedCount } from '../../domain/hunt.js';
+import { METHOD_BY_ID, oddsContext, isDynamic, oddsAt, unitOf } from '../../data/methods.js';
+import { huntChance, huntLeft, huntLuck, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
 
@@ -8,17 +8,17 @@ import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../
 export default function HuntStats({ hunt, elapsed }) {
   const method = METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other;
   const dynamic = isDynamic(oddsContext(hunt));
-  const total = huntTotal(hunt);
   const chance = huntChance(hunt);
-  const ratio = luckRatio(chance);
-  const luck = getLuckTier(total > 0 ? ratio : null);
+  const measured = huntLuck(hunt); // null : rien compté, ou shiny assuré
+  const ratio = measured ?? 0;
+  const luck = getLuckTier(measured);
   const hours = elapsed / 3600000;
   const rate = hours > 0.01 ? timedCount(hunt) / hours : 0;
   const left = huntLeft(hunt, 0.9);
 
   return (
     <>
-      {total > 0 && (
+      {measured != null && (
         <div className={`flex items-center gap-3 p-3.5 rounded-2xl border ${luck.bg}`}>
           <span className="text-2xl">{luck.emoji}</span>
           <div className="min-w-0 flex-1">

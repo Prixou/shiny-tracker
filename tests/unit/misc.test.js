@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { forecast } from '../../src/domain/forecast.js';
-import { EVENTS, eventStatus } from '../../src/data/events.js';
+import { EVENTS, eventEnd, eventStatus } from '../../src/data/events.js';
 import { formatDuration, fmtOdds } from '../../src/lib/format.js';
 import { getLuckTier, catchRatio } from '../../src/domain/luck.js';
 import { normalize } from '../../src/lib/text.js';
@@ -47,7 +47,9 @@ describe('agenda', () => {
       expect(ids.has(e.id)).toBe(false);
       ids.add(e.id);
       expect(Number.isNaN(Date.parse(e.start))).toBe(false);
-      if (e.end) expect(Date.parse(e.end)).toBeGreaterThan(Date.parse(e.start));
+      expect(Number.isNaN(eventEnd(e))).toBe(false);
+      // Une date sans heure compte toute la journée : un évènement peut commencer et finir le même jour.
+      expect(eventEnd(e)).toBeGreaterThan(Date.parse(e.start));
       expect(GAME_BY_ID[e.game]).toBeTruthy();
       if (e.hunt) expect(e.hunt.cfg.game).toBe(e.game);
     }

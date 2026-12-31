@@ -1,3 +1,4 @@
+import { frFields } from '../lib/format.js';
 import { GAME_BY_ID } from './games.js';
 
 // Probabilité d'être shiny avec `n` tirages au taux de base 1/base.
@@ -10,10 +11,22 @@ const tier = (c, steps) => steps.reduce((bonus, [min, value]) => (c >= min ? val
 const SPARKLING = label => ({ id: 'sparkling', label, short: 'Brillance', type: 'select', values: [[0, 'Aucune'], [1, 'Nv. 1'], [2, 'Nv. 2'], [3, 'Nv. 3']] });
 /** @type {MethodOption} */
 const SPAWNS = { id: 'spawns', label: 'Pokémon ciblés par cycle', short: 'Pokémon par cycle :', type: 'select', default: 1, values: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']] };
-// Z-A : probabilité qu'au moins une des apparitions ciblées d'un cycle soit shiny.
-const cycle = x => 1 - Math.pow(1 - roll(x.base, 1 + x.charm + (x.o.sparkling || 0)), x.o.spawns || 1);
+// Z-A : probabilité qu'au moins une des apparitions ciblées d'un cycle soit shiny (dans la ville : sans donut).
+const cycle = x => 1 - Math.pow(1 - roll(x.base, 1 + x.charm), x.o.spawns || 1);
+/** @type {MethodOption} */
+const LURE = { id: 'lure', label: 'Parfum actif', short: 'Parfum', type: 'toggle' };
 /** @type {MethodOption} */
 const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherche', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']] };
+
+// Navi-Dex : chance propre au niveau de recherche (6 points par niveau jusqu'à 100, 2 jusqu'à 200, puis 1), sur 10 000.
+const searchChance = level => Math.ceil((6 * Math.min(level, 100) + 2 * Math.min(Math.max(level - 100, 0), 100) + Math.max(level - 200, 0)) / 100) / 10000;
+// Tirages en plus, en moyenne : +5 à la 50e rencontre de la chaîne et +10 à la 100e, +4 dans 4 % des cas.
+const DEXNAV_BONUS = 15 / 100 + 4 * 0.04;
+// Ultra-Brèche : la chance dépend de l'anneau et de la distance (par tranche de 500 années-lumière, au plus 5 000).
+const wormhole = (ring, distance) => {
+  const step = Math.min(9, Math.max(0, Math.floor(distance / 500) - 1));
+  return (ring === 1 ? 1 : ring === 2 ? 1 + step : ring === 3 ? 1 + 2 * step : Math.max(1, 4 * step)) / 100;
+};
 
 // `p(ctx)` renvoie la probabilité qu'une rencontre soit shiny. ctx = { base, gen, charm (tirages), c (chaîne en cours), o (options) }.
 // `chain` : le taux dépend du compteur (la chaîne repart à 0 à chaque phase).
@@ -35,6 +48,7 @@ const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherch
  * @property {'toggle' | 'select'} type
  * @property {Array<[number, string]>} [values]
  * @property {number} [default]
+ * @property {string[]} [games] Seulement dans ces jeux (absent : tous ceux de la méthode).
  */
 /**
  * Méthode de chasse.
@@ -55,11 +69,21 @@ const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherch
  */
 
 /** @type {Method[]} */
-export const METHODS = [
-  { id: 'wild', name: 'Rencontre sauvage', icon: '🌿', unit: 'rencontres', p: x => roll(x.base, 1 + x.charm) },
-  { id: 'reset', name: 'Soft Reset', icon: '🔄', unit: 'resets', p: x => roll(x.base, 1 + x.charm) },
+const TABLE = [
+  {
+    id: 'wild', name: 'Rencontre sauvage', icon: '🌿', unit: 'rencontres',
+    options: [{ ...LURE, games: ['letsgo'] }],
+    p: x => roll(x.base, 1 + x.charm + (x.o.lure ? 1 : 0))
+  },
+  {
+    id: 'reset', name: 'Soft Reset', icon: '🔄', unit: 'resets',
+    // Le Charme n'agit pas sur un Pokémon offert (starter, cadeau, fossile ranimé) : voir charmAvailable.
+    options: [{ id: 'gift', label: 'Cadeau, starter ou fossile', short: 'Cadeau', type: 'toggle' }],
+    p: x => roll(x.base, 1 + x.charm)
+  },
   { id: 'egg', name: 'Œufs (sans Masuda)', icon: '🐣', unit: 'œufs', eggs: true, p: x => roll(x.base, 1 + x.charm) },
   { id: 'masuda', name: 'Méthode Masuda', icon: '🥚', unit: 'œufs', eggs: true, p: x => roll(x.base, (x.gen === 4 ? 5 : 6) + x.charm) },
+  // Plus proposé dans aucun jeu ; conservé pour les chasses et captures déjà enregistrées.
   // Plus proposé dans aucun jeu ; conservé pour les chasses et captures déjà enregistrées.
   { id: 'gsc_breed', name: 'Parent shiny (Gen 2)', icon: '🥚', unit: 'œufs', eggs: true, charm: false, p: () => 1 / 64 },
   { id: 'horde', name: 'Hordes', icon: '🐝', unit: 'rencontres', step: 5, p: x => roll(x.base, 1 + x.charm), note: 'Chaque horde compte 5 rencontres.' },
@@ -75,17 +99,33 @@ export const METHODS = [
   { id: 'friend_safari', name: 'Safari des Amis', icon: '🌳', unit: 'rencontres', p: x => roll(x.base, 5 + x.charm) },
   {
     id: 'dexnav', name: 'Navi-Dex', icon: '🔍', unit: 'rencontres',
-    p: x => roll(x.base, 1.15 + x.charm),
-    note: 'Moyenne tenant compte des bonus aux rencontres n° 50 et 100 de la chaîne ; le niveau de recherche n\'est pas pris en compte.'
+    options: [{ id: 'level', label: 'Niveau de recherche', short: 'Recherche Nv.', type: 'select', default: 100, values: [[25, '25'], [50, '50'], [100, '100'], [200, '200'], [500, '500'], [999, '999']] }],
+    p: x => addRolls(1 - Math.pow(1 - searchChance(x.o.level || 100), 1 + x.charm + DEXNAV_BONUS), x.base, 1 + x.charm),
+    note: 'Le niveau de recherche monte de 1 à chaque rencontre de l\'espèce. Moyenne qui compte les bonus des rencontres n° 50 et 100 de la chaîne.'
   },
   { id: 'sos', name: 'Appels à l\'aide (SOS)', icon: '📣', unit: 'appels', chain: 31, chainName: 'chaîne', tiers: [11, 21, 31], p: x => roll(x.base, 1 + x.charm + tier(x.c, [[11, 4], [21, 8], [31, 12]])), note: 'Bonus à 11, 21 et 31 appels consécutifs.' },
   {
     id: 'catch_combo', name: 'Combo Capture', icon: '🎯', unit: 'captures', chain: 31, chainName: 'combo', tiers: [11, 21, 31],
-    options: [{ id: 'lure', label: 'Parfum actif', short: 'Parfum', type: 'toggle' }],
+    options: [LURE],
     p: x => roll(x.base, 1 + x.charm + (x.o.lure ? 1 : 0) + tier(x.c, [[11, 3], [21, 7], [31, 11]])),
     note: 'Bonus à 11, 21 et 31 captures consécutives de la même espèce.'
   },
   { id: 'dynamax', name: 'Expédition Dynamax', icon: '🌀', unit: 'expéditions', p: x => (x.charm ? 1 / 100 : 1 / 300) },
+  {
+    id: 'wormhole', name: 'Ultra-Brèche', icon: '🕳️', unit: 'rencontres', charm: false,
+    options: [
+      { id: 'ring', label: 'Brèche', short: 'Brèche', type: 'select', default: 4, values: [[1, 'Sans anneau'], [2, '1 anneau'], [3, '2 anneaux'], [4, '2, motif vif']] },
+      { id: 'distance', label: 'Distance (années-lumière)', short: 'Distance', type: 'select', default: 5000, values: [[1000, '1 000'], [2500, '2 500'], [3500, '3 500'], [5000, '5 000 +']] }
+    ],
+    p: x => wormhole(x.o.ring || 4, x.o.distance || 5000),
+    note: 'Seulement pour les Pokémon ordinaires des brèches (5 par couleur, tirés au hasard). Le motif vif n\'apparaît qu\'à partir de 2 500 années-lumière. Le Charme Chroma n\'agit pas.'
+  },
+  {
+    id: 'underground', name: 'Grands Souterrains', icon: '⛏️', unit: 'rencontres',
+    options: [{ id: 'diglett', label: 'Bonus Taupiqueur (40 ramassés, 4 min)', short: 'Bonus Taupiqueur', type: 'toggle' }],
+    p: x => roll(x.base, (x.o.diglett ? 2 : 1) + x.charm),
+    note: 'Ramasse 40 Taupiqueur (un Triopikeur en vaut 3) : la chance shiny double pendant 4 minutes.'
+  },
   { id: 'raid', name: 'Raids (Téracristal / Dynamax)', icon: '💎', unit: 'raids', charm: false, p: () => 1 / 4096, note: 'Le Charme Chroma n\'a pas d\'effet sur les raids.' },
   { id: 'pla_wild', name: 'Rencontre sauvage (LPA)', icon: '🌿', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 1 + x.charm + (x.o.research || 0)) },
   { id: 'pla_mo', name: 'Apparition massive (LPA)', icon: '✨', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 26 + x.charm + (x.o.research || 0)) },
@@ -104,19 +144,23 @@ export const METHODS = [
     p: x => addRolls(roll(x.base, 1 + x.charm + (x.o.sparkling || 0) + (x.o.outbreak ? tier(x.c, [[30, 1], [60, 2]]) : 0)), 200, x.o.eventBoost ? 1 : 0),
     note: 'En apparition massive : +1 tirage à 30 KO, +2 à 60 KO. Certaines apparitions massives évènementielles ajoutent 0,5 % de chance shiny.'
   },
-  { id: 'za_wild', name: 'Rencontre sauvage (Z-A)', icon: '🍩', unit: 'rencontres', options: [SPARKLING('Donut Brillance')], p: x => roll(x.base, 1 + x.charm + (x.o.sparkling || 0)), note: 'Brillance ne compte que pour les Pokémon du type du donut. Avec Brillance Nv. 3, le premier Pokémon de ce type qui apparaît en arrivant dans une zone sauvage de l\'Hyperespace est forcément shiny.' },
+  { id: 'za_wild', name: 'Rencontre sauvage (Z-A)', icon: '🍩', unit: 'rencontres', options: [SPARKLING('Donut Brillance (Extra Illumis)')], p: x => roll(x.base, 1 + x.charm + (x.o.sparkling || 0)), note: 'Le donut Brillance n\'agit que dans Extra Illumis (Méga-Dimension), sur les Pokémon de son type. Avec Brillance Nv. 3, le premier Pokémon de ce type qui apparaît dans une dimension sauvage est forcément shiny.' },
   // Resets d'apparitions : chaque cycle relance toutes les apparitions proches (jusqu'à 50 m).
-  { id: 'za_fasttravel', name: 'Téléportation en boucle (Z-A)', icon: '🧭', unit: 'téléportations', options: [SPARKLING('Donut Brillance'), SPAWNS], p: x => cycle(x), note: 'Téléporte-toi vers un point à moins de 50 m des apparitions : chaque voyage relance les Pokémon. La méthode la plus rapide.' },
-  { id: 'za_bench', name: 'Banc jour / nuit (Z-A)', icon: '🪑', unit: 'bancs', options: [SPARKLING('Donut Brillance'), SPAWNS], p: x => cycle(x), note: 'S\'asseoir sur un banc fait passer du jour à la nuit et relance les apparitions dans un rayon de 50 m. Un peu plus lent (cinématique).' },
-  { id: 'za_stairs', name: 'Escalier Zone Sauvage 3 (Z-A)', icon: '🪜', unit: 'passages', options: [SPARKLING('Donut Brillance'), SPAWNS], p: x => cycle(x), note: 'Monter/descendre l\'escalier du pilier relance les apparitions : bloque le joystick pour chasser sans jouer. Pense à revenir compter.' },
+  { id: 'za_fasttravel', name: 'Téléportation en boucle (Z-A)', icon: '🧭', unit: 'téléportations', options: [SPAWNS], p: x => cycle(x), note: 'Téléporte-toi vers un point à moins de 50 m des apparitions : chaque voyage relance les Pokémon. La méthode la plus rapide.' },
+  { id: 'za_bench', name: 'Banc jour / nuit (Z-A)', icon: '🪑', unit: 'bancs', options: [SPAWNS], p: x => cycle(x), note: 'S\'asseoir sur un banc fait passer du jour à la nuit et relance les apparitions dans un rayon de 50 m. Un peu plus lent (cinématique).' },
+  { id: 'za_stairs', name: 'Escalier de la Zone sauvage nº 3 (Z-A)', icon: '🪜', unit: 'passages', options: [SPAWNS], p: x => cycle(x), note: 'Monter/descendre l\'escalier du pilier relance les apparitions : bloque le joystick pour chasser sans jouer. Pense à revenir compter.' },
   { id: 'za_fossil', name: 'Fossiles (Z-A)', icon: '🦴', unit: 'fossiles', charm: false, p: x => roll(x.base, 1), note: 'Le Charme Chroma ne s\'applique pas aux fossiles.' },
   { id: 'go_standard', name: 'Pokémon GO (standard)', icon: '📱', unit: 'rencontres', charm: false, p: () => 1 / 512 },
   { id: 'go_boosted', name: 'Pokémon GO (taux boosté)', icon: '⭐', unit: 'rencontres', charm: false, p: () => 1 / 64 },
-  { id: 'go_cday', name: 'Community Day (GO)', icon: '🎉', unit: 'rencontres', charm: false, p: () => 1 / 25 },
+  { id: 'go_cday', name: 'Journée Communauté (GO)', icon: '🎉', unit: 'rencontres', charm: false, p: () => 1 / 25 },
   { id: 'go_raid', name: 'Raid légendaire (GO)', icon: '⚔️', unit: 'raids', charm: false, p: () => 1 / 20 },
   { id: 'event', name: 'Distribution / Évènement', icon: '🎁', unit: 'tentatives', charm: false, p: () => 1 },
   { id: 'other', name: 'Autre / taux personnalisé', icon: '❔', unit: 'rencontres', p: x => roll(x.base, 1 + x.charm) }
 ];
+/** @type {Method[]} */
+export const METHODS = TABLE.map(m => ({
+  ...frFields(m, 'name', 'note'), ...(m.options ? { options: m.options.map(o => frFields(o, 'label', 'short')) } : {})
+}));
 export const METHOD_BY_ID = Object.fromEntries(METHODS.map(m => [m.id, m]));
 
 // Anciennes méthodes (v1/v2) → nouvelle méthode + options
@@ -135,7 +179,27 @@ export const migrateMethod = id => (METHOD_BY_ID[id] ? { method: id, opts: {} } 
 
 export const gameMethods = gameId => (GAME_BY_ID[gameId]?.methods || ['wild', 'other']).map(id => METHOD_BY_ID[id]).filter(Boolean);
 
-export const charmAvailable = (gameId, methodId) => (GAME_BY_ID[gameId]?.charm || 0) > 0 && METHOD_BY_ID[methodId]?.charm !== false;
+/**
+ * Options réglables d'une méthode dans un jeu.
+ * @param {string} gameId
+ * @param {string} methodId
+ * @returns {MethodOption[]}
+ */
+export const methodOptions = (gameId, methodId) => (METHOD_BY_ID[methodId]?.options || []).filter(o => !o.games || o.games.includes(gameId));
+
+/**
+ * Le Charme Chroma agit-il sur cette méthode, dans ce jeu ?
+ * @param {string} gameId
+ * @param {string} methodId
+ * @param {Record<string, any>} [opts] Options de la méthode (Soft Reset d'un cadeau : jamais de Charme).
+ * @returns {boolean}
+ */
+export function charmAvailable(gameId, methodId, opts = {}) {
+  const game = GAME_BY_ID[gameId];
+  if (!game?.charm || METHOD_BY_ID[methodId]?.charm === false) return false;
+  if (methodId === 'reset' && (opts.gift || game.charmNoReset)) return false;
+  return !game.charmOnly || game.charmOnly.includes(methodId);
+}
 
 /**
  * Contexte de calcul pour une configuration de taux.
@@ -144,7 +208,7 @@ export const charmAvailable = (gameId, methodId) => (GAME_BY_ID[gameId]?.charm |
 export function oddsContext(cfg) {
   const game = GAME_BY_ID[cfg.game] || GAME_BY_ID.other;
   const method = METHOD_BY_ID[cfg.method] || METHOD_BY_ID.wild;
-  const charm = cfg.charm && charmAvailable(game.id, method.id) ? game.charm : 0;
+  const charm = cfg.charm && charmAvailable(game.id, method.id, cfg.opts) ? game.charm : 0;
   return { game, method, custom: Number(cfg.customOdds) > 0 ? Number(cfg.customOdds) : null, x: { base: game.base, gen: game.gen, charm, o: cfg.opts || {} } };
 }
 
@@ -192,7 +256,7 @@ export function nextTier(cfg, count) {
  * @returns {string[]}
  */
 export function activeOptions(cfg) {
-  return (METHOD_BY_ID[cfg.method]?.options || []).flatMap(o => {
+  return methodOptions(cfg.game, cfg.method).flatMap(o => {
     const v = cfg.opts?.[o.id];
     if (!v || v === o.default) return [];
     const label = o.short || o.label;
@@ -274,5 +338,14 @@ export function averageEncounters(cfg) {
   return sum + missed / probAt(ctx, STABLE);
 }
 
-/** « Ratio de chance » équivalent à rencontres / taux, valable aussi pour les taux dynamiques. */
-export const luckRatio = chance => (chance >= 1 ? 10 : -Math.log(1 - chance));
+/**
+ * « Ratio de chance » équivalent à rencontres / taux, valable aussi pour les taux dynamiques.
+ * null : rien à mesurer (shiny assuré).
+ * @param {import('../domain/types.js').OddsConfig} cfg
+ * @param {number[]} segments Phases, puis chaîne en cours.
+ * @returns {number | null}
+ */
+export function luckRatio(cfg, segments) {
+  const ctx = oddsContext(cfg);
+  return probAt(ctx, 0) >= 1 ? null : segments.reduce((s, n) => s - logMiss(ctx, n), 0);
+}

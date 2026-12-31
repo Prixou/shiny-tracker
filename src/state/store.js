@@ -6,12 +6,11 @@
 /** @import { CatchPatch } from '../domain/bulkEdit.js' */
 import { createStore } from 'zustand/vanilla';
 import { createCatch, groupByKey, latestByKey } from '../domain/catch.js';
-import { createHunt, huntChance, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
+import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { createList, setKeys } from '../domain/lists.js';
 import { DEFAULT_SETTINGS } from '../domain/settings.js';
 import { mergeData } from '../domain/backup.js';
 import { changedSlices, revertEntry } from '../domain/history.js';
-import { luckRatio } from '../data/methods.js';
 import { MAIN_DEX, getPokemon } from '../data/pokedex.js';
 import { uid } from '../lib/id.js';
 import { applyChange, applyListChange } from '../lib/merge.js';
@@ -392,7 +391,7 @@ function createActions(set, get, { now, onReset }) {
       const done = pauseHunt(h, t);
       const c = createCatch(h.targetId, {
         method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), elapsedMs: done.elapsedMs,
-        odds: Math.round(huntOdds(h)), luck: luckRatio(huntChance(h)), phases: h.phases.length, huntId: h.id, timestamp: t, ...details
+        odds: Math.round(huntOdds(h)), luck: huntLuck(h), phases: h.phases.length, huntId: h.id, timestamp: t, ...details
       }, get().settings, t);
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],

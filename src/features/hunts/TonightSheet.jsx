@@ -6,8 +6,9 @@ import { useEncounters } from '../../state/encounters.js';
 import { bestOptionsPrefs } from '../../domain/settings.js';
 import { bankOpen } from '../../domain/bank.js';
 import { personalPace } from '../../domain/pace.js';
-import { TONIGHT_HOURS, TONIGHT_PLATFORMS, defaultPlatforms, rankTonight, tonightCandidates, tonightSessions } from '../../domain/tonight.js';
-import { Sheet, Segmented, Field } from '../../ui/index.js';
+import { TONIGHT_HOURS, TONIGHT_PLATFORMS, defaultPlatforms, rankTonight, tonightSessions, tonightSteps } from '../../domain/tonight.js';
+import { useSteps } from '../../lib/useSteps.js';
+import { Sheet, Segmented, Field, RetryNotice } from '../../ui/index.js';
 import TonightSession from './TonightSession.jsx';
 
 const PLATFORM_LABELS = { switch: 'Switch', '3ds': '3DS', ds: 'DS', gba: 'GBA' };
@@ -33,14 +34,14 @@ export default function TonightSheet({ onClose }) {
   };
 
   const ready = data && !data.error;
-  // Le calcul lourd (meilleures options de chaque Pokémon) ne dépend ni du temps ni des consoles.
-  const candidates = useMemo(() => (ready ? tonightCandidates(data, { shinies, prefs: bestOptionsPrefs(settings) }) : null), [ready, data, shinies, settings]);
+  // Le calcul lourd (meilleures options de chaque Pokémon) ne dépend ni du temps ni des consoles ; il est réparti pour ne pas figer l'écran.
+  const candidates = useSteps(useMemo(() => (ready ? () => tonightSteps(data, { shinies, prefs: bestOptionsPrefs(settings) }) : null), [ready, data, shinies, settings]));
   const personal = useMemo(() => personalPace(hunts), [hunts]);
   const sessions = useMemo(() => (candidates ? tonightSessions(rankTonight(candidates, { hours, platforms, personal, wishlist, bankTime: bankOpen() })) : null),
     [candidates, hours, platforms, personal, wishlist]);
 
   return (
-    <Sheet open onClose={onClose} title="Que chasser ce soir ?" subtitle="Selon ton temps et tes consoles" icon={<Moon className="w-5 h-5" />}>
+    <Sheet open onClose={onClose} title="Que chasser ce soir&nbsp;?" subtitle="Selon ton temps et tes consoles" icon={<Moon className="w-5 h-5" />}>
       <div className="space-y-4">
         <Field group label="Temps disponible">
           <Segmented value={String(hours)} onChange={v => save({ hours: Number(v) })} options={TONIGHT_HOURS.map(h => ({ id: String(h), label: HOUR_LABELS[h] }))} />
@@ -55,16 +56,16 @@ export default function TonightSheet({ onClose }) {
             ))}
           </div>
         </Field>
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <p className="text-xs text-slate-400 leading-relaxed">
           Classé par chance de trouver le shiny dans ce temps, au meilleur taux de tes jeux et à ton rythme (sinon un rythme moyen).
-          Bonus : évènements en cours, objectifs ⭐ et shiny à chasser avant la fermeture de la Banque. Touche un Pokémon pour lancer la chasse.
+          Bonus&nbsp;: évènements en cours, objectifs ⭐ et shiny à chasser avant la fermeture de la Banque. Touche un Pokémon pour lancer la chasse.
         </p>
 
-        {data?.error && <p className="text-sm text-rose-300">Données de lieux indisponibles hors ligne : ouvre l'app une fois connecté.</p>}
-        {!data && <div className="py-10 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Calcul des suggestions" /></div>}
-        {sessions && !sessions.length && <p className="text-sm text-slate-400 py-6 text-center">Rien à chasser sur ces consoles dans tes jeux : coche d'autres consoles ou complète « Mes jeux ».</p>}
+        {data?.error && <RetryNotice onRetry={data.retry}>Suggestions indisponibles&nbsp;: les lieux n'ont pas pu se charger.</RetryNotice>}
+        {!sessions && !data?.error && <div className="py-10 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Calcul des suggestions" /></div>}
+        {sessions && !sessions.length && <p className="text-sm text-slate-400 py-6 text-center">Rien à chasser sur ces consoles dans tes jeux&nbsp;: coche d'autres consoles ou complète «&nbsp;Mes jeux&nbsp;».</p>}
         {sessions?.slice(0, shown).map(s => (
-          <TonightSession key={s.id} session={s} hours={hours} onHunt={o => openNewHunt(o.p.key, o.option.cfg)} />
+          <TonightSession key={s.id} session={s} hours={hours} onHunt={o => openNewHunt(o.option.via || o.p.key, o.option.cfg)} />
         ))}
         {sessions && sessions.length > shown && (
           <button onClick={() => setShown(n => n + 4)} className="btn-secondary w-full">Autres idées ({sessions.length - shown})</button>

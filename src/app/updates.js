@@ -40,13 +40,16 @@ function updateInstalled() {
   });
 }
 
+let placesFailed = false;
 /**
  * Un écran chargé à la demande a disparu du serveur (nouvelle version publiée pendant que l'app est ouverte) :
  * on recharge une fois pour prendre la nouvelle version. Hors ligne, recharger n'aiderait pas.
- * @param {Event} e
+ * Lieux de capture : l'écran propose déjà de réessayer, on ne recharge que si le nouvel essai échoue aussi.
+ * @param {Event & { payload?: Error }} e
  */
 function onMissingFile(e) {
   if (!navigator.onLine) return;
+  if (!placesFailed && /\/encounters-/.test(e.payload?.message || '')) { placesFailed = true; return; }
   const last = Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
   if (Date.now() - last < RETRY_AFTER) return;
   sessionStorage.setItem(RELOADED_KEY, String(Date.now()));

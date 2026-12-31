@@ -121,6 +121,18 @@
  * @property {string[]} locations
  * @property {string | null} [estimate]
  * @property {string | null} [note]
+ * @property {string[]} [versions] Versions où cette option existe, si ce n'est pas dans toutes.
+ * @property {string} [via] Clé de la pré-évolution à chasser, puis à faire évoluer.
+ * @property {number} [perHour] Essais par heure, si la méthode est ici bien plus lente que d'habitude.
+ * @property {number} [share] Un individu sur combien convient (évolution réservée à un genre) : compté dans le classement.
+ * @property {boolean} [guaranteed] Shiny assuré (un par partie) : rien à compter.
+ * @property {boolean} [aside] Rencontre au hasard, impossible à cibler : jamais proposée comme meilleure option.
+ */
+
+/**
+ * Un lieu où l'on rencontre un Pokémon : [jeu, lieu, mode, niveau min, niveau max, chance %, versions].
+ * Le dernier élément est absent quand toutes les versions du jeu sont concernées (sinon : bits, dans l'ordre de `versions`).
+ * @typedef {[number, number, number, number, number, number, number?]} PlaceRow
  */
 
 /**
@@ -130,8 +142,8 @@
  * @property {string[]} games Identifiants de jeu.
  * @property {string[]} methods Modes de rencontre PokéAPI (« walk », « old-rod »…).
  * @property {string[]} locations
- * @property {Record<string, Array<[number, number, number, number, number, number]>>} encounters
- *   Par espèce : [jeu, lieu, mode, niveau min, niveau max, chance %].
+ * @property {Record<string, PlaceRow[]>} encounters Par Pokémon (clé d'espèce ou de forme régionale).
+ * @property {Record<string, number>} [svRaids] Raids Téracristal classiques d'ÉV : versions (bits) par Pokémon.
  * @property {number[]} [svEventOutbreaks] Espèces déjà vues en apparition massive évènementielle (ÉV).
  * @property {boolean} [error] Chargement impossible.
  */

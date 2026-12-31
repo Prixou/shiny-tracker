@@ -67,7 +67,7 @@ describe('outils de l\'assistant', () => {
     const ok = await call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'xy' });
     expect(ok.actions[0]).toMatchObject({ type: 'hunt', key: '506' });
     expect(ok.actions[0].cfg.game).toBe('xy');
-    await expect(call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'oras' })).rejects.toThrow(/pas disponible/);
+    await expect(call('proposer_chasse', { pokemon: 'Ponchiot', jeu: 'bdsp' })).rejects.toThrow(/pas disponible/);
     await expect(call('proposer_chasse', { pokemon: 'Zacian', jeu: 'swsh' })).rejects.toThrow(/Shiny Lock/);
   });
 

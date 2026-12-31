@@ -1,3 +1,15 @@
-// Données de lieux de capture (≈ 750 Ko) : chargées à la demande, une seule fois.
+// Données de lieux de capture (≈ 820 Ko) : chargées à la demande, une seule fois. Après un échec (hors ligne), on peut réessayer.
+/** @import { EncounterData } from '../domain/types.js' */
+/** @type {Promise<EncounterData> | null} */
 let cache = null;
-export const loadEncounters = () => (cache ||= import('../data/encounters.json').then(m => m.default || m));
+
+/** @returns {Promise<EncounterData>} */
+export function loadEncounters() {
+  cache ||= import('../data/encounters.json')
+    .then(m => /** @type {any} */ (m.default || m))
+    .catch(e => {
+      cache = null;
+      throw e;
+    });
+  return cache;
+}

@@ -27,10 +27,10 @@ test('Agenda : évènements et accès au plan Banque', async ({ page }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name: 'Agenda' }).click();
-  const bank = page.locator('article', { hasText: 'Fermeture de Pokémon Banque' });
+  const bank = page.locator('article', { hasText: 'Fermeture de la Banque Pokémon' });
   await expect(bank).toBeVisible();
   await bank.getByRole('button', { name: /Mon plan avant la fermeture/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Plan Pokémon Banque' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Plan Banque Pokémon' })).toBeVisible();
 });
 
 test('Plan Banque : transferts, check-list et priorités', async ({ page, seed }) => {
@@ -41,13 +41,13 @@ test('Plan Banque : transferts, check-list et priorités', async ({ page, seed }
   await page.clock.setFixedTime(TODAY);
   await page.goto('/');
   await page.getByRole('button', { name: /Banque : J-\d+/ }).click();
-  const plan = page.getByRole('dialog', { name: 'Plan Pokémon Banque' });
+  const plan = page.getByRole('dialog', { name: 'Plan Banque Pokémon' });
   await expect(plan).toContainText('À transférer (2)');
-  await plan.getByRole('button', { name: 'Transféré', exact: true }).first().click();
+  await plan.getByRole('button', { name: /est transféré$/ }).first().click();
   await expect(plan).toContainText('À transférer (1)');
-  await plan.getByRole('button', { name: /Pokémon Banque et Poké Transporter sont installés/ }).click();
+  await plan.getByRole('button', { name: /La Banque Pokémon et Poké Transfert sont installés/ }).click();
   await expect(plan).toContainText('1/5');
-  await expect(plan.getByRole('tab', { name: /Seulement DS\/3DS \(\d+\)/ })).toBeVisible();
+  await expect(plan.getByRole('tab', { name: /Seul moyen \(\d+\)/ })).toBeVisible();
   await plan.getByRole('button', { name: /Ajouter à ma liste/ }).first().click();
   await expect(page.getByRole('status').filter({ hasText: '« Avant la Banque »' })).toBeVisible();
   // Sauvegarde locale différée (250 ms) : on attend qu'elle arrive.

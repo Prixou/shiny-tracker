@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { defaultPlatforms, onPlatforms, sessionOdds, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
+import { defaultPlatforms, onPlatforms, sessionOdds, tonightCandidates, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
 import { personalPace, paceFor } from '../../src/domain/pace.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
 import { createHunt } from '../../src/domain/hunt.js';
 import { averageEncounters } from '../../src/data/methods.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
+import { WORMHOLES } from '../../src/data/fixed.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
 
 let data;
@@ -50,6 +51,8 @@ describe('que chasser ce soir', () => {
     expect(onPlatforms('sv', ['3ds', 'ds'])).toBe(false);
     expect(defaultPlatforms([])).toEqual(['switch', '3ds']);
     expect(defaultPlatforms(['sv', 'gsc', 'bw', 'pogo'])).toEqual(['switch', '3ds', 'ds']); // GO : pas de living dex
+    expect(onPlatforms('frlg', ['switch'])).toBe(true); // Rouge Feu / Vert Feuille : cartouche GBA et version Switch
+    expect(onPlatforms('frlg', ['gba'])).toBe(true);
   });
 
   it('méthode à chaîne : on part de 0, pas du taux maximal', () => {
@@ -103,6 +106,52 @@ describe('que chasser ce soir', () => {
     expect(before.some(o => o.bank)).toBe(true);
     expect(before.every(o => GAME_BY_ID[o.option.game].platform === '3ds')).toBe(true);
     expect(tonightPlan(data, { ...legacy, now: Date.parse('2027-03-01T00:00:00Z') }).some(o => o.bank)).toBe(false);
+  });
+
+  it('espèce tirée par le jeu : la chance baisse quand tu en as déjà une partie', () => {
+    const base = { prefs: prefsFor(['usum']), hours: 1, platforms: ['3ds'], now: NOW };
+    const red = WORMHOLES.rouge;
+    expect(red).toHaveLength(5);
+    const find = shinies => tonightPlan(data, { ...base, shinies }).find(o => o.p.key === '561'); // Cryptéro
+    const all = find({});
+    expect(all.option.cfg.method).toBe('wormhole');
+    expect(all.option.useful).toBe(1); // les cinq manquent : toutes les brèches rouges servent
+    const others = red.filter(k => k !== '561').slice(0, 3);
+    const some = find(latestByKey(others.map(k => createCatch(k, {}, DEFAULT_SETTINGS))));
+    expect(some.option.useful).toBeCloseTo(0.4, 6);
+    expect(some.chance).toBeLessThan(all.chance);
+  });
+
+  it('apparitions massives d\'Hisui : jamais « visées », donc pas de bonus d\'objectif', () => {
+    const candidates = tonightCandidates(data, { shinies: {}, prefs: prefsFor(['pla']), now: NOW });
+    const mass = candidates.flatMap(c => c.options).filter(o => ['pla_mo', 'pla_mmo'].includes(o.cfg.method));
+    expect(mass.length).toBeGreaterThan(20);
+    expect(mass.every(o => o.useful === 1)).toBe(true); // rien de capturé : tout sert
+    const plan = tonightPlan(data, { shinies: {}, prefs: prefsFor(['pla']), hours: 1, platforms: ['switch'], now: NOW });
+    const key = plan.find(o => o.option.useful != null).p.key;
+    const wished = tonightPlan(data, { shinies: {}, prefs: prefsFor(['pla']), hours: 1, platforms: ['switch'], now: NOW, wishlist: { [key]: true } });
+    expect(wished.find(o => o.p.key === key).wished).toBe(false);
+  });
+
+  it('essais lents ou genre imposé : comptés dans la durée', () => {
+    // Œuf Bizarre de Cristal : 1/50 pour Lippouti, mais 5 essais par heure seulement.
+    const [baby] = tonightPlan(data, { shinies: {}, prefs: prefsFor(['gsc']), hours: 1, platforms: ['3ds'], now: NOW }).filter(o => o.p.key === '238');
+    expect(baby.pace).toBe(5);
+    expect(baby.avgHours).toBeCloseTo(10, 6);
+    // Apireine : un Apitrini sur huit est une femelle, il faut donc huit fois plus de temps.
+    const prefs = prefsFor(['xy']);
+    const plan = tonightPlan(data, { shinies: {}, prefs, hours: 1, platforms: ['3ds'], now: NOW });
+    const [bee, queen] = ['415', '416'].map(k => plan.find(o => o.p.key === k));
+    expect(queen.option).toMatchObject({ via: '415', share: 8 });
+    expect(queen.avgHours / bee.avgHours).toBeCloseTo(8, 1);
+  });
+
+  it('évènements shiny : seulement dans tes jeux, et sauf méthode masquée', () => {
+    const base = { shinies: {}, hours: 1, platforms: ['switch'], now: Date.parse('2026-08-10T12:00:00Z') };
+    expect(tonightPlan(data, { ...base, prefs: prefsFor(['sv']) }).some(o => o.event)).toBe(true);
+    expect(tonightPlan(data, { ...base, prefs: prefsFor(['swsh']) }).some(o => o.event)).toBe(false);
+    const hidden = bestOptionsPrefs({ ...DEFAULT_SETTINGS, myGames: ['sv'], hiddenMethods: ['sv_wild'] });
+    expect(tonightPlan(data, { ...base, prefs: hidden }).some(o => o.event)).toBe(false);
   });
 
   it('regroupe par session de jeu (un jeu, une méthode), la plus intéressante d\'abord', () => {

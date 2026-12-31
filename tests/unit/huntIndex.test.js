@@ -38,7 +38,8 @@ describe('Pokémon disponibles par méthode', () => {
   it('contient chaque meilleure option de la fiche', () => {
     for (const p of MAIN_DEX.filter((_, i) => i % 7 === 0)) {
       for (const o of bestOptions(p, data).main.filter(o => o.game !== 'pogo')) {
-        expect(keysOf(huntMethodId(o.game, o.cfg.method)).has(p.key), `${p.key} ${o.game} ${o.cfg.method}`).toBe(true);
+        // Option par une pré-évolution : c'est elle qu'on chasse, c'est elle que la méthode liste.
+        expect(keysOf(huntMethodId(o.game, o.cfg.method)).has(o.via || p.key), `${p.key} ${o.game} ${o.cfg.method}`).toBe(true);
       }
     }
   });
@@ -49,7 +50,11 @@ describe('Pokémon disponibles par méthode', () => {
     expect(keysOf('pla|pla_wild').size).toBeGreaterThan(150);
     // Soleil / Lune : SOS pour bien plus que les quelques Pokémon dont c'est la meilleure option.
     expect(keysOf('sm|sos').size).toBeGreaterThan(30);
-    expect(keysOf('xy|radar').has('506')).toBe(true); // Ponchiot au Poké Radar
+    expect(keysOf('xy|radar').has('16')).toBe(true); // Roucool au Poké Radar
+    expect(keysOf('xy|radar').has('506')).toBe(false); // Ponchiot : Safari des Amis seulement, sans Radar
+    expect(keysOf('xy|friend_safari').has('506')).toBe(true);
+    expect(keysOf('usum|wormhole').size).toBe(20);
+    expect(keysOf('swsh|dynamax').has('62')).toBe(true); // Tartard : rencontre au hasard, en chemin
     expect(keysOf('xy|chain_fishing').has('129')).toBe(true); // Magicarpe en pêche à la chaîne
     expect(keysOf('xy|chain_fishing').has('25')).toBe(false); // Pikachu ne se pêche pas
     // Le mode complet ne change pas la meilleure option.

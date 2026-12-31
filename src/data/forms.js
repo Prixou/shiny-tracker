@@ -60,18 +60,6 @@ export const REGIONAL_FORMS = [
   { id: '194-paldea', baseId: 194, name: 'Axoloto de Paldea', region: 'paldea', apiName: 'wooper-paldea' }
 ];
 
-// Jeux dont les rencontres sauvages sont dans la forme régionale (les données de lieux ne distinguent pas les formes).
+// Région des formes que l'on trouve à l'état naturel dans un jeu (ailleurs, l'œuf donne la forme classique).
+/** @type {Record<string, string>} */
 export const NATIVE_FORM_REGION = { sm: 'alola', usum: 'alola', swsh: 'galar', pla: 'hisui', sv: 'paldea' };
-
-/**
- * Clés des Pokémon à afficher pour une espèce rencontrée dans un jeu : sa ou ses formes régionales
- * si le jeu les remplace (Rattata d'Alola dans Soleil / Lune, trois Tauros de Paldea dans ÉV…), sinon l'espèce.
- * @param {number} baseId
- * @param {string} gameId
- * @returns {string[]}
- */
-export function formKeysIn(baseId, gameId) {
-  const region = NATIVE_FORM_REGION[gameId];
-  const forms = region ? REGIONAL_FORMS.filter(f => f.baseId === baseId && f.region === region) : [];
-  return forms.length ? forms.map(f => f.id) : [String(baseId)];
-}

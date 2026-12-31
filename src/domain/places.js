@@ -1,0 +1,94 @@
+// Lieux où l'on rencontre un Pokémon, jeu par jeu et mode par mode, avec les versions concernées.
+/** @import { EncounterData } from './types.js' */
+/** @import { Pokemon } from '../data/pokedex.js' */
+import { NO_SHINY_MODES } from '../data/encounterMethods.js';
+import { neverShiny } from '../data/fixed.js';
+import { GAME_BY_ID } from '../data/games.js';
+
+/**
+ * @typedef {object} Place
+ * @property {string} name
+ * @property {string} mode Mode de rencontre (data/encounterMethods.js).
+ * @property {number} min
+ * @property {number} max
+ * @property {number} chance Probabilité d'apparition (%), 0 si inconnue.
+ * @property {number} versions Versions concernées (bits, dans l'ordre de `versions`), 0 : toutes.
+ */
+
+/** Une forme régionale a ses propres lieux ; une variante (femelle, forme…) a ceux de son espèce. */
+export const placeKey = p => (p.isForm ? p.key : String(p.baseId));
+
+/** @type {WeakMap<EncounterData, Map<string, Record<string, Place[]>>>} */
+const known = new WeakMap();
+/**
+ * Lieux d'un Pokémon, par jeu (lus une fois, puis gardés : ne pas les modifier).
+ * @param {EncounterData | null} data
+ * @param {Pokemon} p
+ * @returns {Record<string, Place[]>}
+ */
+export function placesOf(data, p) {
+  if (!data?.encounters) return {};
+  if (!known.has(data)) known.set(data, new Map());
+  const cache = known.get(data);
+  const key = placeKey(p);
+  if (!cache.has(key)) {
+    /** @type {Record<string, Place[]>} */
+    const byGame = {};
+    for (const [g, loc, m, min, max, chance, versions] of data.encounters[key] || []) {
+      (byGame[data.games[g]] ||= []).push({ name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, versions: versions || 0 });
+    }
+    cache.set(key, byGame);
+  }
+  return cache.get(key);
+}
+
+/**
+ * Peut-on obtenir un shiny à soi avec cette rencontre ? (Non : échange en jeu, rencontre bloquée…)
+ * @param {string} gameId
+ * @param {string} mode
+ * @param {string} key Clé des lieux (placeKey).
+ * @returns {boolean}
+ */
+export const canShine = (gameId, mode, key) => !NO_SHINY_MODES.has(mode) && !neverShiny(gameId, mode, key);
+
+/** Toutes les versions du jeu, en bits. */
+const allVersions = gameId => (1 << (GAME_BY_ID[gameId]?.versions?.length || 1)) - 1;
+
+/**
+ * Noms des versions concernées (null : toutes).
+ * @param {string} gameId
+ * @param {number} [bits]
+ * @returns {string[] | null}
+ */
+export function versionNames(gameId, bits) {
+  const names = GAME_BY_ID[gameId]?.versions;
+  if (!bits || !names || (bits & allVersions(gameId)) === allVersions(gameId)) return null;
+  return names.filter((_, i) => bits & (1 << i));
+}
+
+/**
+ * Versions qui ont au moins un de ces lieux (null : toutes).
+ * @param {string} gameId
+ * @param {Array<{ versions: number }>} places
+ * @returns {string[] | null}
+ */
+export const versionsOf = (gameId, places) => versionNames(gameId, places.reduce((bits, x) => bits | (x.versions || allVersions(gameId)), 0));
+
+/**
+ * Noms des lieux, sans doublon. Un lieu propre à une version la précise, sauf si toute la liste est dans ce cas.
+ * @param {string} gameId
+ * @param {Place[]} places
+ * @returns {string[]}
+ */
+export function placeNames(gameId, places) {
+  const all = allVersions(gameId);
+  if (places.every(x => !x.versions || x.versions === all)) return [...new Set(places.map(x => x.name))];
+  const common = versionsOf(gameId, places)?.join();
+  /** @type {Map<string, number>} */
+  const byName = new Map();
+  for (const x of places) byName.set(x.name, (byName.get(x.name) || 0) | (x.versions || all));
+  return [...byName].map(([name, bits]) => {
+    const only = versionNames(gameId, bits);
+    return only && only.join() !== common ? `${name} (${only.join(', ')})` : name;
+  });
+}

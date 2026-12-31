@@ -89,10 +89,14 @@ export const STARTER_IDS = new Set([
 
 // Pokémon qu'on ne peut pas obtenir chromatiques en jeu autrement que par distribution.
 export const SHINY_LOCKED_IDS = new Set([
-  494, 647, 648, 720, 721, 789, 790, 801, 802, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 905,
+  494, 647, 648, 720, 721, 789, 790, 801, 802, 888, 889, 890, 891, 892, 893, 896, 897, 898, 905,
   1001, 1002, 1003, 1004, 1007, 1008, 1009, 1010, 1014, 1015, 1016, 1017,
   1020, 1021, 1022, 1023, 1024, 1025
 ]);
+// Formes bloquées alors que l'espèce, elle, se chasse : oiseaux de Galar, Pichu Troizépi, Amphinobi Synergie, Floette Éternelle,
+// Prismillon Motif Poké Ball et Ursaking Lune Vermeille.
+export const SHINY_LOCKED_KEYS = new Set(['144-galar', '145-galar', '146-galar', 'v-pichu-spiky-eared', 'v-greninja-battle-bond',
+  'v-floette-eternal', 'v-vivillon-poke-ball', 'v-ursaluna-bloodmoon']);
 
 // Natures (noms français), pour les détails d'une capture.
 export const NATURES = ['Assuré', 'Bizarre', 'Brave', 'Calme', 'Discret', 'Docile', 'Doux', 'Foufou', 'Gentil', 'Hardi', 'Jovial',

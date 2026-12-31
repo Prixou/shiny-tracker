@@ -196,7 +196,7 @@ describe('transfert vers Pokémon HOME', () => {
   const after = BANK_DEADLINE + 86400000;
   it('Switch : oui ; 3DS/DS : via la Banque jusqu\'à la fermeture', () => {
     expect(homeTransfer('sv', before)).toBe('oui');
-    expect(homeTransfer('xy', before)).toMatch(/^oui, via Pokémon Banque jusqu'au 25 février 2027/);
+    expect(homeTransfer('xy', before)).toMatch(/^oui, via la Banque Pokémon jusqu'au 25 février 2027/);
     expect(homeTransfer('xy', after)).toMatch(/^non/);
     expect(homeTransfer('gsc', before)).toMatch(/Banque/);
     expect(homeTransfer('frlg', after)).toMatch(/version Switch.*plus possible/);
@@ -214,7 +214,11 @@ describe('mise en forme', () => {
 
   it('taux, pourcentages, durées et recherche', () => {
     expect(fmtOdds(511.6)).toBe('1/512');
-    expect(fmtPercent(0.0004)).toBe('< 0,1 %');
+    // Taux très élevés (Ultra-Brèches) : une décimale, sinon 1/2,8 et 1/3,4 seraient tous deux « 1/3 ».
+    expect(fmtOdds(2.78)).toBe('1/2,8');
+    expect(fmtOdds(1)).toBe('1/1');
+    expect(fmtOdds(12.4)).toBe('1/12');
+    expect(fmtPercent(0.0004)).toBe('<\u00a00,1\u00a0%');
     expect(formatDuration(3_725_000)).toBe('1:02:05');
     expect(formatDuration(3_725_000, { short: true })).toBe('1 h 02');
     expect(normalize('  Électhor’s ')).toBe('electhor s');

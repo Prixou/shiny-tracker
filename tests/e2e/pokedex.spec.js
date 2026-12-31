@@ -23,8 +23,8 @@ test('Pokédex : filtre par région, fermeture par le bouton retour', async ({ p
 
 test('Fiche Pokémon : meilleures options et chasse pré-réglée', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Rechercher un Pokémon').fill('Ponchiot');
-  await page.getByRole('button', { name: /^Ponchiot, / }).first().click();
+  await page.getByLabel('Rechercher un Pokémon').fill('Évoli');
+  await page.getByRole('button', { name: /^Évoli, / }).first().click();
   const best = page.getByRole('dialog').locator('section', { hasText: 'Meilleures options shiny' });
   await expect(best).toContainText('Poké Radar');
   await best.getByRole('button', { name: 'Chasser avec ces réglages' }).first().click();

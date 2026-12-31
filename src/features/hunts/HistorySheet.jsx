@@ -3,8 +3,8 @@ import { History, RotateCcw, Trash2 } from 'lucide-react';
 import { useActions } from '../../state/StoreProvider.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { luckRatio, shortMethodName, unitOf } from '../../data/methods.js';
-import { huntChance, huntTotal } from '../../domain/hunt.js';
+import { shortMethodName, unitOf } from '../../data/methods.js';
+import { huntLuck, huntTotal } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { countOf, formatDate, formatDuration, isoFromTimestamp } from '../../lib/format.js';
 import { Sheet, Sprite } from '../../ui/index.js';
@@ -21,7 +21,7 @@ export default function HistorySheet({ open, onClose, hunts }) {
           {hunts.map(h => {
             const p = getPokemon(h.targetId);
             const total = huntTotal(h);
-            const luck = getLuckTier(total > 0 ? luckRatio(huntChance(h)) : null);
+            const luck = getLuckTier(huntLuck(h));
             return (
               <div key={h.id} className="flex items-center gap-3 p-2 pr-1 rounded-2xl bg-slate-950 border border-slate-800">
                 <Sprite pokemon={p} className="w-12 h-12" />

@@ -88,14 +88,24 @@ export const hasCharm = (settings, gameId) => {
   return own ?? !!settings?.charm;
 };
 
+/** @type {WeakMap<Partial<Settings>, BestOptionsPrefs>} */
+const prefsOf = new WeakMap();
 /**
- * Préférences passées au calcul des meilleures options.
+ * Préférences passées au calcul des meilleures options. Mêmes réglages : même objet, pour que les écrans partagent
+ * les options déjà calculées (bestOptions.js).
  * @param {Partial<Settings> | null | undefined} settings
  * @returns {BestOptionsPrefs}
  */
-export const bestOptionsPrefs = settings => ({
-  owns: gameId => ownsGame(settings, gameId),
-  // Sans réglage pour ce jeu, on montre le meilleur taux atteignable (Charme compris).
-  charmFor: gameId => settings?.charmGames?.[gameId] ?? true,
-  hidden: new Set(settings?.hiddenMethods || [])
-});
+export function bestOptionsPrefs(settings) {
+  const known = settings && prefsOf.get(settings);
+  if (known) return known;
+  const mine = myGamesSet(settings);
+  const prefs = {
+    owns: gameId => !mine || mine.has(gameId),
+    // « Mes jeux » rempli : le Charme que tu as vraiment, comme pour une nouvelle chasse. Sinon : le meilleur taux atteignable.
+    charmFor: gameId => (mine ? hasCharm(settings, gameId) : settings?.charmGames?.[gameId] ?? true),
+    hidden: new Set(settings?.hiddenMethods || [])
+  };
+  if (settings) prefsOf.set(settings, prefs);
+  return prefs;
+}

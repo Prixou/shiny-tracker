@@ -1,20 +1,58 @@
 // Mise en forme des nombres, taux, durées et dates (affichage en français).
 
+/** Espace insécable : « 50 % » ou « 4 h » ne se coupent jamais en fin de ligne. */
+export const NBSP = '\u00a0';
+
+/**
+ * Pose les espaces insécables du français, devant « : ; ! ? % » » et après « « », pour qu'un signe
+ * ne passe jamais seul à la ligne. Dans le JSX, écrire directement `&nbsp;`.
+ * @param {string} text
+ * @returns {string}
+ */
+export const frSpaces = text => text.replace(/ (?=[:;!?%»])/g, NBSP).replace(/« /g, `«${NBSP}`);
+/**
+ * Pose ces espaces dans les champs de texte d'une ligne de table : la table s'écrit alors avec des espaces ordinaires.
+ * @template {object} T
+ * @param {T} row
+ * @param {...(keyof T & string)} fields
+ * @returns {T}
+ */
+export function frFields(row, ...fields) {
+  const out = { ...row };
+  for (const f of fields) {
+    const text = out[f];
+    if (typeof text === 'string') out[f] = /** @type {any} */ (frSpaces(text));
+  }
+  return out;
+}
+
+/**
+ * Mot accordé au nombre, 0 et 1 au singulier : « 1 Pokémon possible », « 12 Pokémon possibles ».
+ * @param {number} n
+ * @param {string} one
+ * @param {string} many
+ * @returns {string}
+ */
+export const plural = (n, one, many) => (n >= 2 ? many : one);
+
 export const fmtNumber = n => new Intl.NumberFormat('fr-FR').format(Math.round(n || 0));
 
 /** Unité accordée : « 1 reset », « 96 resets ». */
 export const unitFor = (n, unit = 'rencontres') => (n > 1 ? unit : unit.replace(/s$/, ''));
 export const countOf = (n, unit = 'rencontres') => `${fmtNumber(n)} ${unitFor(n, unit)}`;
+/** « de » devant une unité, élidé s'il le faut : « de resets », « d'œufs ». */
+export const ofUnit = unit => (/^[aàâæeéèêiîoôœu]/i.test(unit) ? `d'${unit}` : `de ${unit}`);
 
-export const fmtOdds = odds => `1/${Math.round(odds || 0)}`;
+/** Taux « 1/512 » ; avec une décimale quand il est très élevé (« 1/2,8 »). */
+export const fmtOdds = odds => `1/${odds > 1 && odds < 10 ? (Math.round(odds * 10) / 10).toLocaleString('fr-FR') : Math.round(odds || 0)}`;
 
-export const fmtRatio = r => (r > 0 && r < 0.01 ? '< 0,01×' : `${r.toFixed(2).replace('.', ',')}×`);
+export const fmtRatio = r => (r > 0 && r < 0.01 ? `<${NBSP}0,01×` : `${r.toFixed(2).replace('.', ',')}×`);
 
 export const fmtPercent = (p, digits = 1) => {
   const v = p * 100;
-  if (v > 0 && v < 0.1) return '< 0,1 %';
-  if (v > 99.9 && v < 100) return '> 99,9 %';
-  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 })} %`;
+  if (v > 0 && v < 0.1) return `<${NBSP}0,1${NBSP}%`;
+  if (v > 99.9 && v < 100) return `>${NBSP}99,9${NBSP}%`;
+  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 })}${NBSP}%`;
 };
 
 export const padId = id => `#${String(id).padStart(4, '0')}`;

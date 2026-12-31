@@ -1,0 +1,68 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { loadEncounters } from '../../src/services/encounters.js';
+import { getPokemon } from '../../src/data/pokedex.js';
+import { GAME_BY_ID } from '../../src/data/games.js';
+import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
+import { alwaysShiny, GUARANTEED, neverShiny } from '../../src/data/fixed.js';
+import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
+
+let data;
+beforeAll(async () => { data = await loadEncounters(); });
+const at = (key, game) => placesOf(data, getPokemon(key))[game] || [];
+
+describe('lieux de rencontre', () => {
+  it('une forme régionale a ses propres lieux, une variante ceux de son espèce', () => {
+    expect(placeKey(getPokemon('19-alola'))).toBe('19-alola');
+    const variant = getPokemon('592-f');
+    expect(placeKey(variant)).toBe('592');
+    expect(at('19-alola', 'usum').length).toBeGreaterThan(0);
+    expect(at('19', 'usum')).toEqual([]);
+    expect(at('25', 'inconnu')).toEqual([]);
+    expect(placesOf(null, getPokemon('25'))).toEqual({});
+  });
+
+  it('chaque ligne a un jeu, un lieu et un mode connus, avec des niveaux cohérents', () => {
+    const rows = Object.entries(data.encounters).flatMap(([key, list]) => list.map(r => [key, ...r]));
+    expect(rows.length).toBeGreaterThan(20000);
+    const wrong = rows.filter(([key, g, loc, m, min, max, , bits]) => {
+      const versions = GAME_BY_ID[data.games[g]]?.versions?.length || 1;
+      return !getPokemon(key) || !GAME_BY_ID[data.games[g]] || !data.locations[loc] || !METHOD_NAMES[data.methods[m]]
+        || !(min >= 1 && max >= min && max <= 100) || (bits || 0) >= 1 << versions;
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
+  });
+
+  it('versions : seulement quand elles ne sont pas toutes concernées', () => {
+    expect(versionNames('letsgo', 1)).toEqual(['Let\'s Go Pikachu']);
+    expect(versionNames('letsgo', 3)).toBeNull();
+    expect(versionNames('letsgo', 0)).toBeNull();
+    expect(versionNames('pla', 1)).toBeNull(); // une seule version
+    expect(versionsOf('letsgo', at('52', 'letsgo'))).toEqual(['Let\'s Go Évoli']); // Miaouss
+    expect(versionsOf('letsgo', at('16', 'letsgo'))).toBeNull(); // Roucool
+  });
+
+  it('noms de lieux sans doublon, avec la version quand elle change d\'un lieu à l\'autre', () => {
+    expect(placeNames('dpp', at('185', 'dpp'))).toEqual(['Route 214 (Perle)', 'Route 221']); // Simularbre
+    const names = placeNames('sv', at('194-paldea', 'sv'));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('jamais shiny : échanges, Pokémon d\'un autre Dresseur, rencontres bloquées', () => {
+    expect(canShine('gsc', 'npc-trade', '95')).toBe(false);
+    expect(canShine('b2w2', 'hidden-grotto', '133')).toBe(false);
+    expect(neverShiny('gsc', 'gift', '21')).toBe(true); // Piafabec de Kenya
+    expect(neverShiny('hgss', 'static', '483')).toBe(true);
+    expect(canShine('hgss', 'static', '249')).toBe(true);
+    expect(neverShiny('swsh', 'gift', '810')).toBe(true); // tous les cadeaux de Galar
+  });
+
+  it('toujours shiny : le Léviator rouge au Lac Colère, pas ceux qu\'on y pêche', () => {
+    expect(alwaysShiny('hgss', 'static', '130', 'Lac Colère')).toBe(true);
+    expect(alwaysShiny('hgss', 'super-rod', '130', 'Lac Colère')).toBe(false);
+    for (const g of GUARANTEED) {
+      expect(getPokemon(g.key), g.key).toBeTruthy();
+      expect(GAME_BY_ID[g.game], g.game).toBeTruthy();
+      if (g.version != null) expect(GAME_BY_ID[g.game].versions[g.version]).toBeTruthy();
+    }
+  });
+});

@@ -23,7 +23,7 @@ describe('compteur aux écouteurs', () => {
     const hunt = { ...createHunt({ targetId: '133', game: 'sv', method: 'sv_wild' }), count: 1234 };
     const info = remoteInfo(hunt);
     expect(info.title).toBe(`Évoli · ${fmtNumber(1234)}`); // espace fine insécable du français
-    expect(info.artist).toMatch(/^1\/\d+ · \d+(,\d)? % de chance cumulée$/);
+    expect(info.artist).toMatch(/^1\/\d+ · \d+(,\d)?\u00a0% de chance cumulée$/);
     expect(info.image).toMatch(/133\.png$/);
   });
 });

@@ -1,6 +1,7 @@
 import raw from './pokedex.json';
 import { REGIONAL_FORMS } from './forms.js';
-import { SPRITES, STARTER_IDS, SHINY_LOCKED_IDS, regionForId, genForId } from './constants.js';
+import { FORM_PARENTS } from './evolutions.js';
+import { REGION_BY_ID, SPRITES, STARTER_IDS, SHINY_LOCKED_IDS, SHINY_LOCKED_KEYS, regionForId, genForId } from './constants.js';
 import { GAMES, GAME_BY_ID, MEGA_GAMES, GMAX_GAMES } from './games.js';
 import { normalize } from '../lib/text.js';
 
@@ -30,7 +31,10 @@ import { normalize } from '../lib/text.js';
  * @property {string} search Texte de recherche normalisé.
  */
 
-/** @typedef {{ id: number, n: string, e: string, t: string[], g?: number, l?: number, m?: number, b?: number, ne?: number }} RawSpecies */
+/**
+ * Espèce de pokedex.json : `g` femelle différente, `l` légendaire, `m` fabuleux, `b` bébé, `ne` ne se reproduit pas, `f` pré-évolution.
+ * @typedef {{ id: number, n: string, e: string, t: string[], g?: number, l?: number, m?: number, b?: number, ne?: number, f?: number }} RawSpecies
+ */
 /** @type {Map<number, RawSpecies>} */
 const speciesById = new Map(raw.species.map(s => [s.id, s]));
 
@@ -48,7 +52,7 @@ const build = (base, extra) => {
     isMythical: !!extra.m,
     isBaby: !!extra.b,
     canBreed: !extra.ne && !extra.l && !extra.m,
-    isShinyLocked: SHINY_LOCKED_IDS.has(base.baseId)
+    isShinyLocked: SHINY_LOCKED_IDS.has(base.baseId) || SHINY_LOCKED_KEYS.has(base.key)
   };
   p.search = searchText(p);
   return p;
@@ -61,7 +65,15 @@ const species = raw.species.map(s => build({
   isForm: false, isVariant: false
 }, s));
 
-/** @type {Map<string, { id: string, p?: number, t?: string[] }>} */
+// Nom officiel anglais des formes régionales : « Alolan Raichu », « Paldean Tauros (Blaze Breed) ».
+const ENGLISH_REGION = { alola: 'Alolan', galar: 'Galarian', hisui: 'Hisuian', paldea: 'Paldean' };
+const ENGLISH_BREED = { combat: 'Combat Breed', blaze: 'Blaze Breed', aqua: 'Aqua Breed' };
+const englishForm = (f, base) => {
+  const breed = ENGLISH_BREED[f.id.split('-')[2]];
+  return `${ENGLISH_REGION[f.region]} ${base.e || ''}${breed ? ` (${breed})` : ''}`;
+};
+
+/** @type {Map<string, { id: string, p?: number, t?: string[], g?: string[] }>} */
 const formData = new Map(raw.forms.map(f => [f.id, f]));
 const forms = REGIONAL_FORMS.map(f => {
   const data = formData.get(f.id) || { id: f.id };
@@ -69,8 +81,8 @@ const forms = REGIONAL_FORMS.map(f => {
   const base = speciesById.get(f.baseId) || {};
   return build({
     key: f.id, id: f.baseId, baseId: f.baseId, pokeId: data.p || f.baseId,
-    name: f.name, enName: `${base.e || ''} ${f.region}`, types: data.t || base.t || [],
-    region: f.region, gen: genForId(f.baseId),
+    name: f.name, enName: englishForm(f, base), types: data.t || base.t || [],
+    region: f.region, gen: REGION_BY_ID[f.region].gen,
     isForm: true, isVariant: false
   }, base);
 });
@@ -105,18 +117,40 @@ export const POKEMON_BY_KEY = new Map(POKEDEX.map(p => [p.key, p]));
 /** @returns {Pokemon | undefined} */
 export const getPokemon = key => POKEMON_BY_KEY.get(String(key));
 
-// Disponibilité par jeu d'après les Pokédex régionaux.
-const DEX_SETS = Object.fromEntries(GAMES.map(g => [g.id, g.dexes
-  ? new Set([...g.dexes.flatMap(d => raw.dexes?.[d] || []), ...(g.extra || [])])
-  : null]));
+/**
+ * Clé de la pré-évolution directe (null : aucune).
+ * @param {string} key Espèce ou forme régionale.
+ * @returns {string | null}
+ */
+export function parentKeyOf(key) {
+  if (FORM_PARENTS[key]) return FORM_PARENTS[key];
+  const parent = speciesById.get(Number(key))?.f;
+  return parent ? String(parent) : null;
+}
 
+// Pokémon de chaque jeu : son Pokédex, plus ceux qu'on y obtient sans qu'ils y figurent (pokedex.json, `extra`).
+const extra = /** @type {Record<string, number[]>} */ (raw.extra);
+const DEX_SETS = Object.fromEntries(GAMES.map(g => [g.id, g.dexes
+  ? new Set([...g.dexes.flatMap(d => raw.dexes?.[d] || []), ...(extra[g.id] || [])])
+  : null]));
+// Espèces dont seule la forme régionale existe dans le jeu.
+const REPLACED_SETS = Object.fromEntries(Object.entries(raw.replaced).map(([g, ids]) => [g, new Set(ids)]));
+
+/**
+ * Le Pokémon peut-il s'obtenir dans ce jeu (capture, œuf, évolution ou cadeau), sans transfert ?
+ * @param {Pokemon} p
+ * @param {string | null} [gameId] null ou 'all' : vrai.
+ * @returns {boolean}
+ */
 export function isAvailableIn(p, gameId) {
   if (!gameId || gameId === 'all') return true;
   const game = GAME_BY_ID[gameId];
   if (!game) return true;
   const set = DEX_SETS[gameId];
   if (set && !set.has(p.baseId)) return false;
-  if (p.isForm) return game.forms.includes(p.region);
+  // Champions, GO : pas de lieux connus, on se fie à la région de la forme.
+  if (p.isForm) return !set || gameId === 'champions' ? game.forms.includes(p.region) : !!formData.get(p.key)?.g?.includes(gameId);
+  if (REPLACED_SETS[gameId]?.has(p.baseId)) return false;
   if (p.variantKind === 'mega') return MEGA_GAMES.includes(gameId);
   if (p.variantKind === 'gmax') return GMAX_GAMES.includes(gameId);
   return true;

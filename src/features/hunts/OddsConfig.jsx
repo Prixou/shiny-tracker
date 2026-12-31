@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { gameMethods, METHOD_BY_ID, charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/methods.js';
+import { gameMethods, METHOD_BY_ID, methodOptions, charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/methods.js';
 import { fmtOdds } from '../../lib/format.js';
 import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
 
@@ -15,6 +15,8 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
   const dynamic = isDynamic(ctx);
   const opts = value.opts || {};
   const setOpt = (id, v) => onChange({ opts: { ...opts, [id]: v } });
+  const options = methodOptions(game.id, method.id);
+  const withCharm = charmAvailable(game.id, method.id, opts);
 
   const changeGame = id => {
     const ms = gameMethods(id);
@@ -36,17 +38,17 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
         </select>
       </Field>
 
-      {(method.options?.length > 0 || charmAvailable(game.id, method.id)) && (
+      {(options.length > 0 || withCharm) && (
         <div className="card px-4 py-1 divide-y divide-slate-800">
-          {charmAvailable(game.id, method.id) && (
+          {withCharm && (
             <Toggle checked={!!value.charm} onChange={charm => onChange({ charm })} label="Charme Chroma" desc={`+${game.charm} tirage${game.charm > 1 ? 's' : ''} shiny dans ce jeu`} />
           )}
-          {method.options?.map(o => o.type === 'toggle' ? (
+          {options.map(o => o.type === 'toggle' ? (
             <Toggle key={o.id} checked={!!opts[o.id]} onChange={v => setOpt(o.id, v)} label={o.label} />
           ) : (
             <div key={o.id} className="py-3 space-y-2">
               <div className="text-sm font-bold text-slate-100">{o.label}</div>
-              <div className="flex gap-1.5">
+              <div className={o.values.length > 4 ? 'grid grid-cols-3 gap-1.5' : 'flex gap-1.5'}>
                 {o.values.map(([v, label]) => (
                   <button key={v} type="button" onClick={() => setOpt(o.id, v)} aria-pressed={(opts[o.id] ?? o.default ?? 0) === v}
                     className={`flex-1 min-h-10 rounded-xl border text-xs font-bold ${(opts[o.id] ?? o.default ?? 0) === v ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>

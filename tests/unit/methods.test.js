@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   activeOptions, averageEncounters, chainText, charmAvailable, cumulativeChance, encountersFor, gameMethods, isDynamic, luckRatio,
-  METHODS, migrateMethod, nextTier, oddsAt, oddsContext, shortMethodName, unitOf
+  METHOD_BY_ID, METHODS, methodOptions, migrateMethod, nextTier, oddsAt, oddsContext, shortMethodName, unitOf
 } from '../../src/data/methods.js';
+import { GAMES } from '../../src/data/games.js';
 
 // Taux publiés (Serebii, Bulbapedia, Rotom Labs…). Les guides divisent souvent simplement (4096 / 5 = 819)
 // alors que l'app calcule la probabilité exacte (819,6) : on tolère ±1 sur le dénominateur.
@@ -25,6 +26,16 @@ describe('taux de base par génération', () => {
   it('pas de Charme dans les jeux qui n\'en ont pas', () => {
     expect(charmAvailable('dpp', 'wild')).toBe(false);
     odds({ game: 'dpp', method: 'wild', charm: true }).toBe(8192);
+  });
+  it('Charme sans effet : cadeaux partout, rencontres fixes d\'EB, ÉV et Z-A, tout sauf les œufs dans DEPS', () => {
+    expect(charmAvailable('usum', 'reset')).toBe(true);
+    expect(charmAvailable('usum', 'reset', { gift: true })).toBe(false);
+    odds({ game: 'usum', method: 'reset', charm: true }).toBe(1366);
+    odds({ game: 'usum', method: 'reset', charm: true, opts: { gift: true } }).toBe(4096);
+    for (const game of ['swsh', 'sv', 'za']) odds({ game, method: 'reset', charm: true }).toBe(4096);
+    for (const method of ['radar', 'wild', 'reset', 'underground']) expect(charmAvailable('bdsp', method), method).toBe(false);
+    odds({ game: 'bdsp', method: 'masuda', charm: true }).toBe(512);
+    odds({ game: 'bdsp', method: 'wild', charm: true }).toBe(4096);
   });
 });
 
@@ -59,11 +70,13 @@ describe('Légendes Arceus et Z-A', () => {
     odds({ game: 'za', method: 'za_wild', charm: true, opts: { sparkling: 3 } }).toBe(586);
     odds({ game: 'za', method: 'za_fossil', charm: true }).toBe(4096);
   });
-  it('téléportation en boucle : plusieurs cibles par cycle', () => {
-    const one = oddsAt({ game: 'za', method: 'za_fasttravel', charm: true, opts: { sparkling: 3, spawns: 1 } });
-    const four = oddsAt({ game: 'za', method: 'za_fasttravel', charm: true, opts: { sparkling: 3, spawns: 4 } });
-    expect(Math.round(one)).toBe(586);
-    expect(four).toBeLessThan(one / 3.9);
+  it('téléportation en boucle : plusieurs cibles par cycle, sans donut (il n\'agit que dans Extra Illumis)', () => {
+    const one = oddsAt({ game: 'za', method: 'za_fasttravel', charm: true, opts: { spawns: 1 } });
+    const four = oddsAt({ game: 'za', method: 'za_fasttravel', charm: true, opts: { spawns: 4 } });
+    expect(Math.round(one)).toBe(1024);
+    expect(four).toBeCloseTo(one / 4, 0);
+    // Ancienne chasse enregistrée avec un donut : plus compté.
+    expect(oddsAt({ game: 'za', method: 'za_fasttravel', charm: true, opts: { sparkling: 3, spawns: 1 } })).toBe(one);
   });
 });
 
@@ -78,6 +91,25 @@ describe('méthodes à chaîne et reproduction', () => {
   it('Poké Radar à 40 : 1/200 en Gen 4, environ 1/99 ensuite', () => {
     odds({ game: 'dpp', method: 'radar' }, 40).toBe(200);
     odds({ game: 'xy', method: 'radar' }, 40).toBe(99);
+    odds({ game: 'bdsp', method: 'radar', charm: true }, 40).toBe(99);
+  });
+  it('Navi-Dex : selon le niveau de recherche', () => {
+    const at = (level, charm = false) => Math.round(raw({ game: 'oras', method: 'dexnav', charm, opts: { level } }));
+    // Moyennes sur une chaîne de 100, calculées à part (tirage de la génération d'une rencontre de ROSA).
+    for (const [level, plain, charm] of [[25, 1976, 718], [50, 1570, 580], [100, 971, 368], [200, 774, 296], [500, 594, 229], [999, 428, 166]]) {
+      expect([at(level), at(level, true)], `niveau ${level}`).toEqual([plain, charm]);
+    }
+    expect(at(undefined)).toBe(971); // chasse d'avant ce réglage : niveau 100
+  });
+  it('Ultra-Brèches : anneau et distance, sans Charme, plafonné à 5 000 années-lumière', () => {
+    const at = (ring, distance, charm = false) => 1 / raw({ game: 'usum', method: 'wormhole', charm, opts: { ring, distance } });
+    expect([1, 2, 3, 4].map(ring => Math.round(at(ring, 5000) * 100))).toEqual([1, 10, 19, 36]);
+    expect(at(4, 9000)).toBe(at(4, 5000));
+    expect(at(3, 5000, true)).toBe(at(3, 5000));
+  });
+  it('Grands Souterrains : chance doublée après 40 Taupiqueur', () => {
+    odds({ game: 'bdsp', method: 'underground' }).toBe(4096);
+    odds({ game: 'bdsp', method: 'underground', opts: { diglett: true } }).toBe(2048);
   });
   it('pêche à la chaîne, SOS, Combo Capture, Safari des Amis, Dynamax', () => {
     odds({ game: 'xy', method: 'chain_fishing' }, 20).toBe(100);
@@ -106,8 +138,13 @@ describe('probabilités cumulées', () => {
     expect(encountersFor(cfg, 0.5)).toBe(2839);
     expect(encountersFor(cfg, 0.9)).toBe(9431);
   });
-  it('ratio de chance de 1 au taux pile', () => {
-    expect(luckRatio(1 - Math.exp(-1))).toBeCloseTo(1, 10);
+  it('ratio de chance : 1 au taux pile, qui s\'additionne d\'une phase à l\'autre ; rien à mesurer pour un shiny assuré', () => {
+    const cfg = { game: 'sv', method: 'sv_wild', opts: {} };
+    expect(luckRatio(cfg, [4096])).toBeCloseTo(1, 3);
+    expect(luckRatio(cfg, [2048, 6144])).toBeCloseTo(2, 3);
+    // Chance si forte qu'elle s'arrondit à 100 % : le ratio reste juste (18 fois le taux, pas l'infini).
+    expect(luckRatio(cfg, [4096 * 40])).toBeCloseTo(40, 1);
+    expect(luckRatio({ game: 'other', method: 'event', opts: {} }, [1])).toBeNull();
   });
 });
 
@@ -149,10 +186,19 @@ describe('chaînes et libellés', () => {
     }
   });
 
+  it('options d\'une méthode, propres à certains jeux', () => {
+    expect(methodOptions('letsgo', 'wild').map(o => o.id)).toEqual(['lure']);
+    expect(methodOptions('sv', 'wild')).toEqual([]);
+    expect(methodOptions('usum', 'reset').map(o => o.id)).toEqual(['gift']);
+  });
+
   it('options actives et nom court', () => {
     expect(activeOptions(cfg('sv', 'sv_wild', { outbreak: true, sparkling: 3 }))).toEqual(expect.arrayContaining(['Apparition massive', 'Brillance Nv. 3']));
     expect(activeOptions(cfg('sv', 'sv_wild'))).toEqual([]);
     expect(shortMethodName('sv_wild')).not.toMatch(/\(ÉV\)/);
+    // Réglages par défaut (motif vif, 5 000 années-lumière) : rien à préciser.
+    expect(activeOptions(cfg('usum', 'wormhole', { ring: 4, distance: 5000 }))).toEqual([]);
+    expect(activeOptions(cfg('usum', 'wormhole', { ring: 3, distance: 2500 }))).toEqual(['Brèche 2 anneaux', 'Distance 2 500']);
     expect(shortMethodName('inconnue')).toBeTruthy();
   });
 });
@@ -161,6 +207,12 @@ describe('compatibilité', () => {
   it('anciennes méthodes migrées', () => {
     expect(migrateMethod('outbreak_sandwich')).toEqual({ method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } });
     expect(migrateMethod('inconnue').method).toBe('wild');
+  });
+  it('chaque méthode d\'un jeu existe, sans doublon', () => {
+    for (const g of GAMES) {
+      expect(new Set(g.methods).size, g.id).toBe(g.methods.length);
+      for (const m of g.methods) expect(METHOD_BY_ID[m], `${g.id} ${m}`).toBeTruthy();
+    }
   });
   it('la reproduction avec parent shiny (1/64) n\'est plus proposée', () => {
     expect(gameMethods('gsc').map(m => m.id)).not.toContain('gsc_breed');

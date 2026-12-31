@@ -4,6 +4,7 @@
 import { GAMES, GAME_BY_ID } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { MAIN_DEX } from '../data/pokedex.js';
+import { runSteps } from '../lib/steps.js';
 import { huntOptions } from './bestOptions.js';
 
 /**
@@ -15,18 +16,24 @@ import { huntOptions } from './bestOptions.js';
  * @property {Set<string>} keys Clés des Pokémon disponibles.
  */
 
-/** @type {WeakMap<EncounterData, { entries: HuntMethodEntry[], byId: Map<string, HuntMethodEntry> }>} */
+/** @typedef {{ entries: HuntMethodEntry[], byId: Map<string, HuntMethodEntry> }} HuntIndex */
+
+/** @type {WeakMap<EncounterData, HuntIndex>} */
 const cache = new WeakMap();
 
 /**
- * Index des méthodes de chasse (calculé une fois par jeu de données), du jeu le plus récent au plus ancien,
- * dans l'ordre des méthodes de chaque jeu.
+ * Index déjà calculé (undefined : pas encore).
  * @param {EncounterData} data
- * @returns {{ entries: HuntMethodEntry[], byId: Map<string, HuntMethodEntry> }}
  */
-export function huntMethodIndex(data) {
-  const hit = cache.get(data);
-  if (hit) return hit;
+export const knownHuntIndex = data => cache.get(data);
+
+/**
+ * Index des méthodes de chasse, un Pokémon par étape (calcul réparti par l'écran : lib/useSteps.js), puis gardé :
+ * du jeu le plus récent au plus ancien, dans l'ordre des méthodes de chaque jeu.
+ * @param {EncounterData} data
+ * @returns {Generator<void, HuntIndex>}
+ */
+export function* huntIndexSteps(data) {
   /** @type {Map<string, HuntMethodEntry>} */
   const byId = new Map();
   for (const p of MAIN_DEX) {
@@ -35,6 +42,7 @@ export function huntMethodIndex(data) {
       if (!byId.has(id)) byId.set(id, { id, game: o.game, method: o.cfg.method, keys: new Set() });
       byId.get(id).keys.add(p.key);
     }
+    yield;
   }
   const gameRank = new Map(GAMES.map((g, i) => [g.id, i]));
   const methodRank = e => GAME_BY_ID[e.game]?.methods.indexOf(e.method) ?? 99;
@@ -43,6 +51,13 @@ export function huntMethodIndex(data) {
   cache.set(data, index);
   return index;
 }
+
+/**
+ * Le même, d'une traite.
+ * @param {EncounterData} data
+ * @returns {HuntIndex}
+ */
+export const huntMethodIndex = data => cache.get(data) || runSteps(huntIndexSteps(data));
 
 /**
  * @param {string} game

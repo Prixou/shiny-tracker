@@ -4,11 +4,11 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { getPokemon } from '../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
-import { formKeysIn } from '../data/forms.js';
 import { encounterMethodName } from '../data/encounterMethods.js';
 import { collator } from '../lib/text.js';
 import { bestOptions } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';
+import { canShine, versionsOf } from './places.js';
 
 /**
  * Un Pokémon rencontré dans une zone.
@@ -18,6 +18,8 @@ import { defaultMethodFor } from './hunt.js';
  * @property {number} minLevel
  * @property {number} maxLevel
  * @property {number} chance Meilleure probabilité d'apparition connue (%), 0 si inconnue.
+ * @property {boolean} huntable Un shiny à soi y est possible (ni Shiny Lock, ni échange en jeu…).
+ * @property {string[] | null} versions Versions concernées (null : toutes).
  */
 
 /**
@@ -60,71 +62,64 @@ export function zonesOf(data, gameId) {
   if (!byGame) cache.set(data, (byGame = new Map()));
   if (byGame.has(gameId)) return byGame.get(gameId);
 
-  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number }>>} */
+  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, shine: boolean, rows: Array<{ versions: number }> }>>} */
   const places = new Map();
-  for (const [speciesId, rows] of Object.entries(data.encounters)) {
-    const keys = formKeysIn(Number(speciesId), gameId);
-    for (const [g, loc, m, min, max, chance] of rows) {
+  for (const [key, rows] of Object.entries(data.encounters)) {
+    for (const [g, loc, m, min, max, chance, versions] of rows) {
       if (data.games[g] !== gameId) continue;
       const name = data.locations[loc];
       if (!places.has(name)) places.set(name, new Map());
       const zone = places.get(name);
-      for (const key of keys) {
-        const e = zone.get(key) || { methods: new Set(), minLevel: min, maxLevel: max, chance: 0 };
-        e.methods.add(encounterMethodName(data.methods[m]));
-        e.minLevel = Math.min(e.minLevel, min);
-        e.maxLevel = Math.max(e.maxLevel, max);
-        e.chance = Math.max(e.chance, chance || 0);
-        zone.set(key, e);
-      }
+      const e = zone.get(key) || { methods: new Set(), minLevel: min, maxLevel: max, chance: 0, shine: false, rows: [] };
+      e.methods.add(encounterMethodName(data.methods[m]));
+      e.minLevel = Math.min(e.minLevel, min);
+      e.maxLevel = Math.max(e.maxLevel, max);
+      e.chance = Math.max(e.chance, chance || 0);
+      e.shine ||= canShine(gameId, data.methods[m], key);
+      e.rows.push({ versions: versions || 0 });
+      zone.set(key, e);
     }
   }
 
   const zones = [...places].map(([name, entries]) => ({
     name,
-    encounters: [...entries].map(([key, e]) => ({ p: getPokemon(key), methods: [...e.methods], minLevel: e.minLevel, maxLevel: e.maxLevel, chance: e.chance }))
-      .filter(e => e.p)
-      .sort((a, b) => a.p.id - b.p.id || a.p.key.localeCompare(b.p.key))
-  })).filter(z => z.encounters.length).sort((a, b) => collator.compare(a.name, b.name));
+    encounters: [...entries].map(([key, { methods, shine, rows, ...e }]) => {
+      const p = getPokemon(key);
+      return { ...e, p, methods: [...methods], huntable: shine && !isLockedIn(p, gameId), versions: versionsOf(gameId, rows) };
+    }).sort((x, y) => x.p.id - y.p.id || x.p.key.localeCompare(y.p.key))
+  })).sort((x, y) => collator.compare(x.name, y.name));
   byGame.set(gameId, zones);
   return zones;
 }
 
 /**
- * Un Pokémon de la zone manque-t-il (pas encore shiny, et chassable dans ce jeu) ?
+ * Un Pokémon de la zone manque-t-il (pas encore shiny, et chassable à cet endroit) ?
  * @param {ZoneEncounter} e
  * @param {Record<string, Catch>} shinies
- * @param {string} gameId
  */
-export const isMissingIn = (e, shinies, gameId) => !shinies[e.p.key] && !isLockedIn(e.p, gameId);
+export const isMissingHere = (e, shinies) => e.huntable && !shinies[e.p.key];
 
 /**
  * Progression d'une zone : shiny manquants (chassables ici) et déjà obtenus.
  * @param {Zone} zone
  * @param {Record<string, Catch>} shinies
- * @param {string} gameId
  * @returns {{ missing: number, caught: number, total: number }}
  */
-export function zoneProgress(zone, shinies, gameId) {
-  let missing = 0;
-  let caught = 0;
-  for (const e of zone.encounters) {
-    if (shinies[e.p.key]) caught++;
-    else if (!isLockedIn(e.p, gameId)) missing++;
-  }
-  return { missing, caught, total: zone.encounters.length };
-}
+export const zoneProgress = (zone, shinies) => ({
+  missing: zone.encounters.filter(e => isMissingHere(e, shinies)).length,
+  caught: zone.encounters.filter(e => shinies[e.p.key]).length,
+  total: zone.encounters.length
+});
 
 /**
  * Espèces manquantes trouvables dans au moins une zone du jeu.
  * @param {Zone[]} zones
  * @param {Record<string, Catch>} shinies
- * @param {string} gameId
  * @returns {number}
  */
-export function missingInGame(zones, shinies, gameId) {
+export function missingInGame(zones, shinies) {
   const keys = new Set();
-  for (const z of zones) for (const e of z.encounters) if (isMissingIn(e, shinies, gameId)) keys.add(e.p.key);
+  for (const z of zones) for (const e of z.encounters) if (isMissingHere(e, shinies)) keys.add(e.p.key);
   return keys.size;
 }
 
@@ -140,6 +135,8 @@ export function missingInGame(zones, shinies, gameId) {
  */
 export function huntConfigIn(p, gameId, data, prefs, charm) {
   const { main, others } = bestOptions(p, data, prefs);
-  const option = [...main, ...others].find(o => o.game === gameId);
+  const best = [...main, ...others].find(o => o.game === gameId);
+  // Le Pokémon lui-même est dans la zone : pas de détour par sa pré-évolution.
+  const option = best && [best, ...best.more].find(o => !o.via);
   return option ? option.cfg : { game: gameId, method: defaultMethodFor(gameId), opts: {}, charm };
 }

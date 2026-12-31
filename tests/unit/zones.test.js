@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { gamesWithZones, zonesOf, zoneProgress, missingInGame, isMissingIn, canHuntIn } from '../../src/domain/zones.js';
+import { gamesWithZones, huntConfigIn, zonesOf, zoneProgress, missingInGame, isMissingHere, canHuntIn } from '../../src/domain/zones.js';
 import { replaceableProvisionals, hasOwnCopy } from '../../src/domain/provisional.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { formKeysIn } from '../../src/data/forms.js';
+import { getPokemon } from '../../src/data/pokedex.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
@@ -38,24 +38,40 @@ describe('explorateur par zones', () => {
   });
 
   it('affiche la forme régionale dans les jeux qui la remplacent', () => {
-    expect(formKeysIn(19, 'sm')).toEqual(['19-alola']);
-    expect(formKeysIn(128, 'sv')).toEqual(['128-paldea-combat', '128-paldea-blaze', '128-paldea-aqua']);
-    expect(formKeysIn(19, 'xy')).toEqual(['19']);
     const usumKeys = zonesOf(data, 'usum').flatMap(keys);
     expect(usumKeys).toContain('19-alola'); // Rattata d'Alola dans Ultra-Soleil / Ultra-Lune
     expect(usumKeys).not.toContain('19');
     expect(zonesOf(data, 'xy').flatMap(keys)).not.toContain('19-alola');
+    // Les trois Tauros de Paldea sont chacun à leur place.
+    const svKeys = zonesOf(data, 'sv').flatMap(keys);
+    for (const key of ['128-paldea-combat', '128-paldea-blaze', '128-paldea-aqua']) expect(svKeys).toContain(key);
+  });
+
+  it('un Pokémon qu\'on ne peut pas y avoir shiny ne compte pas dans les manquants', () => {
+    // Shiny Lock : Mewtwo de X / Y.
+    const cave = zonesOf(data, 'xy').find(z => z.encounters.some(e => e.p.key === '150'));
+    expect(cave.encounters.find(e => e.p.key === '150').huntable).toBe(false);
+    // Échange avec un personnage : Rattata d'Alola de Let's Go porte l'ID d'un autre.
+    const trade = zonesOf(data, 'letsgo').flatMap(z => z.encounters).find(e => e.p.key === '19-alola');
+    expect(trade.huntable).toBe(false);
+    expect(isMissingHere(trade, {})).toBe(false);
+  });
+
+  it('chasse proposée dans la zone : le Pokémon lui-même, pas sa pré-évolution', () => {
+    const cfg = huntConfigIn(getPokemon('149'), 'usum', data, {}, true);
+    expect(cfg.game).toBe('usum');
+    expect(cfg.method).not.toBe('sos'); // les appels à l'aide sont ceux de Draco
   });
 
   it('compte les shiny manquants (hors Shiny Lock) par zone et pour le jeu', () => {
     const route1 = zone('frlg', 'Route 1');
     const shinies = latestByKey([createCatch('16', {}, DEFAULT_SETTINGS)]);
-    const progress = zoneProgress(route1, shinies, 'frlg');
+    const progress = zoneProgress(route1, shinies);
     expect(progress.caught).toBe(1);
     expect(progress.missing).toBe(progress.total - 1);
-    expect(isMissingIn(route1.encounters.find(e => e.p.key === '16'), shinies, 'frlg')).toBe(false);
+    expect(isMissingHere(route1.encounters.find(e => e.p.key === '16'), shinies)).toBe(false);
     const zones = zonesOf(data, 'frlg');
-    expect(missingInGame(zones, shinies, 'frlg')).toBe(missingInGame(zones, {}, 'frlg') - 1);
+    expect(missingInGame(zones, shinies)).toBe(missingInGame(zones, {}) - 1);
   });
 
   it('calcule chaque jeu une seule fois', () => {

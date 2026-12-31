@@ -1,0 +1,90 @@
+// Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), ou shiny à coup sûr.
+// D'après les tables de PKHeX. Les espèces toujours bloquées dans un jeu sont dans games.js (GAME_LOCKS).
+
+/**
+ * Lignes à ne jamais chasser, alors que l'espèce se trouve autrement dans le jeu : jeu → mode de rencontre → clés
+ * (« * » : toutes celles de ce mode).
+ * @type {Record<string, Record<string, string[] | '*'>>}
+ */
+const NEVER_SHINY = {
+  // Piafabec et Caratroc : offerts par un autre Dresseur, à son nom et à son ID.
+  gsc: { gift: ['21', '213'] },
+  hgss: { gift: ['21', '213'], static: ['483', '484', '487'] },
+  // Tickets distribués à l'époque (Lugia, Ho-Oh, Latias et Latios de l'Île du Sud).
+  rse: { static: ['249', '250', '380', '381'] },
+  bw: { gift: ['570'], static: ['571'] },
+  b2w2: { gift: ['133', '570', '585'] },
+  xy: { static: ['143'], gift: ['448'] },
+  oras: { gift: ['25'] },
+  sm: { static: ['746'] },
+  usum: {
+    static: ['92', '97', '101', '127', '425', '592', '760', '769'],
+    gift: ['20-alola', '105-alola', '735', '738', '743', '752', '754', '758', '777', '778', '784']
+  },
+  letsgo: { gift: ['25', '133'] },
+  swsh: { gift: '*', 'gift-egg': '*', static: ['79-galar'] }
+};
+
+/**
+ * Cette rencontre est-elle toujours non shiny ?
+ * @param {string} gameId
+ * @param {string} mode
+ * @param {string} key
+ * @returns {boolean}
+ */
+export const neverShiny = (gameId, mode, key) => {
+  const keys = NEVER_SHINY[gameId]?.[mode];
+  return keys === '*' || !!keys?.includes(key);
+};
+
+/**
+ * Shiny assuré : un seul exemplaire par partie, toujours chromatique et à ton ID.
+ * @typedef {object} GuaranteedShiny
+ * @property {string} key
+ * @property {string} game
+ * @property {number} [version] Rang de la version (absent : toutes).
+ * @property {string} place
+ * @property {string} how Comment l'obtenir.
+ */
+
+/** @type {GuaranteedShiny[]} */
+export const GUARANTEED = [
+  { key: '130', game: 'gsc', place: 'Lac Colère', how: 'Le Léviator rouge du Lac Colère (histoire). Le vaincre ne suffit pas : capture-le.' },
+  { key: '130', game: 'hgss', place: 'Lac Colère', how: 'Le Léviator rouge du Lac Colère (histoire). Le vaincre ne suffit pas : capture-le.' },
+  { key: '147', game: 'b2w2', version: 1, place: 'Amaillide', how: 'Offert par Guajava chez Goyah, à Amaillide, après l\'avoir battu dans la Forêt Blanche.' },
+  { key: '443', game: 'b2w2', version: 0, place: 'Amaillide', how: 'Offert par Guajava chez Goyah, à Amaillide, après l\'avoir battu dans la Ville Noire.' },
+  { key: '612', game: 'b2w2', place: 'Réserve Naturelle', how: 'Vois tous les Pokémon du Pokédex d\'Unys (sauf Victini, Keldeo, Meloetta et Genesect) : Keteleeria te donne le Permis de la Réserve Naturelle, où l\'avion de Parsemille t\'emmène.' },
+  { key: '77', game: 'pla', place: 'Val Ferrache', how: 'Mission secondaire 19 « Un étrange Ponyta » (Yota), après le premier Pokémon noble.' },
+  { key: '179', game: 'za', place: 'Zone sauvage nº 1', how: 'Mission secondaire nº 17 « Un Wattouat chromatique... ? » (Molly), après la mission principale 8.' },
+  { key: '446', game: 'sv', place: 'Septemplion', how: 'Le Masque Turquoise : termine toutes les vagues de la Chasse aux Monstres en difficile, puis reparle à l\'accueil.' }
+];
+/**
+ * Cette rencontre fixe (ou ce cadeau) est-elle le shiny assuré ? Rien à chasser : il est toujours chromatique.
+ * @param {string} gameId
+ * @param {string} mode
+ * @param {string} key
+ * @param {string} place
+ * @returns {boolean}
+ */
+export const alwaysShiny = (gameId, mode, key, place) => (mode === 'static' || mode === 'gift')
+  && GUARANTEED.some(g => g.key === key && g.game === gameId && g.place === place);
+
+/**
+ * Pokémon ordinaires des Ultra-Brèches d'Ultra-Soleil / Ultra-Lune, par couleur de brèche : l'un des cinq, au hasard.
+ * (Les légendaires et Ultra-Chimères s'y chassent en Soft Reset.)
+ * @type {Record<string, string[]>}
+ */
+export const WORMHOLES = {
+  rouge: ['277', '334', '469', '561', '581'],
+  jaune: ['219', '308', '450', '460', '558'],
+  verte: ['274', '326', '452', '531', '695'],
+  bleue: ['195', '271', '419', '618', '689']
+};
+/** Couleur de la brèche qui mène à ce Pokémon (undefined : aucune). @param {string} key @returns {string | undefined} */
+export const wormholeColor = key => Object.keys(WORMHOLES).find(color => WORMHOLES[color].includes(key));
+
+/**
+ * L'Œuf Bizarre de la Pension dans Cristal : l'espèce et le chromatisme sont tirés ensemble. Taux (1/x) par bébé.
+ * @type {Record<string, number>}
+ */
+export const ODD_EGG = { 172: 100, 173: 100 / 3, 174: 100 / 3, 236: 100, 238: 50, 239: 50, 240: 50 };

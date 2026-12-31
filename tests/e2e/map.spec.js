@@ -39,9 +39,9 @@ test('Fiche : un lieu de « Où le trouver » ouvre la zone', async ({ page }) =
   await page.goto('/');
   await page.getByLabel('Rechercher un Pokémon').fill('Rattata');
   await page.getByRole('button', { name: /^Rattata, / }).first().click();
-  const sheet = page.getByRole('dialog').first();
-  await sheet.getByRole('button', { name: /Rouge Feu \/ Vert Feuille/ }).click();
-  await sheet.getByRole('button', { name: /^Route 1 / }).first().click();
+  const places = page.getByRole('dialog').first().locator('section', { hasText: 'Où le trouver' });
+  await places.getByRole('button', { name: /Rouge Feu \/ Vert Feuille/ }).click();
+  await places.getByRole('button', { name: /^Route 1 / }).first().click();
   await expect(page.getByRole('dialog', { name: 'Route 1' })).toBeVisible();
   await page.goBack(); // le bouton retour ferme la zone, la fiche reste ouverte
   await expect(page.getByRole('dialog', { name: 'Route 1' })).toHaveCount(0);
