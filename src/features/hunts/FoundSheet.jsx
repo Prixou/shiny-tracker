@@ -32,7 +32,7 @@ export default function FoundSheet({ open, onClose, hunt, onFound }) {
     const c = finishHunt(hunt.id, details);
     feedback.success();
     onClose();
-    if (c) onFound({ pokemon: p, ratio: c.luck, count: countOf(c.count, unitOf(hunt)) });
+    if (c) onFound({ id: c.id, pokemon: p, ratio: c.luck, count: countOf(c.count, unitOf(hunt)) });
   };
   return (
     <Sheet open onClose={onClose} title={`${p?.name} shiny\u00a0!`} subtitle={`${countOf(huntTotal(hunt), unitOf(hunt))} · ${fmtOdds(huntOdds(hunt))}`}

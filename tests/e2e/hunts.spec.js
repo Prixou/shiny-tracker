@@ -59,6 +59,25 @@ const running = extra => ({
   startedAt: null, status: 'active', createdAt: 1, updatedAt: 2, finishedAt: null, notes: '', ...extra
 });
 
+test('« Annuler » pendant « Félicitations ! » : l\'écran se ferme avec la capture, et « Rétablir » ne le rouvre pas', async ({ page, seed }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Shiny trouvé !' }).click();
+  await page.clock.pauseAt(now + 60000); // plus aucune minuterie : il ne se fermera pas tout seul
+  await page.getByRole('button', { name: 'Enregistrer la capture' }).click();
+  const cheers = page.getByText('Félicitations !');
+  const toast = page.getByRole('status');
+  await expect(cheers).toBeVisible();
+  await toast.getByRole('button', { name: 'Annuler' }).click();
+  await expect(cheers).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 40' })).toBeVisible();
+  await toast.getByRole('button', { name: 'Rétablir' }).click();
+  await expect(page.getByRole('button', { name: /Chasses terminées/ })).toBeVisible();
+  await expect(cheers).toHaveCount(0);
+});
+
 test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est compté entre-temps', async ({ page, context, seed }) => {
   await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');
