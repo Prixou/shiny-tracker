@@ -77,3 +77,26 @@ export function device(db, clock, { storage = fakeStorage(), initial = {} } = {}
     }
   };
 }
+
+/** Un téléphone et un PC sur le même compte ; `skew` : décalage de l'horloge du PC. */
+export function setup({ skew = 0 } = {}) {
+  let t = Date.parse('2026-12-31T20:00:00Z');
+  const db = fakeDb();
+  const clock = () => (t += 1000);
+  const phone = device(db, clock);
+  const pc = device(db, () => clock() + skew);
+  /** L'app fermée puis rouverte : il ne reste que ce qui était enregistré sur l'appareil. */
+  const reopen = ({ storage, get }) => {
+    const { catches, hunts, lists, wishlist, stamp } = JSON.parse(JSON.stringify(get()));
+    return device(db, clock, { storage, initial: { catches, hunts, lists, wishlist, stamp } });
+  };
+  return { db, phone, pc, reopen, wait: ms => { t += ms; } };
+}
+/** Deux appareils déjà synchronisés, avec les mêmes données. */
+export async function linked(fill, options) {
+  const lab = setup(options);
+  const made = fill(lab.phone.a);
+  await lab.phone.exchange();
+  await lab.pc.exchange();
+  return { ...lab, made };
+}

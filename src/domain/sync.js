@@ -99,6 +99,15 @@ function mergeItem(slice, mine, theirs, was, now) {
   return { ...merged, updatedAt: Math.max(now, (mine.updatedAt || 0) + 1, (theirs.updatedAt || 0) + 1) };
 }
 
+/** Chrono d'une chasse et date qui va avec : à lui seul, il ne retient pas une chasse supprimée ailleurs. */
+const TIMER = ['startedAt', 'elapsedMs', 'idleMs', 'updatedAt'];
+/** L'élément contient-il quelque chose de plus que la version commune, à garder même s'il a été supprimé ailleurs ? */
+function isKept(slice, x, was) {
+  if (was === undefined) return true;
+  const isHunt = slice === 'hunts' && typeof was === 'object';
+  return isChanged(isHunt ? { ...x, ...Object.fromEntries(TIMER.map(f => [f, was[f]])) } : x, was);
+}
+
 /** @type {<T extends Item>(items: T[]) => Map<string, T>} */
 const byId = items => new Map(items.map(x => [x.id, x]));
 
@@ -119,10 +128,9 @@ export function mergeItems(slice, mine, theirs, base, now) {
   const was = versionsOf(base);
   const here = byId(mine);
   const there = byId(theirs);
-  const isKept = x => !was.has(x.id) || isChanged(x, was.get(x.id));
-  const kept = [...here.values()].filter(m => there.has(m.id) || isKept(m))
+  const kept = [...here.values()].filter(m => there.has(m.id) || isKept(slice, m, was.get(m.id)))
     .map(m => (there.has(m.id) ? mergeItem(slice, m, there.get(m.id), was.get(m.id), now) : m));
-  const added = [...there.values()].filter(t => !here.has(t.id) && isKept(t));
+  const added = [...there.values()].filter(t => !here.has(t.id) && isKept(slice, t, was.get(t.id)));
   // Comme à la création : capture ou chasse nouvelle en tête, liste nouvelle à la fin.
   return slice === 'lists' ? [...kept, ...added] : [...added, ...kept];
 }

@@ -35,6 +35,36 @@ describe('annulation : rien de ce qui est compté depuis ne se perd', () => {
     expect(huntElapsed(get().hunts[0], get().hunts[0].startedAt)).toBe(15 * MIN);
   });
 
+  it('« +5 » annulé sur une chasse en pause : le chrono qu\'il avait lancé s\'arrête, sauf si on a compté depuis', () => {
+    const { a, get, wait, now } = setup();
+    const id = a.createHunt({ targetId: '133', count: 12 });
+    a.updateHunt(id, { elapsedMs: 30 * MIN });
+    a.increment(id, 5, '+5');
+    wait(3000);
+    a.undo();
+    expect(get().hunts[0]).toMatchObject({ count: 12, startedAt: null, elapsedMs: 30 * MIN });
+
+    a.increment(id, 5, '+5');
+    wait(2 * MIN);
+    a.increment(id, 1);
+    wait(MIN);
+    a.undo();
+    expect(get().hunts[0].count).toBe(13);
+    expect(get().hunts[0].startedAt).toBe(now());
+    expect(get().hunts[0].elapsedMs).toBe(33 * MIN);
+  });
+
+  it('phases d\'anciennes sauvegardes, toutes à la même date : la supprimée revient à sa place', () => {
+    const phases = [5, 7, 9].map(count => ({ count, at: 0, key: '', note: '' }));
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133' });
+    a.updateHunt(id, { phases });
+    a.removePhase(id, 1);
+    times(3, () => a.increment(id, 1));
+    a.undo();
+    expect(get().hunts[0]).toMatchObject({ count: 3, phases });
+  });
+
   it('remise à zéro annulée : compteur, phases et temps reviennent, plus ce qui a été fait depuis', () => {
     const { a, get, wait } = setup();
     const id = a.createHunt({ targetId: '133', count: 500 });

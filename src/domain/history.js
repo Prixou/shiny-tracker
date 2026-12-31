@@ -1,7 +1,7 @@
 // Annulation et rétablissement. Une entrée garde les tranches modifiées par une action, avant et après elle
 // (de simples références : l'état n'est jamais modifié sur place). Revenir en arrière ne défait que ce que
 // l'action a changé : rencontres comptées, temps de chrono et détails modifiés depuis sont conservés.
-/** @import { Hunt, UndoEntry } from './types.js' */
+/** @import { Hunt, Phase, UndoEntry } from './types.js' */
 import { huntElapsed } from './hunt.js';
 import { applyChange, applyListChange } from '../lib/merge.js';
 
@@ -24,6 +24,39 @@ export function changedSlices(state, patch) {
 }
 
 /**
+ * Phases, repérées par leur date : celles que l'action avait ajoutées partent, celles qu'elle avait supprimées
+ * reviennent, et celles reçues depuis d'un autre appareil restent.
+ * @param {Phase[]} current
+ * @param {Phase[]} after
+ * @param {Phase[]} before
+ * @returns {{ phases: Phase[], moved: number }} `moved` : rencontres que la synchro a ajoutées entre-temps aux phases
+ *   qui partent, ou leur a retirées (nombre négatif).
+ */
+function revertPhases(current, after, before) {
+  if (after === before) return { phases: current, moved: 0 };
+  if (current === after) return { phases: before, moved: 0 };
+  const [was, had, is] = [before, after, current].map(phases => new Map(phases.map(p => [p.at, p])));
+  const isAdded = p => had.has(p.at) && !was.has(p.at);
+  const kept = current.filter(p => !isAdded(p)).map(p => (had.has(p.at) ? applyChange(p, had.get(p.at), was.get(p.at)) : p));
+  const back = before.filter(p => !had.has(p.at) && !is.has(p.at));
+  return {
+    phases: [...kept, ...back].sort((a, b) => a.at - b.at),
+    moved: current.filter(isAdded).reduce((n, p) => n + p.count - had.get(p.at).count, 0)
+  };
+}
+
+/** Rencontres à retirer que le compteur n'a plus : elles sont passées dans les dernières phases. */
+function takeBack(phases, missing) {
+  const next = [...phases];
+  for (let i = next.length - 1; i >= 0 && missing > 0; i--) {
+    const taken = Math.min(missing, next[i].count);
+    next[i] = { ...next[i], count: next[i].count - taken };
+    missing -= taken;
+  }
+  return next;
+}
+
+/**
  * Le compteur et le chrono avancent sans passer par l'annulation : on ne retire que ce que l'action leur
  * avait ajouté (ou on rend ce qu'elle avait enlevé, comme une phase qui remet le compteur à 0).
  * @param {Hunt} current
@@ -34,11 +67,17 @@ export function changedSlices(state, patch) {
  */
 function revertHunt(current, after, before, now) {
   const at = after.updatedAt || now;
+  const { phases, moved } = revertPhases(current.phases, after.phases, before.phases);
+  const count = current.count - (after.count - before.count) + moved;
+  // Chrono lancé par l'action, et rien compté depuis : il n'aurait pas tourné.
+  const isLaunched = !before.startedAt && !!after.startedAt && current.startedAt === after.startedAt && current.updatedAt === after.updatedAt;
+  const until = isLaunched ? at : now;
   return {
     ...applyChange(current, after, before),
-    count: Math.max(0, current.count - (after.count - before.count)),
-    elapsedMs: Math.max(0, huntElapsed(current, now) - (huntElapsed(after, at) - huntElapsed(before, at))),
-    startedAt: current.startedAt ? now : null
+    phases: count < 0 ? takeBack(phases, -count) : phases,
+    count: Math.max(0, count),
+    elapsedMs: Math.max(0, huntElapsed(current, until) - (huntElapsed(after, at) - huntElapsed(before, at))),
+    startedAt: current.startedAt && !isLaunched ? now : null
   };
 }
 

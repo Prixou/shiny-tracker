@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { dataOf } from '../../src/domain/appData.js';
 import { huntElapsed, huntTotal } from '../../src/domain/hunt.js';
+import { sameJson } from '../../src/lib/json.js';
 import { device, fakeDb } from './cloudLab.js';
 
 // Trois appareils, un réseau capricieux et des gestes au hasard : à la fin, tous ont les mêmes données ; chaque
@@ -18,7 +19,7 @@ function dice(seed) {
   };
 }
 
-const GESTURES = ['count', 'count', 'count', 'timer', 'timer', 'phase', 'unphase', 'finish', 'hunt', 'catch', 'remove', 'wish', 'list'];
+const GESTURES = ['count', 'count', 'count', 'timer', 'timer', 'phase', 'phase', 'unphase', 'finish', 'hunt', 'drop', 'catch', 'remove', 'wish', 'list', 'undo', 'undo', 'redo'];
 const NETWORK = ['sync', 'sync', 'sync', 'lost', 'lost', 'down', 'upload', 'race'];
 const DEVICE = ['close', 'clock'];
 const byId = items => Object.fromEntries(items.map(x => [x.id, x]));
@@ -37,8 +38,17 @@ async function scenario(seed, steps = 60) {
   const total = {};
   const elapsed = {};
   const kept = { catches: new Set(), wishes: new Set(), listed: new Set(['1']) };
+  /**
+   * Chasses supprimées ; chasses supprimées, puis gardées par qui comptait dessus (leur temps n'est plus vérifiable) ;
+   * et celles où l'on n'a fait qu'annuler : reste-t-il un changement à garder ? Les deux réponses se valent.
+   */
+  const gone = new Set();
+  const untimed = new Set();
+  const unsure = new Set();
   /** Chronos en marche : début, par appareil et par chasse. */
   const running = devices.map(() => new Map());
+  /** Ce que chaque entrée d'annulation change à ce qui est attendu, quand c'est certain. */
+  const effects = new Map();
   let next = 200; // aucune de ces clés n'est la cible d'une chasse
   const newKey = () => String(next++);
 
@@ -48,7 +58,18 @@ async function scenario(seed, steps = 60) {
     elapsed[id] = 0;
   };
   const caught = (d, before) => { for (const c of d.get().catches) if (!before.has(c.id)) kept.catches.add(c.id); };
-  const isRunning = (d, id) => !!d.get().hunts.find(h => h.id === id)?.startedAt;
+  const huntOf = (d, id) => d.get().hunts.find(h => h.id === id);
+  const isRunning = (d, id) => !!huntOf(d, id)?.startedAt;
+  /** Même version d'un élément sur tous les appareils qui l'ont : y toucher ne contredit personne. */
+  const isSettled = (slice, id, { everywhere = true } = {}) => {
+    const versions = devices.map(d => d.get()[slice].find(x => x.id === id)).filter(Boolean);
+    return (versions.length === devices.length || !everywhere) && versions.every(x => sameJson({ ...x, startedAt: null }, { ...versions[0], startedAt: null }));
+  };
+  /** Une chasse supprimée ailleurs, mais qui avance encore ici, reste. */
+  const touch = id => { if (gone.delete(id)) untimed.add(id); };
+  const undoTouch = id => { if (gone.has(id) || untimed.has(id)) unsure.add(id); };
+  /** Aucun appareil n'a modifié ces captures sans que les autres le sachent : les supprimer ne contredit personne. */
+  const isClear = ids => ids.every(id => isSettled('catches', id, { everywhere: false }));
 
   for (let i = 0; i < 2; i++) createHunt(devices[0], 100);
   const list = devices[0].a.createList({ name: 'Z-A', keys: { 1: true } });
@@ -68,29 +89,76 @@ async function scenario(seed, steps = 60) {
     log.push(`${n}:${what}`);
     const hunt = pick(d.get().hunts.filter(h => h.status === 'active'));
     const had = new Set(d.get().catches.map(c => c.id));
+    /** L'action qui vient d'être faite est annulable : `undone` et `redone` disent ce que ça change ; `removed` : captures retirées alors. */
+    const undoable = (undone, redone, removed = {}) => effects.set(d.get().undoStack.at(-1).id, { undo: undone, redo: redone, removed });
     if (hunt && what === 'count') {
       const step = 1 + Math.floor(random() * 9);
       d.a.increment(hunt.id, step);
       total[hunt.id] += step;
+      touch(hunt.id);
     }
     if (hunt && what === 'timer') d.a.toggleTimer(hunt.id);
-    if (hunt && what === 'phase') { d.a.addPhase(hunt.id, { key: newKey(), keep: random() < 0.5 }); caught(d, had); }
-    if (hunt && what === 'unphase') {
-      // Une phase que tous les appareils connaissent : sinon, ce qu'il doit en rester est discutable.
-      const versions = devices.map(x => x.get().hunts.find(h => h.id === hunt.id)?.phases || []);
-      const index = hunt.phases.findIndex(p => versions.every(phases => phases.some(x => x.at === p.at && x.count === p.count)));
-      if (index >= 0) { d.a.removePhase(hunt.id, index); total[hunt.id] -= hunt.phases[index].count; }
+    if (hunt && ((what === 'phase') || (what === 'finish' && random() < 0.4))) {
+      if (what === 'phase') d.a.addPhase(hunt.id, { key: newKey(), keep: random() < 0.5 }); else d.a.finishHunt(hunt.id);
+      caught(d, had);
+      touch(hunt.id);
+      const fresh = d.get().catches.filter(c => !had.has(c.id)).map(c => c.id);
+      // Supprimée entre-temps d'un autre appareil, la capture n'est plus retirée ici : rétablir ne la ramène pas.
+      let taken = [];
+      undoable(
+        here => { taken = fresh.filter(id => here.has(id)); for (const id of taken) kept.catches.delete(id); undoTouch(hunt.id); },
+        () => { for (const id of taken) kept.catches.add(id); undoTouch(hunt.id); },
+        { undo: fresh }
+      );
     }
-    if (hunt && what === 'finish' && random() < 0.4) { d.a.finishHunt(hunt.id); caught(d, had); }
+    if (hunt && what === 'unphase') {
+      // Une phase que tous les appareils connaissent, et dont personne ne peut plus annuler l'ajout : sinon, ce qu'il
+      // doit en rester est discutable.
+      const versions = devices.map(x => huntOf(x, hunt.id)?.phases || []);
+      const isPending = p => devices.some(x => [...x.get().undoStack, ...x.get().redoStack].some(e => [e.before, e.after].some(s => s.hunts?.some(h => h.id === hunt.id && h.phases.some(y => y.at === p.at)))));
+      const index = hunt.phases.findIndex(p => !isPending(p) && versions.every(phases => phases.some(x => x.at === p.at && x.count === p.count)));
+      if (index >= 0) { d.a.removePhase(hunt.id, index); total[hunt.id] -= hunt.phases[index].count; touch(hunt.id); }
+    }
     if (what === 'hunt') createHunt(d, 5);
-    if (what === 'catch') kept.catches.add(d.a.addCatch(newKey()));
+    if (what === 'drop') {
+      const target = pick(d.get().hunts);
+      if (target && !target.startedAt && isSettled('hunts', target.id)) { d.a.deleteHunt(target.id); gone.add(target.id); }
+    }
+    if (what === 'catch') {
+      const id = d.a.addCatch(newKey());
+      kept.catches.add(id);
+      let isTaken = false;
+      undoable(here => { isTaken = here.has(id); kept.catches.delete(id); }, () => { if (isTaken) kept.catches.add(id); }, { undo: [id] });
+    }
     if (what === 'remove' && d.get().catches.length > 1) { // vidé, l'appareil poserait la question
       const { id } = pick(d.get().catches);
-      d.a.removeCatch(id);
-      kept.catches.delete(id);
+      if (isClear([id])) {
+        d.a.removeCatch(id);
+        kept.catches.delete(id);
+        undoable(() => kept.catches.add(id), () => kept.catches.delete(id), { redo: [id] });
+      }
     }
-    if (what === 'wish') { const key = newKey(); d.a.toggleWish(key); kept.wishes.add(key); }
-    if (what === 'list' && d.get().lists.length) { const key = newKey(); d.a.setInList(list, [key], true); kept.listed.add(key); }
+    if (what === 'wish') {
+      const key = newKey();
+      d.a.toggleWish(key);
+      kept.wishes.add(key);
+      undoable(() => kept.wishes.delete(key), () => kept.wishes.add(key));
+    }
+    if (what === 'list' && d.get().lists.length) {
+      const key = newKey();
+      d.a.setInList(list, [key], true);
+      kept.listed.add(key);
+      undoable(() => kept.listed.delete(key), () => kept.listed.add(key));
+    }
+    if (what === 'undo' || what === 'redo') {
+      const [from, to] = what === 'undo' ? ['undoStack', 'redoStack'] : ['redoStack', 'undoStack'];
+      const effect = effects.get(d.get()[from].at(-1)?.id);
+      if (effect && isClear(effect.removed[what] || [])) {
+        d.a[what]();
+        effect[what](had);
+        effects.set(d.get()[to].at(-1).id, effect);
+      }
+    }
 
     // Échange réussi ; réponse perdue après l'écriture ; serveur injoignable ; lecture possible mais pas l'envoi ;
     // un autre appareil écrit au même moment.
@@ -110,7 +178,7 @@ async function scenario(seed, steps = 60) {
     }
     // Chronos lancés ou arrêtés à cette étape, par l'utilisateur ou par la synchro.
     devices.forEach((x, m) => {
-      for (const { id } of x.get().hunts) {
+      for (const id of new Set([...x.get().hunts.map(h => h.id), ...running[m].keys()])) {
         if (isRunning(x, id) && !running[m].has(id)) running[m].set(id, t);
         if (!isRunning(x, id) && running[m].has(id)) { elapsed[id] += t - running[m].get(id); running[m].delete(id); }
       }
@@ -123,12 +191,15 @@ async function scenario(seed, steps = 60) {
   });
   for (let round = 0; round < 4; round++) for (const d of devices) { t += 1; await send(d); }
 
+  const only = (map, isWanted) => Object.fromEntries(Object.entries(map).filter(([id]) => isWanted(id)));
+  const sure = map => only(map, id => !unsure.has(id));
+  const timed = map => only(map, id => ![gone, untimed, unsure].some(ids => ids.has(id)));
   return {
     log: log.join(' '),
-    expected: { total, elapsed, catches: [...kept.catches].sort(), wishes: [...kept.wishes].sort(), listed: [...kept.listed].sort() },
+    expected: { total: only(sure(total), id => !gone.has(id)), elapsed: timed(elapsed), catches: [...kept.catches].sort(), wishes: [...kept.wishes].sort(), listed: [...kept.listed].sort() },
     seen: devices.map(({ get }) => ({
-      total: Object.fromEntries(get().hunts.map(h => [h.id, huntTotal(h)])),
-      elapsed: Object.fromEntries(get().hunts.map(h => [h.id, huntElapsed(h, t)])),
+      total: sure(Object.fromEntries(get().hunts.map(h => [h.id, huntTotal(h)]))),
+      elapsed: timed(Object.fromEntries(get().hunts.map(h => [h.id, huntElapsed(h, t)]))),
       catches: get().catches.map(c => c.id).sort(),
       wishes: Object.keys(get().wishlist).sort(),
       listed: Object.keys(get().lists[0].keys).sort()
