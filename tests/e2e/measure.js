@@ -62,6 +62,11 @@ export const paleTexts = page => page.evaluate(top => {
   return [...found];
 }, TOP);
 
+/** Icônes écrasées par le texte d'à côté : elles ne sont plus carrées. */
+export const squashedIcons = page => page.evaluate(top => [...eval(top).querySelectorAll('svg.lucide')]
+  .map(icon => ({ icon, box: icon.getBoundingClientRect() })).filter(({ box }) => box.width < box.height * 0.8)
+  .map(({ icon, box }) => `${Math.round(box.width)} × ${Math.round(box.height)} px : ${icon.parentElement.textContent.trim().slice(0, 50)}`), TOP);
+
 /** Nombres cachés, même en partie, par les points de suspension d'un texte trop long (seul le reste du texte peut l'être). */
 export const cutNumbers = locator => locator.evaluate(root => {
   const found = [];
