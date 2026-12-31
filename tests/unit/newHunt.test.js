@@ -6,7 +6,7 @@ import { MAIN_DEX, getPokemon, isAvailableIn } from '../../src/data/pokedex.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { huntMethodId, huntMethodIndex } from '../../src/domain/huntIndex.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { canHuntWith, huntMethodIn, newHuntConfig, quickOptions, sameHuntConfig } from '../../src/domain/newHunt.js';
+import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions, sameHuntConfig } from '../../src/domain/newHunt.js';
 
 const p = getPokemon;
 const settings = extra => ({ ...DEFAULT_SETTINGS, ...extra });
@@ -81,6 +81,13 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
   it('Phione : son œuf vient de Manaphy', () => {
     expect(canHuntWith(p('489'), { game: 'bdsp', method: 'masuda' }, data)).toBe(true);
     expect(canHuntWith(p('490'), { game: 'bdsp', method: 'masuda' }, data)).toBe(false);
+  });
+
+  it('Métamorph ne naît d\'aucun œuf : ni œufs ni Masuda, dans aucun jeu', () => {
+    const possible = GAMES.flatMap(g => g.methods.filter(m => METHOD_BY_ID[m].eggs).map(method => ({ game: g.id, method })))
+      .filter(cfg => canHuntWith(p('132'), cfg, data) !== false);
+    expect(possible).toEqual([]);
+    expect(huntWarning(p('132'), { game: 'sv', method: 'masuda' }, data)).toBe('Métamorph ne se reproduit pas\u00a0: pas d\'œufs possibles.');
   });
 
   it('une évolution n\'est jamais proposée avec les réglages de sa pré-évolution', () => {

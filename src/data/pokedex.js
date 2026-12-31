@@ -44,6 +44,9 @@ const PUNCTUATED = /[-.:'’]/;
 const searchText = p => normalize([p.name, p.enName, p.baseId].join(' ')) +
   [p.name, p.enName].filter(n => PUNCTUATED.test(n)).map(n => ` ${normalize(n).replace(/ /g, '')}`).join('');
 
+/** Métamorph fait pondre les autres, mais aucun œuf ne donne un Métamorph. */
+const DITTO = 132;
+
 /** @returns {Pokemon} */
 const build = (base, extra) => {
   const p = {
@@ -52,7 +55,7 @@ const build = (base, extra) => {
     isLegendary: !!extra.l,
     isMythical: !!extra.m,
     isBaby: !!extra.b,
-    canBreed: !extra.ne && !extra.l && !extra.m,
+    canBreed: !extra.ne && !extra.l && !extra.m && base.baseId !== DITTO,
     isShinyLocked: SHINY_LOCKED_IDS.has(base.baseId) || SHINY_LOCKED_KEYS.has(base.key)
   };
   p.search = searchText(p);
