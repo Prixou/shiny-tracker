@@ -113,7 +113,7 @@ test('Lien d\'import ouvert dans l\'app déjà ouverte, même avec un panneau de
   await page.goto('/');
   const follow = list => page.evaluate(hash => { location.hash = hash; }, link(list));
   await follow([file[0]]);
-  await expect(importSheet(page)).toContainText('Un QR code ou un lien ne contient ni les notes');
+  await expect(importSheet(page)).toContainText('Un QR code ou un lien ne contient ni les chasses terminées, ni les notes');
   expect(new URL(page.url()).hash).toBe('');
   await goBack(page, 1); // Retour : fermé, et il ne revient pas
   await expect(importSheet(page)).toBeHidden();
@@ -151,9 +151,26 @@ test('Scanner un QR code : l\'import s\'ouvre, sans vibrer quand les vibrations 
   await seed({ catches, settings: { haptics: false } });
   await openData(page);
   await page.getByRole('button', { name: 'Scanner' }).click();
-  await expect(importSheet(page)).toContainText('Un QR code ou un lien ne contient ni les notes');
+  await expect(importSheet(page)).toContainText('Un QR code ou un lien ne contient ni les chasses terminées, ni les notes');
   await expect(page.getByRole('dialog', { name: 'Scanner un QR code' })).toBeHidden();
   expect(await page.evaluate(() => window.hasBuzzed)).toBeUndefined();
+});
+
+test('QR code : ce qui n\'y tient pas est annoncé avant l\'envoi', async ({ page, seed }) => {
+  await seed({ catches });
+  await openData(page);
+  await page.getByRole('button', { name: 'Afficher', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'QR code de transfert' });
+  await expect(panel.getByRole('img', { name: 'QR code de transfert' })).toBeVisible();
+  await expect(panel).toContainText('les chasses terminées, les notes et les détails');
+});
+
+test('Fichier vide : c\'est dit, et l\'import ne s\'ouvre pas', async ({ page, seed }) => {
+  await seed({ catches });
+  await openData(page);
+  await pick(page, ' \n');
+  await expect(page.getByText('Ce fichier est vide')).toBeVisible();
+  await expect(importSheet(page)).toHaveCount(0);
 });
 
 test('Fichier abîmé : ce qui est lisible est repris, le reste est signalé, aucun écran ne plante', async ({ page, seed }) => {

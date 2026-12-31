@@ -24,21 +24,25 @@ export default function QrSheet({ open, onClose }) {
   }, [open, catches, hunts, wishlist, lists]);
   const copyLink = async () => (await copyText(state.link) ? toast('Lien copié') : toast('Copie impossible', { type: 'error' }));
   return (
-    <Sheet open={open} onClose={onClose} title="QR code de transfert" subtitle="Les notes ne sont pas incluses (taille limitée)" icon={<QrCode className="w-5 h-5" />}>
+    <Sheet open={open} onClose={onClose} title="QR code de transfert" subtitle="Captures, chasses en cours et listes" icon={<QrCode className="w-5 h-5" />}>
       {!state ? null : state.error ? (
-        <div className="space-y-3 text-sm text-slate-300">
+        <div className="space-y-4 text-sm text-slate-300">
           <p className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200">
             Ta collection est trop grande pour tenir dans un seul QR code. Utilise plutôt le lien ci-dessous (à t'envoyer par message) ou un fichier de sauvegarde.
           </p>
           <button className="btn-secondary w-full" onClick={copyLink}><Link2 className="w-4 h-4" /> Copier le lien d'import</button>
+          <LeftOut />
         </div>
       ) : (
         <div className="space-y-4 text-center">
           <img src={state.url} alt="QR code de transfert" className="w-full max-w-xs mx-auto rounded-2xl bg-white p-2" />
           <p className="text-xs text-slate-400">Scanne-le avec l'appareil photo de ton téléphone ou avec le bouton «&nbsp;Scanner&nbsp;» de l'app.</p>
           <button className="btn-secondary w-full" onClick={copyLink}><Link2 className="w-4 h-4" /> Copier le lien</button>
+          <LeftOut />
         </div>
       )}
     </Sheet>
   );
 }
+
+const LeftOut = () => <p className="text-xs text-slate-400 text-left">Faute de place, les chasses terminées, les notes et les détails (nature, talent, sexe, rangement HOME…) n'y sont pas. Un fichier de sauvegarde, lui, contient tout.</p>;

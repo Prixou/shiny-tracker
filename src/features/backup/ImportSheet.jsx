@@ -69,7 +69,7 @@ export default function ImportSheet({ code, onClose }) {
               Le <strong>remplacement</strong> efface les données actuelles{user ? ', ici, dans le cloud et sur tes autres appareils' : ''}. {points === null ? 'Tu pourras annuler juste après.' : `Une copie est gardée dans ${POINTS_PLACE}.`}
             </p>
           </div>
-          {data.partial && <Warning>Un QR code ou un lien ne contient ni les notes ni les détails (nature, talent, sexe, rangement HOME…). La fusion garde ceux de cet appareil, le remplacement les perd.</Warning>}
+          {data.partial && <Warning>Un QR code ou un lien ne contient ni les chasses terminées, ni les notes, ni les détails (nature, talent, sexe, rangement HOME…). La fusion garde ceux de cet appareil, le remplacement les perd. Un fichier de sauvegarde, lui, contient tout.</Warning>}
         </div>
       )}
     </Sheet>

@@ -23,7 +23,10 @@ export default function DataTool() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try { setImportCode(await file.text()); } catch { toast('Ce fichier ne peut pas être lu', { type: 'error' }); }
+    try {
+      const text = await file.text();
+      if (text.trim()) setImportCode(text); else toast('Ce fichier est vide', { type: 'error' });
+    } catch { toast('Ce fichier ne peut pas être lu', { type: 'error' }); }
   };
 
   return (
@@ -38,7 +41,7 @@ export default function DataTool() {
           <button className="btn-secondary" onClick={() => setPanel('paste')}><ClipboardPaste className="w-4 h-4" /> Coller</button>
         </div>
         <input ref={fileRef} type="file" accept=".json,.txt,application/json,text/plain" className="hidden" aria-label="Fichier de sauvegarde" onChange={onFile} />
-        <p className="text-xs text-slate-400">Fichier .json ou .txt de cette app, y compris de son ancienne version (JSON «&nbsp;shinyState&nbsp;»).</p>
+        <p className="text-xs text-slate-400">Fichier .json ou .txt enregistré par cette app, même par son ancienne version.</p>
       </section>
 
       <RestoreSection />
@@ -82,7 +85,7 @@ function PasteSheet({ open, onClose, onPaste }) {
     <Sheet open={open} onClose={onClose} title="Coller une sauvegarde" icon={<ClipboardPaste className="w-5 h-5" />}
       footer={<button className="btn-primary w-full" disabled={!text.trim()} onClick={() => { onPaste(text); setText(''); }}>Analyser</button>}>
       <div className="space-y-3">
-        <textarea className="input py-3 min-h-40 font-mono" value={text} onChange={e => setText(e.target.value)} placeholder="Colle ici le JSON ou le lien d'import…" aria-label="Texte de la sauvegarde" />
+        <textarea className="input py-3 min-h-40 font-mono" value={text} onChange={e => setText(e.target.value)} placeholder="Colle ici la sauvegarde ou le lien d'import…" aria-label="Texte de la sauvegarde" />
         {navigator.clipboard?.readText && <button className="btn-ghost w-full" onClick={paste}><ClipboardPaste className="w-4 h-4" /> Coller depuis le presse-papiers</button>}
       </div>
     </Sheet>

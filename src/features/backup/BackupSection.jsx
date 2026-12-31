@@ -31,7 +31,7 @@ export default function BackupSection() {
         {typeof navigator.canShare === 'function' ? (
           <button className="btn-secondary" onClick={share}><Share2 className="w-4 h-4" /> Partager</button>
         ) : (
-          <button className="btn-secondary" onClick={async () => toast((await backup.copy()) ? 'JSON copié' : 'Copie impossible', { type: 'info' })}><Copy className="w-4 h-4" /> Copier</button>
+          <button className="btn-secondary" onClick={async () => toast((await backup.copy()) ? 'Sauvegarde copiée' : 'Copie impossible', { type: 'info' })}><Copy className="w-4 h-4" /> Copier</button>
         )}
       </div>
     </section>
