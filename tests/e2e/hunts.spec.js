@@ -45,7 +45,7 @@ test('Chasse : shiny trouvé, journal sans débordement et annulation', async ({
   // Libellé de méthode long : la carte doit rester dans l'écran (le test vérifie aussi l'absence de défilement horizontal).
   const entry = page.getByRole('button', { name: /Évoli/ });
   await expect(entry).toContainText('Sauvage / Apparition massive');
-  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' });
   await expect(entry).toContainText(today);
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'défilement horizontal du journal').toBeLessThanOrEqual(412);
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeInViewport();
