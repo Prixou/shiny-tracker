@@ -1,7 +1,8 @@
 // Façons de chasser un Pokémon, vues par les outils : celles que l'app conseille, et le Pokémon qu'elles font chasser.
-/** @import { BestOption, EncounterData } from '../../../domain/types.js' */
+/** @import { BestOption, EncounterData, OddsConfig } from '../../../domain/types.js' */
 /** @import { BestOptionsPrefs } from '../../../domain/settings.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
+import { charmAvailable } from '../../../data/odds.js';
 import { getPokemon } from '../../../data/pokedex.js';
 import { actionOdds, bestOptions, huntOptions, perAction } from '../../../domain/bestOptions.js';
 import { fmtOdds } from '../../../lib/format.js';
@@ -52,6 +53,9 @@ export const ratesOf = o => ({
 
 /** Le même taux que sur les écrans : « 1/512 », « 1/820 par horde ». @param {HuntOption} o */
 export const rateText = o => `${fmtOdds(actionOdds(o))}${perAction(o) > 1 ? ' par horde' : ''}`;
+
+/** Le Charme Chroma change-t-il le taux de cette chasse ? Jamais pour un Pokémon offert, par exemple. @param {OddsConfig} cfg */
+export const charmCounts = cfg => !!cfg.charm && charmAvailable(cfg.game, cfg.method, cfg.opts);
 
 /** « Poké Radar (chaîne 40), X seulement ». @param {HuntOption} o */
 export const optionLabel = o => [o.label, o.versions && `${o.versions.join(' / ')} seulement`].filter(Boolean).join(', ');

@@ -171,6 +171,25 @@ describe('outils de l\'assistant', () => {
     expect(out.dont_shiny_lock_partout).toBe(locked.length);
   });
 
+  it('Charme Chroma : annoncé compté seulement si le taux change avec lui', async () => {
+    const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] } });
+    for (const [pokemon, jeu, methode] of [['Cobaltium', 'swsh', 'reset'], ['Type:0', 'usum'], ['Évoli', 'sv', 'masuda'], ['Lugia', 'usum', 'reset']]) {
+      const { out, actions } = await call('proposer_chasse', { pokemon, jeu, ...(methode && { methode }) }, s);
+      const { cfg } = actions[0];
+      expect(out.charme_chroma_compte, `${pokemon} ${jeu}`).toBe(oddsAt(cfg) !== oddsAt({ ...cfg, charm: false }));
+    }
+    const options = (await call('meilleures_options', { pokemon: 'Type:0' }, s)).out.options;
+    expect(options.find(o => o.jeu_id === 'usum')).toMatchObject({ methode_id: 'reset', taux: '1/4096', charme_chroma_compte: false });
+  });
+
+  it('infos_jeu : les méthodes où le Charme Chroma n\'agit pas', async () => {
+    const effects = async jeu => Object.fromEntries((await call('infos_jeu', { jeu })).out.methodes.map(m => [m.id, m.charme_chroma]));
+    expect(await effects('swsh')).toMatchObject({ masuda: 'compte', dynamax: 'compte', reset: 'sans effet' });
+    expect(await effects('bdsp')).toMatchObject({ masuda: 'compte', radar: 'sans effet' });
+    expect((await effects('usum')).reset).toMatch(/sauf pour un Pokémon offert/);
+    expect(Object.values(await effects('hgss')).filter(Boolean)).toEqual([]);
+  });
+
   it('infos_jeu comprend les noms et signale les méthodes masquées', async () => {
     const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: ['masuda'] } });
     const { out } = await call('infos_jeu', { jeu: 'Violet' }, s);

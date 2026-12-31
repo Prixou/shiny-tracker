@@ -11,7 +11,7 @@ import { canHuntWith } from '../../../domain/newHunt.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
 import { methodsText, resolveGame, resolveMethod, resolveVersion } from './resolve.js';
 
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
@@ -100,7 +100,7 @@ export const proposerChasse = {
       reglages: option?.label,
       remarque: option?.note || undefined,
       ...ratesOf(/** @type {HuntOption} */ ({ cfg, odds: oddsAt(cfg, shown.chain || 0) })),
-      charme_chroma_compte: !!cfg.charm,
+      charme_chroma_compte: charmCounts(cfg),
       confirmee: confirmed,
       a_savoir: [
         ways.length && elsewhereOnly(ways[0]) && `${p.name} : ${optionLabel(ways[0])}, pas dans ${version}. Dis-le à l'utilisateur.`,
