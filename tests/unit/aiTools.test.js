@@ -499,6 +499,16 @@ describe('outils de l\'assistant', () => {
       expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);
     });
 
+    it('chasse en cours dans un autre jeu : l\'alerte nomme ce jeu, sans renvoyer vers son bouton', async () => {
+      const [hunt] = store().hunts;
+      const warnings = async (hunts, jeu) => (await call('proposer_capture', { pokemon: 'Ponchiot', jeu }, store({ hunts }))).actions[0].warnings;
+      expect(await warnings([hunt], 'xy')).toEqual([`Ta chasse en cours pour Ponchiot est dans ${GAME_BY_ID.bw.short} (40 rencontres) : vérifie le jeu.`]);
+      // Une chasse dans chaque jeu : c'est celle du jeu dit qui compte.
+      const both = [hunt, { ...hunt, id: 'h2', game: 'xy', count: 7 }];
+      expect(await warnings(both, 'xy')).toEqual([expect.stringMatching(/^Une chasse est en cours pour Ponchiot \(7 rencontres\).*Shiny trouvé/)]);
+      expect(await warnings([{ ...hunt, status: 'done' }], 'xy')).toEqual([]);
+    });
+
     it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {
       const warnings = async (args, s) => (await call('proposer_capture', { pokemon: 'Pikachu', jeu: 'sv', ...args }, s)).actions[0].warnings;
       expect(await warnings({ date: '2026-10-01' })).toEqual([`Déjà enregistré le ${formatDate('2026-10-01')} dans ce jeu.`]);

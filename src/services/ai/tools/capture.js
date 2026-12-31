@@ -1,7 +1,7 @@
 // « J'ai eu Évoli en 312 œufs » : l'assistant prépare la capture, une carte l'enregistre d'un geste.
 /** @import { Tool } from './types.js' */
 import { isAvailableIn } from '../../../data/pokedex.js';
-import { isLockedIn } from '../../../data/games.js';
+import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID, activeOptions } from '../../../data/methods.js';
 import { isDynamic, oddsContext } from '../../../data/odds.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
@@ -82,14 +82,19 @@ export const proposerCapture = {
       ...(args.surnom?.trim() ? { nickname: args.surnom.trim().slice(0, 40) } : {})
     };
 
-    const hunt = s.hunts.find(h => h.status === 'active' && h.targetId === p.key);
+    const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === p.key);
+    const hunt = hunts.find(h => h.game === g.id) || hunts[0];
     const warnings = [];
     if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
     if (extra.date && s.catches.some(c => c.key === p.key && c.game === g.id && c.date === extra.date)) {
       warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
     }
-    if (hunt) warnings.push(`Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`);
+    if (hunt) {
+      warnings.push(hunt.game === g.id
+        ? `Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`
+        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${countOf(huntTotal(hunt))}) : vérifie le jeu.`);
+    }
     if ((args.methode || args.reglages?.length) && !count && !rate && isDynamic(oddsContext(extra))) {
       warnings.push('Sans compteur (chaîne, KO), c\'est le taux de départ qui est noté.');
     }
