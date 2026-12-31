@@ -145,7 +145,7 @@ const LIST = [
   {
     id: 'dexnav', title: 'Navi-Dex', icon: '🔍', games: ['oras'], methods: ['dexnav'], hunt: { method: 'dexnav', opts: { level: 100 } },
     intro: 'Dans Rubis Oméga / Saphir Alpha, le Navi-Dex révèle des Pokémon cachés. Plus tu en rencontres de la même espèce, meilleures sont les chances.',
-    needs: ['Avoir déjà vu le Pokémon dans la zone.'],
+    needs: ['Avoir déjà capturé un exemplaire de ce Pokémon.'],
     steps: [
       'Sélectionne le Pokémon dans le Navi-Dex : il apparaît caché dans les herbes, dans l\'eau ou dans une grotte.',
       'Approche-toi très lentement (incline à peine le stick) : s\'il s\'enfuit, la chaîne casse.',
