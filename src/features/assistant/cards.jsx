@@ -6,7 +6,7 @@ import { getPokemon } from '../../data/pokedex.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, shortMethodName } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
-import { frSpaces } from '../../lib/format.js';
+import { frSpaces, ofUnit } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite, useToast } from '../../ui/index.js';
 import { OptionOdds, describeOption } from '../pokemon/OptionCard.jsx';
@@ -40,7 +40,7 @@ export function HuntCard({ action }) {
       {action.label && <p className="text-xs text-slate-300">{frSpaces(action.label)}</p>}
       {wanted && <p className="text-xs text-sky-200">Plus simple à trouver&nbsp;: tu le fais évoluer ensuite en {wanted.name}.</p>}
       {action.confirmed === false && (
-        <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie que {p.name} s'obtient bien ainsi.</span></div>
+        <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie si {p.name} s'obtient bien ainsi.</span></div>
       )}
       <div className="flex flex-wrap gap-2 *:flex-1">
         <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, cfg)}><Timer className="w-4 h-4" /> Chasser</button>
@@ -56,7 +56,7 @@ const CHANGE_TEXT = {
   creer_liste: a => ({ icon: ListPlus, title: `Créer la liste ${a.emoji} ${a.name}${a.keys.length ? ` (${a.keys.length} Pokémon)` : ''}` }),
   ajouter_a_liste: a => ({ icon: ListPlus, title: `Ajouter ${a.keys.length} Pokémon à ${a.emoji} ${a.name}` }),
   retirer_de_liste: a => ({ icon: ListPlus, title: `Retirer ${a.keys.length} Pokémon de ${a.emoji} ${a.name}` }),
-  pause_chasse: a => ({ icon: PauseCircle, title: `Mettre en pause le chrono de ${getPokemon(a.keys[0])?.name || 'la chasse'}` })
+  pause_chasse: a => ({ icon: PauseCircle, title: `Mettre en pause le chrono ${ofUnit(getPokemon(a.keys[0])?.name || 'la chasse')}` })
 };
 
 /** Carte de modification proposée par l'assistant : rien n'est fait avant « Appliquer ». */
