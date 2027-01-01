@@ -70,6 +70,8 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
 
   /** Données reçues ou fusionnées : reprises ici, puis tout est noté pour la fois suivante. */
   function accept(res, seen, force) {
+    // Ce qu'un autre onglet a changé pendant l'échange n'est pas parti avec lui.
+    disk.refresh();
     let pushedStamp = seen.stamp;
     if (res.doc) {
       const loss = force === 'cloud' ? { label: 'Données du cloud reprises', reason: 'cloud' }

@@ -138,7 +138,8 @@ const SAVED = ['catches', 'hunts', 'wishlist', 'lists', 'settings', 'ui', 'stamp
  */
 const rebase = (key, theirs, base, mine) => (Array.isArray(mine) ? mergeItems(/** @type {any} */ (key), mine, theirs, base, Date.now())
   : isObject(mine) ? applyChange(theirs, base, mine)
-    : Math.max(theirs, mine));
+    // Plus tard que ce que l'autre onglet vient peut-être de synchroniser : ce changement-ci n'est pas parti.
+    : Math.max(theirs + 1, mine));
 
 /**
  * Enregistre automatiquement les tranches modifiées du store (regroupées par `delay` ms) et reprend celles

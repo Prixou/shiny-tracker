@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { loadState, clearAll, attachPersistence } from '../../src/state/persistence.js';
 import { textsAside } from '../../src/state/unreadable.js';
 import { createAppStore } from '../../src/state/store.js';
@@ -7,8 +7,11 @@ import { normalizeCatch } from '../../src/domain/catch.js';
 import { normalizeHunt } from '../../src/domain/hunt.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { createCloudMemory } from '../../src/services/cloudMemory.js';
+import { createCloudSync } from '../../src/state/cloudSync.js';
+import { fakeDb } from './cloudLab.js';
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.useRealTimers());
 
 /** Place prise dans le stockage : le navigateur compte les clés et les textes. */
 const used = () => Object.keys(localStorage).reduce((n, k) => n + k.length + localStorage.getItem(k).length, 0);
@@ -174,7 +177,7 @@ describe('app ouverte à deux endroits (app installée et onglet du navigateur)'
   const open = () => {
     const store = createAppStore(loadState());
     const { flush, refresh, detach } = attachPersistence(store, { delay: 250 });
-    return { get: store.getState, a: store.getState().actions, flush, refresh, detach };
+    return { store, get: store.getState, a: store.getState().actions, flush, refresh, detach };
   };
   const stored = key => JSON.parse(localStorage.getItem(`shp:${key}`));
 
@@ -243,6 +246,36 @@ describe('app ouverte à deux endroits (app installée et onglet du navigateur)'
     browser.flush();
     app.flush();
     expect(localStorage.getItem('shp:hunts')).toBe(before);
+  });
+
+  it('capture faite ici pendant que l\'autre onglet finit un échange : elle part aussi vers le cloud', async () => {
+    vi.useFakeTimers();
+    const wait = () => vi.setSystemTime(Date.now() + 200);
+    // Déjà écrite sur l'appareil à la fin de cet échange, ou pas encore.
+    for (const isWritten of [true, false]) {
+      localStorage.clear();
+      const db = fakeDb();
+      const [app, browser] = [open(), open()].map(d => {
+        const sync = createCloudSync(d.store, { disk: d, keepPoint: () => {}, isOnline: () => true });
+        sync.connect(db.client, 'u1');
+        return { ...d, sync };
+      });
+      app.a.addCatch('1');
+      await app.sync.run();
+      // Un autre appareil a écrit : l'échange rapporte quelque chose.
+      db.row.client_stamp += 1;
+      db.row.doc.catches.push({ ...db.row.doc.catches[0], id: 'pc', key: '4' });
+      app.a.addCatch('7');
+      db.beforeWrite = () => {
+        wait();
+        browser.a.addCatch('25');
+        if (isWritten) browser.flush();
+        wait();
+      };
+      await app.sync.run();
+      for (const d of [browser, app]) await d.sync.run();
+      expect(db.row.doc.catches.map(c => c.key).sort()).toEqual(['1', '25', '4', '7']);
+    }
   });
 
   it('un stockage vidé ou illisible n\'efface pas les données en mémoire', () => {
