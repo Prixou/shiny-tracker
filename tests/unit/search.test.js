@@ -65,6 +65,12 @@ describe('résultats du choix d\'un Pokémon', () => {
     expect(first('#25')[0]).toBe('Pikachu');
     expect(first('0025')[0]).toBe('Pikachu');
   });
+
+  it('chaque mot en entier, avant un nom qui n\'en contient qu\'un morceau', () => {
+    expect(first('méganium méga')).toEqual(['Méga-Méganium', 'Méganium', 'Méganium ♀']); // « méga » est aussi dans « Méganium »
+    expect(first('alola goupix')[0]).toBe('Goupix d\'Alola');
+    expect(first('female unfezant')[0]).toBe('Déflaisan ♀');
+  });
 });
 
 describe('nom mal écrit', () => {

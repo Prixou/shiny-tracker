@@ -69,7 +69,7 @@ export function pokemonSearch(query = '') {
 
 /**
  * Pokémon trouvés, les plus probables d'abord : le nom exact, puis les noms qui commencent par la recherche, puis
- * les autres, dans l'ordre de `list`.
+ * ceux qui ont chaque mot en entier (« méganium méga »), puis les autres, dans l'ordre de `list`.
  * @param {Pokemon[]} list
  * @param {string} query
  * @returns {Pokemon[]}
@@ -77,10 +77,13 @@ export function pokemonSearch(query = '') {
 export function searchPokemon(list, query) {
   const matches = pokemonSearch(query);
   const q = normalize(query);
+  const typed = q.split(' ');
+  /** @param {string} name */
+  const hasWords = name => { const words = name.split(' '); return typed.every(w => words.includes(w)); };
   /** @param {Pokemon} p */
   const rank = p => {
     const names = [normalize(p.name), normalize(p.enName)];
-    return names.includes(q) ? 0 : names[0].startsWith(q) ? 1 : names[1].startsWith(q) ? 2 : 3;
+    return names.includes(q) ? 0 : names[0].startsWith(q) ? 1 : names[1].startsWith(q) ? 2 : names.some(hasWords) ? 3 : 4;
   };
   return list.filter(p => matches(p))
     .map(p => ({ p, rank: rank(p) }))
