@@ -455,6 +455,8 @@ describe('un appareil vidé n\'efface jamais le cloud sans qu\'on l\'ait décid�
     db.afterWrite = () => { db.down = true; };
     await expect(phone.sync.eraseEverywhere()).rejects.toThrow('S\'il a tout effacé, cet appareil suivra');
     expect(keys(phone)).toEqual(['25', '4']);
+    // Elle vérifie aussitôt, sans attendre qu'on revienne dans l'app.
+    await vi.waitFor(() => expect(phone.status()).toBe('error'));
     db.down = false;
     expect(await phone.exchange()).toBe('apply');
     expect(phone.get()).toMatchObject(NO_DATA);

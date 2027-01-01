@@ -198,4 +198,18 @@ describe('la mise à jour vient d\'arriver sur un appareil', () => {
       expect(huntElapsed(pc.get().hunts[0])).toBe(90 * MIN);
     }
   });
+
+  it('temps compté ailleurs par un chrono resté en marche (la date n\'a pas changé non plus) : repris', async () => {
+    for (const dirty of [true, false]) {
+      const { phone, hunt, wait, updated } = await setup();
+      phone.a.toggleTimer(hunt);
+      await phone.exchange();
+      const pc = updated({ dirty });
+      wait(10 * MIN);
+      phone.a.addCatch('7');
+      await phone.exchange();
+      await pc.exchange();
+      expect(huntElapsed(pc.get().hunts[0])).toBeGreaterThan(10 * MIN);
+    }
+  });
 });

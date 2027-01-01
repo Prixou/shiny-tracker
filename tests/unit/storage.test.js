@@ -94,6 +94,10 @@ describe('données illisibles (stockage du téléphone abîmé)', () => {
     expect(textsAside()).toEqual({ 'shp:catches': cut });
     expect(loadState().catches.map(c => c.key)).toEqual(['4']);
     expect(textsAside()).toEqual({ 'shp:catches': cut });
+    // Abîmé une deuxième fois, presque vide : le premier texte, le plus complet, reste.
+    localStorage.setItem('shp:catches', '[{');
+    loadState();
+    expect(textsAside()).toEqual({ 'shp:catches': cut });
   });
 
   it('la version commune avec le cloud est oubliée : la synchro rend ces données au lieu de les y supprimer', () => {
