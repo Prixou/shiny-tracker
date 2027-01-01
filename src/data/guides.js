@@ -1,5 +1,5 @@
 // Tutos des méthodes de chasse : prérequis, étapes et astuces. Les taux affichés ne sont pas écrits ici :
-// ils sont calculés par le moteur de l'app (data/methods.js) à partir des réglages `odds`, comme pour une chasse.
+// ils sont calculés par le moteur de l'app (data/odds.js) à partir des réglages `odds`, comme pour une chasse.
 /** @import { OddsConfig } from '../domain/types.js' */
 import { frSpaces } from '../lib/format.js';
 import { WORMHOLES } from './fixed.js';
@@ -345,8 +345,6 @@ export const GUIDES = LIST.map(g => ({
   ...g, title: frSpaces(g.title), intro: frSpaces(g.intro), needs: g.needs.map(frSpaces), steps: g.steps.map(frSpaces), tips: g.tips.map(frSpaces),
   odds: g.odds.map(o => ({ ...o, label: frSpaces(o.label) }))
 }));
-
-export const GUIDE_BY_ID = Object.fromEntries(GUIDES.map(g => [g.id, g]));
 
 /**
  * Tuto d'une méthode de l'app (lien depuis une chasse).

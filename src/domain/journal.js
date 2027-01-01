@@ -36,10 +36,7 @@ export const JOURNAL_SORTS = /** @type {const} */ ([
   { id: 'unluckiest', label: 'Les moins chanceux' }
 ]);
 
-/** Filtres : tout, shiny à vérifier (ajoutés d'un geste), shiny sans date. */
-export const JOURNAL_FILTERS = /** @type {const} */ (['all', 'review', 'undated']);
-
-/** @type {Record<string, (c: Catch) => boolean>} */
+/** Filtres : tout, shiny à vérifier (ajoutés d'un geste), shiny sans date. @type {Record<string, (c: Catch) => boolean>} */
 const FILTER_TESTS = { all: () => true, review: needsReview, undated: c => !c.date };
 
 /**

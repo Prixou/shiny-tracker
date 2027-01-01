@@ -19,12 +19,6 @@ export const CATCH_FIELDS = ['nature', 'ability', 'level', 'alpha', 'mark', 'ter
 export const UNKNOWN_DATE = Object.freeze({ date: '', timestamp: 0 });
 
 /**
- * La date de capture est-elle connue ?
- * @param {Partial<Catch>} c
- */
-export const hasKnownDate = c => !!c.date;
-
-/**
  * Champs d'une capture ajoutée d'un geste (✓ du Pokédex, bouton de la fiche) selon le réglage « Date des shiny cochés d'un geste ».
  * @param {Partial<Settings>} [settings]
  * @returns {Partial<Catch>}

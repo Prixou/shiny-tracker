@@ -80,7 +80,6 @@ export function computeStats({ shinies, catches, hunts, now = new Date() }) {
     luck,
     months: monthlyCatches(recs.map(r => r.rec), now),
     huntEncounters: active.reduce((n, h) => n + huntTotal(h), 0),
-    huntTime: active.reduce((n, h) => n + h.elapsedMs, 0),
     activeHunts: active.length
   };
 }

@@ -31,10 +31,10 @@ const TOPICS = {
     })),
     charme_chroma: charm('sv'),
     taux_apparition_massive_60_ko: outbreakOdds({ sparkling: 3, charm: charm('sv') }),
-    a_savoir: 'Pose tous les morceaux de la garniture, puis une seule des paires d\'Épices indiquées : les autres ne marchent pas. Les Épices Secrètes s\'obtiennent dans les raids 5★ et 6★.'
+    a_savoir: 'Pose tous les morceaux de la garniture, puis une seule des paires d\'Épices indiquées : les autres ne marchent pas. Les Épices secrètes s\'obtiennent dans les raids 5★ et 6★.'
   }),
   rencontre: (types, charm) => ({
-    sandwich: 'Aura Rencontre Nv. 2 du type, sans Épice Secrète (Écarlate / Violet)',
+    sandwich: 'Aura Rencontre Nv. 2 du type, sans Épice secrète (Écarlate / Violet)',
     recettes: types(ENCOUNTER_SANDWICHES).map(e => ({ type: typeName(e.type), recette_du_jeu: e.official ? recipe(e.official) : undefined, libre: recipe(e.free) })),
     charme_chroma: charm('sv'),
     taux_apparition_massive_60_ko: outbreakOdds({ charm: charm('sv') }),
@@ -57,7 +57,7 @@ const TOPICS = {
 /** @type {Tool} */
 export const recettes = {
   name: 'recettes',
-  description: 'Recettes vérifiées de l\'app. Sujets : brillance (sandwich Aura Brillance Nv. 3 d\'Écarlate / Violet, avec 2 Épices Secrètes), rencontre (sandwich sans Épice qui fait venir un type), oeuf (sandwich pour la méthode Masuda), donut (Aura Brillance de Légendes Z-A). « charme_chroma » dit si les taux comptent son Charme Chroma. N\'invente jamais une autre recette.',
+  description: 'Recettes vérifiées de l\'app. Sujets : brillance (sandwich Aura Brillance Nv. 3 d\'Écarlate / Violet, avec 2 Épices secrètes), rencontre (sandwich sans Épice qui fait venir un type), oeuf (sandwich pour la méthode Masuda), donut (Aura Brillance de Légendes Z-A). « charme_chroma » dit si les taux comptent son Charme Chroma. N\'invente jamais une autre recette.',
   schema: {
     type: 'object',
     properties: {

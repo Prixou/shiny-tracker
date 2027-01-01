@@ -67,6 +67,6 @@ describe('textes des écrans', () => {
     expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
     expect(texts(code, AND), '« & » au lieu de « et »').toEqual([]);
     expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
-    if (!file.startsWith('src/services/ai/')) expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
+    expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
   });
 });

@@ -205,7 +205,6 @@ const MISCOLORED_ANIMATION = /^shiny\/(734|493-\w+)\.png$/;
 
 /** Petit sprite shiny. */
 export const spriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, true)}`;
-export const normalSpriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, false)}`;
 /**
  * Sprite animé, ou null quand il ne montrerait pas les bonnes couleurs. Quelques Pokémon n'en ont pas : voir `imageSources`.
  * @param {Pokemon} p

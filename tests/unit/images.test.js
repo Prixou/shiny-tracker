@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { imageSources } from '../../src/ui/useRemoteImage.js';
-import { POKEDEX, animatedUrl, artworkUrl, getPokemon, normalSpriteUrl, spriteUrl } from '../../src/data/pokedex.js';
+import { POKEDEX, animatedUrl, artworkUrl, getPokemon, spriteUrl } from '../../src/data/pokedex.js';
 import { ballSprite } from '../../src/data/constants.js';
 
 const short = url => url.replace(/^.*\/sprites\/pokemon\//, '');
@@ -16,7 +16,7 @@ describe('images de secours', () => {
   it('illustration officielle absente (Méga-Carchacrok Z) : celle de Pokémon HOME, puis le petit sprite', () => {
     const mega = POKEDEX.find(p => p.name === 'Méga-Carchacrok Z');
     expect(chain(artworkUrl(mega))).toEqual([short(artworkUrl(mega)), `other/home/shiny/${mega.pokeId}.png`, short(spriteUrl(mega))]);
-    expect(chain(artworkUrl(mega, false)).at(-1)).toBe(short(normalSpriteUrl(mega)));
+    expect(chain(artworkUrl(mega, false)).at(-1)).toBe(`${mega.pokeId}.png`);
   });
 
   it('formes : leur image de Pokémon HOME et leur propre animation, jamais celles de l\'espèce', () => {
@@ -52,7 +52,7 @@ describe('images de secours', () => {
 
   it('jamais les couleurs normales à la place du shiny, ni l\'inverse ; l\'image demandée vient toujours en premier', () => {
     for (const p of POKEDEX) {
-      const wanted = [[spriteUrl(p), true], [animatedUrl(p), true], [artworkUrl(p), true], [normalSpriteUrl(p), false], [animatedUrl(p, false), false], [artworkUrl(p, false), false]];
+      const wanted = [[spriteUrl(p), true], [animatedUrl(p), true], [artworkUrl(p), true], [spriteUrl(p).replace('/shiny/', '/'), false], [animatedUrl(p, false), false], [artworkUrl(p, false), false]];
       for (const [url, shiny] of wanted.filter(w => w[0])) {
         const urls = imageSources(url);
         expect(urls[0]).toBe(url);
