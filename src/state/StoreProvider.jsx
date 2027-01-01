@@ -14,13 +14,15 @@ const DiskContext = createContext(null);
 
 /** Fournit le store (créé depuis le stockage local) et gère sauvegarde, pause auto et retours tactiles. */
 export function StoreProvider({ children, store: provided = null }) {
-  const [store] = useState(() => provided || createAppStore(loadState(), { onReset: clearAll, beforeLoss: keepPoint }));
-  // Branché ci-dessous : les composants enfants le reçoivent avant.
-  const [disk] = useState(() => ({ flush() {}, refresh() {} }));
+  // Branché au stockage dès sa lecture : ce qu'une autre fenêtre de l'app y enregistre ensuite est repéré, jamais écrasé.
+  const [{ store, disk }] = useState(() => {
+    const store = provided || createAppStore(loadState(), { onReset: clearAll, beforeLoss: keepPoint });
+    return { store, disk: attachPersistence(store) };
+  });
 
   useEffect(() => {
-    const { flush, refresh, detach } = attachPersistence(store);
-    Object.assign(disk, { flush, refresh });
+    const { flush, refresh } = disk;
+    refresh(); // enregistré ailleurs avant que les évènements ci-dessous soient écoutés
     const offDays = watchDays(store);
     const applyFeedback = ({ settings }) => {
       feedback.enabledHaptics = settings.haptics;
@@ -54,7 +56,7 @@ export function StoreProvider({ children, store: provided = null }) {
       offRemote();
       offDays();
       unsubscribe();
-      detach();
+      flush();
     };
   }, [store, disk]);
 
