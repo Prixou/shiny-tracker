@@ -49,6 +49,17 @@ describe('meilleures options shiny', () => {
     expect(option('906', 'sv')?.cfg.method).toBe('masuda'); // Poussacha : Masuda
   });
 
+  it('Poké Radar : partout où il y a de hautes herbes (la Forge Fuego en a), jamais dans une grotte', () => {
+    const radar = (key, game) => huntOptions(getPokemon(key), data, {}, { all: true }).find(o => o.game === game && o.cfg.method === 'radar' && !o.via);
+    expect(radar('304', 'dpp')).toMatchObject({ versions: ['Diamant', 'Platine'], locations: ['Forge Fuego'] }); // Galekid
+    expect(radar('304', 'bdsp')).toMatchObject({ versions: ['Diamant Étincelant'], locations: ['Forge Fuego'] });
+    for (const game of ['dpp', 'bdsp']) {
+      expect(radar('81', game).versions, game).toBeUndefined(); // Magnéti : dans toutes les versions, grâce à elle
+      expect(radar('81', game).locations, game).toContain('Forge Fuego');
+      expect(radar('41', game).locations.join(), game).not.toContain('Chemin Rocheux'); // Nosferapti : une grotte
+    }
+  });
+
   it('gardent les fossiles des Grands Souterrains (Diamant Étincelant / Perle Scintillante)', () => {
     // Une Masuda va plus vite, mais demande un parent étranger : le fossile reste proposé à côté.
     for (const key of ['138', '140', '142', '345', '347']) {
@@ -120,14 +131,15 @@ describe('règles propres à chaque jeu', () => {
   it('hordes : cinq chances par rencontre', () => {
     const horde = huntOptions(getPokemon('185'), data).find(o => o.game === 'xy' && o.cfg.method === 'horde');
     expect(Math.round(horde.odds)).toBe(1366); // par Pokémon
-    expect(1 / actionOdds(horde)).toBeCloseTo(1 - (1 - 1 / horde.odds) ** 5, 10); // par horde : 1/273
+    expect(1 / actionOdds(horde)).toBeCloseTo(1 - (1 - 1 / horde.odds) ** 5, 10); // par horde : 1/274
+    expect(methods('185', 'xy').slice(0, 2)).toEqual(['horde', 'masuda']); // classée ainsi : devant la Masuda (1/512)
   });
 
   it('Charme Chroma : sans effet sur un cadeau, ni sur les rencontres de Diamant Étincelant / Perle Scintillante', () => {
     const lapras = huntOptions(getPokemon('131'), data, {}, { all: true }).find(o => o.game === 'xy' && o.cfg.method === 'reset');
     expect(lapras.cfg.opts.gift).toBe(true);
     expect(Math.round(lapras.odds)).toBe(4096);
-    expect(Math.round(option('16', 'bdsp').odds)).toBe(100); // Radar : 1/99, avec ou sans Charme
+    expect(Math.round(option('16', 'bdsp').odds)).toBe(99); // Radar : 1/99, avec ou sans Charme
   });
 
   it('Ultra-Brèches : la couleur, et un taux sans rapport avec le reste', () => {
@@ -197,7 +209,70 @@ describe('shinies assurés', () => {
   });
 });
 
+describe('femelle à l\'apparence différente', () => {
+  const all = key => huntOptions(getPokemon(key), data, {}, { all: true });
+  const only = (key, game, method) => all(key).find(o => o.game === game && o.cfg.method === method);
+
+  it('un shiny sur 2, 4 ou 8 seulement convient : compté dans le classement et dit, sans changer le taux du jeu', () => {
+    for (const [key, share, text] of [['133-f', 8, '1 sur 8'], ['64-f', 4, '1 sur 4'], ['25-f', 2, '1 sur 2'], ['668-f', 8 / 7, '7 sur 8']]) {
+      const { main } = bestOptions(getPokemon(key), data);
+      expect(main.length, key).toBeGreaterThan(2);
+      for (const o of main.flatMap(x => [x, ...x.more])) {
+        expect(o, `${key} ${o.game} ${o.cfg.method}`).toMatchObject({ share, note: expect.stringContaining(`Il faut aussi que ce soit une femelle (${text}).`) });
+      }
+    }
+    expect(only('133-f', 'xy', 'radar').odds).toBe(only('133', 'xy', 'radar').odds);
+    expect(option('133', 'xy').share).toBeUndefined();
+    // Celles qui ne sont pas à une sur deux, d'après le Pokédex de PokéAPI (les autres sont des moitiés).
+    const uneven = POKEDEX.filter(p => p.variantKind === 'gender' && all(p.key).some(o => o.share && o.share !== 2)).map(p => p.id);
+    expect(uneven).toEqual([3, 64, 65, 133, 154, 255, 256, 257, 369, 415, 668]);
+  });
+
+  it('genre imposé par le jeu : la bonne version, et rien à partager', () => {
+    // Épée / Bouclier : Mistigrix et Wimessir mâles dans Épée, femelles dans Bouclier ; un œuf donne l'un ou l'autre.
+    for (const key of ['678-f', '876-f']) {
+      for (const method of ['wild', 'raid']) {
+        expect(only(key, 'swsh', method), `${key} ${method}`).toMatchObject({ versions: ['Bouclier'] });
+        expect(only(key, 'swsh', method).share, `${key} ${method}`).toBeUndefined();
+      }
+      expect(only(key, 'swsh', 'masuda').share).toBe(2);
+    }
+    expect(only('876', 'swsh', 'dynamax')).toBeTruthy(); // Grand Antre : Wimessir mâle seulement
+    expect(only('876-f', 'swsh', 'dynamax')).toBeUndefined();
+    expect(only('593-f', 'b2w2', 'reset')).toMatchObject({ versions: ['Blanc 2'], note: null }); // Moyade du jeudi
+    expect(only('323-f', 'oras', 'reset')).toMatchObject({ odds: only('323', 'oras', 'reset').odds, note: 'Sauvegarde avant de le recevoir.' }); // Camérupt offerte
+    // Léviator rouge : toujours un mâle dans Or / Argent / Cristal. Griknot offert dans Noir 2 : un mâle aussi.
+    expect(bestOptions(getPokemon('130-f'), data).sure).toMatchObject([{ game: 'hgss', note: expect.stringMatching(/capture-le\. Il faut aussi que ce soit une femelle \(1 sur 2\)\.$/) }]);
+    expect(bestOptions(getPokemon('443-f'), data).sure).toEqual([]);
+  });
+
+  it('Or / Argent / Cristal : une femelle à 1 sur 8 n\'y est jamais shiny', () => {
+    for (const key of ['3', '133', '154']) {
+      expect(all(key).some(o => o.game === 'gsc'), key).toBe(true);
+      expect(all(`${key}-f`).some(o => o.game === 'gsc'), `${key}-f`).toBe(false);
+      expect(isLockedIn(getPokemon(`${key}-f`), 'gsc')).toBe(true);
+    }
+    expect(only('64-f', 'gsc', 'wild')).toMatchObject({ share: 4 });
+  });
+
+  it('par sa pré-évolution : femelle elle aussi quand l\'app la distingue', () => {
+    expect(option('20-f', 'dpp')).toMatchObject({ share: 2 });
+    const vias = key => bestOptions(getPokemon(key), data).main.flatMap(o => [o, ...o.more]).filter(o => o.via);
+    expect(vias('12-f').length).toBeGreaterThan(0); // Papilusion ♀ : par Chenipan, qui n'a qu'une apparence
+    for (const o of vias('12-f')) expect(o).toMatchObject({ via: expect.stringMatching(/^1[01]$/), share: 2, note: expect.stringMatching(/une femelle \(1 sur 2\)\.$/) });
+    for (const o of vias('45-f')) expect(o).toMatchObject({ via: expect.stringMatching(/^(44-f|43)$/), share: 2 }); // Rafflesia ♀ : par Ortide ♀ ou Mystherbe
+    expect(vias('45-f').some(o => o.via === '44-f' && o.label.startsWith('Ortide ♀'))).toBe(true);
+  });
+});
+
 describe('chasser une pré-évolution', () => {
+  it('dans une autre version que lui : les deux options restent', () => {
+    const radar = key => [option(key, 'dpp'), ...option(key, 'dpp').more].filter(o => o.cfg.method === 'radar').map(o => [o.via, o.versions]);
+    expect(radar('126')).toEqual([[undefined, ['Platine']], ['240', ['Diamant', 'Perle']]]); // Magmar, ou Magby
+    expect(radar('467')).toEqual([['126', ['Platine']], ['240', ['Diamant', 'Perle']]]); // Maganon, par l'un ou l'autre
+    expect(radar('305')).toEqual([['304', ['Diamant', 'Platine']]]); // Galegon : même méthode, mêmes versions, une seule fois
+  });
+
   it('quand c\'est nettement plus simple, avec la pré-évolution à chasser', () => {
     const o = option('149', 'xy'); // Dracolosse : pêcher Draco
     expect(o).toMatchObject({ via: '148', cfg: { method: 'chain_fishing' }, label: expect.stringMatching(/^Draco\u00a0: .*, puis évolution$/) });

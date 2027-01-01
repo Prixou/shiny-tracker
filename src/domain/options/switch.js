@@ -1,5 +1,7 @@
 // Options de chasse des jeux Switch, avec les bonus propres à chaque jeu.
 /** @import { OptionContext } from './context.js' */
+import { oddsAt } from '../../data/odds.js';
+import { fmtOdds } from '../../lib/format.js';
 import { versionNames, versionsOf } from '../places.js';
 import { modes } from './context.js';
 import { radarPlaces } from './radar.js';
@@ -74,7 +76,7 @@ function brilliantShining({ at, add }) {
   if (caves.length) {
     add('bdsp', { method: 'underground', opts: { diglett: true } }, {
       label: 'Grands Souterrains + bonus Taupiqueur', places: caves,
-      note: 'Bonus de 4 minutes après 40 Taupiqueur ramassés (un Triopikeur en vaut 3). Sans lui : 1/4096.'
+      note: `Bonus de 4 minutes après 40 Taupiqueur ramassés (un Triopikeur en vaut 3). Sans lui : ${fmtOdds(oddsAt({ game: 'bdsp', method: 'underground' }))}.`
     });
   }
 }

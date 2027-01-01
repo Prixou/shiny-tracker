@@ -17,6 +17,20 @@ test('Fiche : une pré-évolution plus simple à chasser lance la chasse sur ell
   await expect(hunt).not.toContainText('Dracolosse');
 });
 
+test('Femelle : la fiche dit combien de shiny en sont, et la chasse le rappelle sous la chance cumulée', async ({ page }) => {
+  // Rafflesia ♀ : c'est Ortide ♀ qu'on chasse, pas un Ortide mâle.
+  await best(await openSheet(page, 'Rafflesia ♀')).getByRole('button', { name: 'Chasser Ortide ♀' }).first().click();
+  const hunt = page.getByRole('dialog', { name: 'Nouvelle chasse' });
+  await expect(hunt).toContainText('Ortide ♀');
+
+  const section = best(await openSheet(page, 'Évoli ♀'));
+  await expect(section).toContainText('Il faut aussi que ce soit une femelle (1 sur 8).');
+  await section.getByRole('button', { name: 'Chasser avec ces réglages' }).first().click();
+  await hunt.getByRole('button', { name: 'Lancer la chasse' }).click();
+  await expect(page.getByRole('heading', { name: 'Évoli ♀' })).toBeVisible();
+  await expect(page.getByText('Un shiny sur 8 est une femelle.')).toBeVisible();
+});
+
 test('Fiche : lieux repliés, autres méthodes du jeu et condition à connaître', async ({ page, seed }) => {
   await seed({ settings: { myGames: ['usum'] } });
   const section = best(await openSheet(page, 'Évoli'));

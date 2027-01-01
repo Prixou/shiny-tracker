@@ -125,7 +125,7 @@
  * @property {string[]} [versions] Versions où cette option existe, si ce n'est pas dans toutes.
  * @property {string} [via] Clé de la pré-évolution à chasser, puis à faire évoluer.
  * @property {number} [perHour] Essais par heure, si la méthode est ici bien plus lente que d'habitude.
- * @property {number} [share] Un individu sur combien convient (évolution réservée à un genre) : compté dans le classement.
+ * @property {number} [share] Un individu sur combien convient (femelle cherchée, évolution réservée à un genre) : compté dans le classement.
  * @property {boolean} [guaranteed] Shiny assuré (un par partie) : rien à compter.
  * @property {boolean} [aside] Rencontre au hasard, impossible à cibler : jamais proposée comme meilleure option.
  */

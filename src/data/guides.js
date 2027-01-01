@@ -72,7 +72,7 @@ const LIST = [
     steps: [
       'Dépose les deux parents à la pension (ou, en ÉV, prends-les dans l\'équipe et lance un pique-nique : les œufs arrivent dans le panier).',
       'Récupère les œufs, puis fais-les éclore en marchant ou en roulant.',
-      'Le bébé éclos porte ton numéro de dresseur : il compte comme le tien, même si un parent vient d\'un échange.'
+      'Le bébé éclos porte ton ID dresseur : il compte comme le tien, même si un parent vient d\'un échange.'
     ],
     tips: [
       'Un Pokémon avec le talent Corps Ardent dans l\'équipe divise par deux les pas nécessaires à l\'éclosion.',
@@ -145,7 +145,7 @@ const LIST = [
   {
     id: 'dexnav', title: 'Navi-Dex', icon: '🔍', games: ['oras'], methods: ['dexnav'], hunt: { method: 'dexnav', opts: { level: 100 } },
     intro: 'Dans Rubis Oméga / Saphir Alpha, le Navi-Dex révèle des Pokémon cachés. Plus tu en rencontres de la même espèce, meilleures sont les chances.',
-    needs: ['Avoir déjà vu le Pokémon dans la zone.'],
+    needs: ['Avoir déjà capturé un exemplaire de ce Pokémon.'],
     steps: [
       'Sélectionne le Pokémon dans le Navi-Dex : il apparaît caché dans les herbes, dans l\'eau ou dans une grotte.',
       'Approche-toi très lentement (incline à peine le stick) : s\'il s\'enfuit, la chaîne casse.',

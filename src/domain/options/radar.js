@@ -4,8 +4,8 @@
 // Lieux « Herbes / grotte » sans hautes herbes, ou interdits au Radar.
 const NO_GRASS = {
   xy: /^(Cave |Caverne |Grotte |Hôtel |Route Victoire|Safari des Amis)/,
-  dpp: /^(Entrée |Forge |Grand Marais|Grotte |Île de Fer|Mine |Mont Abrupt \((caverne|entrée)|Mont Couronné \((RdC|sous-sol|\d)|Route Victoire|Ruines |Temple |Tour |Tunnel |Vieux Château)/,
-  bdsp: /^(Entrée |Forge |Grand Marais|Grotte |Île de Fer|Mine |Route Victoire|Ruines |Temple |Tour |Tunnel |Vieux Château)/
+  dpp: /^(Chemin Rocheux|Entrée |Grand Marais|Grotte |Île de Fer|Mine |Mont Abrupt \((caverne|entrée)|Mont Couronné \((RdC|sous-sol|\d)|Route Victoire|Ruines |Temple |Tour |Tunnel |Vieux Château)/,
+  bdsp: /^(Chemin Rocheux|Entrée |Grand Marais|Grotte |Île de Fer|Mine |Route Victoire|Ruines |Temple |Tour |Tunnel |Vieux Château)/
 };
 // DEPS ne distingue pas l'intérieur de l'extérieur de ces montagnes ; Diamant / Perle / Platine, si.
 const MOUNTAINS = new Set(['Mont Couronné', 'Mont Abrupt']);

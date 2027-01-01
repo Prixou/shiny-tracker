@@ -37,7 +37,7 @@ describe('tutos des méthodes', () => {
     expect(odds('pla', 'Apparition massive, recherche parfaite + Charme')).toBe(128);
     expect(odds('dynamax', 'Avec le Charme Chroma')).toBe(100);
     expect(odds('reset', 'Gen 2 à 5')).toBe(8192);
-    expect(odds('radar', 'DEPS, chaîne de 40')).toBe(100);
+    expect(odds('radar', 'DEPS, chaîne de 40')).toBe(99);
   });
 
   it('typographie : espaces insécables, aucun nom anglais', () => {

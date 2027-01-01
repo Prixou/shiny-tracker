@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { activeOptions, chainText, gameMethods, METHOD_BY_ID, METHODS, methodOptions, migrateMethod, shortMethodName, unitOf } from '../../src/data/methods.js';
 import { averageEncounters, charmAvailable, cumulativeChance, encountersFor, isDynamic, luckRatio, nextTier, oddsAt, oddsContext } from '../../src/data/odds.js';
 import { GAMES } from '../../src/data/games.js';
+import { GUIDES } from '../../src/data/guides.js';
 
 // Taux publiés (Serebii, Bulbapedia, Rotom Labs…). Les guides divisent souvent simplement (4096 / 5 = 819)
 // alors que l'app calcule la probabilité exacte (819,6) : on tolère ±1 sur le dénominateur.
@@ -86,10 +87,13 @@ describe('méthodes à chaîne et reproduction', () => {
     odds({ game: 'xy', method: 'masuda' }).toBe(683);
     odds({ game: 'sv', method: 'masuda', charm: true }).toBe(512);
   });
-  it('Poké Radar à 40 : 1/200 en Gen 4, environ 1/99 ensuite', () => {
-    odds({ game: 'dpp', method: 'radar' }, 40).toBe(200);
-    odds({ game: 'xy', method: 'radar' }, 40).toBe(99);
-    odds({ game: 'bdsp', method: 'radar', charm: true }, 40).toBe(99);
+  it('Poké Radar : 1/200 à 40 en Gen 4, 1/100 dans X / Y, et la table du jeu à chaque chaîne dans DEPS', () => {
+    const at = (game, chain, charm = false) => Math.round(raw({ game, method: 'radar', charm }, chain));
+    expect([at('dpp', 40), at('xy', 40)]).toEqual([200, 100]);
+    expect([0, 10, 20, 30, 35, 36, 37, 38, 39, 40, 41].map(c => at('bdsp', c))).toEqual([4096, 2521, 1820, 1310, 1192, 993, 799, 400, 200, 99, 99]);
+    expect(at('bdsp', 40, true)).toBe(99);
+    expect(at('bdsp', 12.5)).toBe(2341); // compteur à virgule d'une sauvegarde : le taux de la chaîne de 12
+    for (const game of ['dpp', 'xy', 'bdsp']) for (let c = 1; c <= 40; c++) expect(at(game, c), `${game}, chaîne ${c}`).toBeLessThan(at(game, c - 1));
   });
   it('Navi-Dex : selon le niveau de recherche', () => {
     const at = (level, charm = false) => Math.round(raw({ game: 'oras', method: 'dexnav', charm, opts: { level } }));
@@ -111,6 +115,8 @@ describe('méthodes à chaîne et reproduction', () => {
   });
   it('pêche à la chaîne, SOS, Combo Capture, Safari des Amis, Dynamax', () => {
     odds({ game: 'xy', method: 'chain_fishing' }, 20).toBe(100);
+    expect(raw({ game: 'xy', method: 'chain_fishing' }, 19)).toBeGreaterThan(raw({ game: 'xy', method: 'chain_fishing' }, 20));
+    expect(raw({ game: 'xy', method: 'chain_fishing' }, 60)).toBe(raw({ game: 'xy', method: 'chain_fishing' }, 20)); // plafond à 20 prises
     odds({ game: 'usum', method: 'sos', charm: true }, 31).toBe(274);
     odds({ game: 'letsgo', method: 'catch_combo' }, 31).toBe(342);
     odds({ game: 'letsgo', method: 'catch_combo', charm: true, opts: { lure: true } }, 31).toBe(274);
@@ -123,6 +129,40 @@ describe('méthodes à chaîne et reproduction', () => {
   });
 });
 
+describe('taux cités dans les textes : ceux du moteur', () => {
+  /** Ce dont parle le conseil de chaque jeu, dans l'ordre du texte : configuration et longueur de chaîne. */
+  const TIPS = {
+    za: [[{ method: 'za_wild', charm: true }], [{ method: 'za_wild', charm: true, opts: { sparkling: 3 } }]],
+    sv: [[{ method: 'sv_wild', charm: true, opts: { outbreak: true, sparkling: 3 } }, 60]],
+    pla: [[{ method: 'pla_mo', charm: true, opts: { research: 3 } }]],
+    bdsp: [[{ method: 'radar' }, 40]],
+    swsh: [[{ method: 'dynamax', charm: true }]],
+    letsgo: [[{ method: 'catch_combo', charm: true, opts: { lure: true } }, 31]],
+    usum: [[{ method: 'sos', charm: true }, 31]],
+    sm: [[{ method: 'sos', charm: true }, 31]],
+    oras: [[{ method: 'chain_fishing' }, 20]],
+    xy: [[{ method: 'radar' }, 40]],
+    b2w2: [[{ method: 'masuda', charm: true }]],
+    bw: [[{ method: 'masuda' }]],
+    hgss: [[{ method: 'masuda' }]],
+    dpp: [[{ method: 'radar' }, 40]],
+    rse: [[{ method: 'wild' }]],
+    frlg: [[{ method: 'wild' }]],
+    gsc: [[{ method: 'wild' }]],
+    pogo: [[{ method: 'go_cday' }], [{ method: 'go_raid' }]]
+  };
+  const written = text => [...(text || '').matchAll(/1\/(\d+)/g)].map(m => Number(m[1]));
+
+  it('conseil de chaque jeu', () => {
+    for (const g of GAMES) expect(written(g.tip), g.name).toEqual((TIPS[g.id] || []).map(([cfg, chain]) => Math.round(raw({ game: g.id, ...cfg }, chain))));
+    expect(GAMES.find(g => g.id === 'usum').tip).toContain(`${Math.round(100 / raw({ game: 'usum', method: 'wormhole', opts: { ring: 4, distance: 5000 } }))}\u00a0%`);
+  });
+  it('notes des méthodes et tutos : aucun taux écrit à la main', () => {
+    for (const m of METHODS) expect(written(m.note), m.name).toEqual([]);
+    for (const g of GUIDES) expect(written(JSON.stringify(g)), g.title).toEqual([]);
+  });
+});
+
 describe('probabilités cumulées', () => {
   it('au taux x, x rencontres donnent environ 63 %', () => {
     expect(cumulativeChance({ game: 'sv', method: 'sv_wild', opts: {} }, [4096])).toBeCloseTo(0.632, 2);
@@ -130,6 +170,10 @@ describe('probabilités cumulées', () => {
   it('les phases s\'additionnent', () => {
     const cfg = { game: 'sv', method: 'sv_wild', opts: {} };
     expect(cumulativeChance(cfg, [2048, 2048])).toBeCloseTo(cumulativeChance(cfg, [4096]), 10);
+  });
+  it('chaîne : la première prise compte au taux de départ, chacune des suivantes au sien', () => {
+    // Pêche à la chaîne : 1 tirage, puis 3, puis 5.
+    expect(cumulativeChance({ game: 'xy', method: 'chain_fishing', opts: {} }, [3])).toBeCloseTo(1 - (1 - 1 / 4096) ** 9, 12);
   });
   it('rencontres nécessaires pour 50 % et 90 %', () => {
     const cfg = { game: 'sv', method: 'sv_wild', opts: {} };
@@ -151,10 +195,10 @@ describe('chaînes et libellés', () => {
 
   it('nombre moyen de rencontres : l\'inverse du taux, plus la montée de la chaîne', () => {
     expect(averageEncounters(cfg('sv', 'sv_wild'))).toBeCloseTo(4096, 6);
-    // Pêche à la chaîne : 1/100 à partir de 20, donc un peu plus de 100 en partant de 0.
-    const fishing = averageEncounters(cfg('xy', 'chain_fishing'));
-    expect(fishing).toBeGreaterThan(100);
-    expect(fishing).toBeLessThan(120);
+    // Pêche à la chaîne : n² tirages en n prises (1 + 3 + 5…) jusqu'à 21, puis 41 par prise.
+    const miss = rolls => (1 - 1 / 4096) ** rolls;
+    const climb = Array.from({ length: 21 }, (_, n) => miss(n * n)).reduce((a, b) => a + b, 0);
+    expect(averageEncounters(cfg('xy', 'chain_fishing'))).toBeCloseTo(climb + miss(21 * 21) / (1 - miss(41)), 6);
   });
 
   it('ce qu\'on compte, selon la méthode', () => {

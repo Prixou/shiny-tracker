@@ -1,6 +1,8 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
+import { femaleOdds, femaleShare } from '../../data/females.js';
 import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { oddsContext, isDynamic, oddsAt } from '../../data/odds.js';
+import { getPokemon } from '../../data/pokedex.js';
 import { huntChance, huntLeft, huntLuck, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
@@ -16,6 +18,7 @@ export default function HuntStats({ hunt, elapsed }) {
   const hours = elapsed / 3600000;
   const rate = hours > 0.01 ? timedCount(hunt) / hours : 0;
   const left = huntLeft(hunt, 0.9);
+  const females = femaleShare(getPokemon(hunt.targetId), hunt);
 
   return (
     <>
@@ -44,6 +47,7 @@ export default function HuntStats({ hunt, elapsed }) {
           <MiniStat icon={<Clock className="w-4 h-4" />} label="Temps estimé (90&nbsp;%)"
             value={rate && left ? formatDuration((left / rate) * 3600000, { short: true }) : '—'} />
         </div>
+        {females > 1 && <p className="text-xs text-slate-400">{femaleOdds(females)}</p>}
         {dynamic && (
           <p className="text-xs text-slate-400">
             Taux dynamique&nbsp;: {fmtOdds(oddsAt(hunt, 0))} au départ, {fmtOdds(oddsAt(hunt, method.chain))} à partir de {method.chain}. {method.note}

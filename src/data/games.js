@@ -1,5 +1,6 @@
 import { frFields } from '../lib/format.js';
 import { normalize } from '../lib/text.js';
+import { femaleShare } from './females.js';
 
 // Jeux suivis. `base` = taux de base (1/x), `charm` = tirages ajoutés par le Charme Chroma (0 = absent),
 // `dexes` = Pokédex régionaux PokéAPI définissant les Pokémon disponibles (null = tous),
@@ -56,15 +57,15 @@ const TABLE = [
   { id: 'letsgo', platform: 'switch', name: 'Let\'s Go Pikachu / Évoli', short: 'LGPE', icon: '⚡', gen: 7, base: 4096, charm: 2,
     versions: ['Let\'s Go Pikachu', 'Let\'s Go Évoli'],
     dexes: ['letsgo-kanto'], forms: ['alola'], methods: ['catch_combo', 'wild', 'reset', 'other'],
-    tip: 'Combo Capture 31+ avec Parfum et Charme : 1/273.' },
+    tip: 'Combo Capture 31+ avec Parfum et Charme : 1/274.' },
   { id: 'usum', platform: '3ds', name: 'Ultra-Soleil / Ultra-Lune', short: 'USUL', icon: '☀️', gen: 7, base: 4096, charm: 2,
     versions: ['Ultra-Soleil', 'Ultra-Lune'],
     dexes: ['updated-alola'], forms: ['alola'], methods: ['sos', 'wormhole', 'masuda', 'wild', 'egg', 'reset', 'other'],
-    tip: 'Ultra-Brèches lointaines : jusqu\'à 36 %. Appels à l\'aide 31+ avec Charme : 1/273.' },
+    tip: 'Ultra-Brèches lointaines : jusqu\'à 36 %. Appels à l\'aide 31+ avec Charme : 1/274.' },
   { id: 'sm', platform: '3ds', name: 'Soleil / Lune', short: 'SL', icon: '🌺', gen: 7, base: 4096, charm: 2,
     versions: ['Soleil', 'Lune'],
     dexes: ['original-alola'], forms: ['alola'], methods: ['sos', 'masuda', 'wild', 'egg', 'reset', 'other'],
-    tip: 'Chaîne d\'appels à l\'aide 31+ avec Charme : 1/273.' },
+    tip: 'Chaîne d\'appels à l\'aide 31+ avec Charme : 1/274.' },
   { id: 'oras', platform: '3ds', name: 'Rubis Oméga / Saphir Alpha', short: 'ROSA', icon: '🌋', gen: 6, base: 4096, charm: 2,
     versions: ['Rubis Oméga', 'Saphir Alpha'],
     dexes: ['updated-hoenn'], forms: [], methods: ['chain_fishing', 'dexnav', 'horde', 'masuda', 'wild', 'egg', 'reset', 'other'],
@@ -81,11 +82,11 @@ const TABLE = [
   { id: 'bw', platform: 'ds', name: 'Noir / Blanc', short: 'NB', icon: '⬛', gen: 5, base: 8192, charm: 0,
     versions: ['Noir', 'Blanc'],
     dexes: ['original-unova'], forms: [], methods: ['masuda', 'wild', 'egg', 'reset', 'other'],
-    tip: 'Méthode Masuda : 1/1365.' },
+    tip: 'Méthode Masuda : 1/1366.' },
   { id: 'hgss', platform: 'ds', name: 'HeartGold / SoulSilver', short: 'HGSS', icon: '🌙', gen: 4, base: 8192, charm: 0,
     versions: ['HeartGold', 'SoulSilver'],
     dexes: ['updated-johto'], forms: [], methods: ['masuda', 'wild', 'egg', 'reset', 'other'],
-    tip: 'Méthode Masuda : 1/1638.' },
+    tip: 'Méthode Masuda : 1/1639.' },
   { id: 'dpp', platform: 'ds', name: 'Diamant / Perle / Platine', short: 'DPPt', icon: '❄️', gen: 4, base: 8192, charm: 0,
     versions: ['Diamant', 'Perle', 'Platine'],
     dexes: ['extended-sinnoh'], forms: [], methods: ['radar', 'masuda', 'wild', 'egg', 'reset', 'other'],
@@ -178,6 +179,8 @@ export function isLockedIn(p, gameId) {
   if (gameId === 'pogo' || gameId === 'other') return false;
   const rule = GAME_LOCKS[gameId];
   if (p.isShinyLocked) return true;
+  // En 2G, le même DV donne le genre et le chromatisme : une femelle à 1 sur 8 n'est jamais shiny.
+  if (gameId === 'gsc' && femaleShare(p) === 8) return true;
   if (p.isMythical) return !rule?.mythicals?.includes(p.baseId);
   if (!rule) return false;
   if (rule.legends && p.isLegendary && !rule.allow?.includes(p.baseId)) return true;

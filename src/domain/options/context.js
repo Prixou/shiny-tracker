@@ -3,13 +3,14 @@
 /** @import { BestOptionsPrefs } from '../settings.js' */
 /** @import { Pokemon } from '../../data/pokedex.js' */
 /** @import { Place } from '../places.js' */
+import { femaleNote, femaleShare, femaleVersions } from '../../data/females.js';
 import { alwaysShiny, neverShiny } from '../../data/fixed.js';
 import { isLockedIn } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
 import { isAvailableIn } from '../../data/pokedex.js';
 import { frSpaces } from '../../lib/format.js';
-import { placeKey, placeNames, placesOf, versionsOf } from '../places.js';
+import { placeKey, placeNames, placesOf, versionNames, versionsOf } from '../places.js';
 
 /**
  * Description d'une option à ajouter.
@@ -63,10 +64,15 @@ export function optionContext(p, data, prefs) {
     add: (game, cfg, { label, places: found = [], locations, versions, estimate = null, note = null, chain, ...flags }) => {
       if (isLockedIn(p, game) || !isAvailableIn(p, game)) return;
       const full = { game, opts: {}, ...cfg, charm: cfg.charm ?? charmFor(game) };
-      const only = versions || (found.length ? versionsOf(game, found) : null);
+      const imposed = femaleVersions(p, full);
+      if (imposed === 0) return; // toujours un mâle
+      const only = imposed ? versionNames(game, imposed) : versions || (found.length ? versionsOf(game, found) : null);
+      const females = femaleShare(p, full);
+      const text = females > 1 ? [note, femaleNote(females)].filter(Boolean).join(' ') : note;
       options.push({
         game, cfg: full, odds: oddsAt(full, chain ?? METHOD_BY_ID[full.method]?.chain ?? 0), label: frSpaces(label),
-        locations: locations || placeNames(game, found), estimate: estimate && frSpaces(estimate), note: note && frSpaces(note), ...(only ? { versions: only } : {}), ...flags
+        locations: locations || placeNames(game, found), estimate: estimate && frSpaces(estimate), note: text && frSpaces(text), ...(only ? { versions: only } : {}), ...flags,
+        ...(females > 1 ? { share: (flags.share || 1) * females } : {})
       });
     }
   };

@@ -45,4 +45,10 @@ describe('recettes de sandwichs (fichier généré et vérifié)', () => {
       expect(r.condiments.some(i => i.name.startsWith('Épice'))).toBe(false);
     }
   });
+
+  it('noms écrits comme dans le menu du jeu', () => {
+    const names = [...EGG_SANDWICHES, ...ENCOUNTER_SANDWICHES.map(e => e.official)].filter(Boolean).map(r => r.name);
+    expect(names).toEqual(expect.arrayContaining(['Sandwich à la marmelade savoureux', 'Sandwich à l\'œuf savoureux']));
+    for (const name of names) expect(name).not.toMatch(/au marmelade|oeuf/);
+  });
 });
