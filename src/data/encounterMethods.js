@@ -8,7 +8,7 @@ export const METHOD_NAMES = {
   'red-flowers': 'Fleurs rouges', 'rough-terrain': 'Terrain accidenté', pokeflute: 'Poké Flûte',
   'island-scan': 'Scan des îles', 'npc-trade': 'Échange en jeu', seaweed: 'Algues (plongée)', 'roaming-grass': 'Errant (herbes)', 'roaming-water': 'Errant (eau)',
   'devon-scope': 'Devon Scope', 'squirt-bottle': 'Carapuce à O', 'wailmer-pail': 'Wailmerrosoir', 'bug-contest': 'Concours de Capture d\'Insectes',
-  'bubbling-spots': 'Bulles', horde: 'Horde', dexnav: 'Navi-Dex (Pokémon caché)',
+  'bubbling-spots': 'Bulles', horde: 'Horde', dexnav: 'Navi-Dex (Pokémon caché)', swarm: 'Apparition massive (une par jour)',
   'sv-wild': 'Sauvage', 'pla-wild': 'Sauvage', 'pla-distortion': 'Distorsion spatiale', 'pla-landmark': 'Arbre / minerai',
   'pla-mo': 'Apparition massive', 'pla-mmo': 'Mégapparition', 'honey-tree': 'Arbre à Miel', underground: 'Grands Souterrains',
   'za-wild': 'Sauvage', 'za-hyperspace': 'Dimension sauvage',

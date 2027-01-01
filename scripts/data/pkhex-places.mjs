@@ -1,4 +1,5 @@
-// Lieux de capture tirés des tables du jeu (PKHeX) : ROSA, appels à l'aide de SL / USUL, DEPS, LPA, ÉV et Z-A.
+// Lieux de capture tirés des tables du jeu (PKHeX) : manques de NB / N2B2, ROSA, appels à l'aide de SL / USUL, DEPS, LPA,
+// ÉV et Z-A.
 // Les tables gardent la forme de chaque Pokémon (octet de forme), traduite ici en clé de l'application.
 import { readFile } from 'node:fs/promises';
 import { REGIONAL_FORMS } from '../../src/data/forms.js';
@@ -17,11 +18,30 @@ const FORM_KEYS = new Map(REGIONAL_FORMS.map(f => [`${f.baseId}|${FORM_INDEX[f.i
 /** Clé de l'application pour une espèce et un numéro de forme (forme sans clé propre : l'espèce). */
 export const formKey = (species, form = 0) => FORM_KEYS.get(`${species}|${form}`) || String(species);
 
-/** Emplacements des Gen 6 à 8b : 4 octets, forme dans les 5 bits de poids fort. */
+/** Emplacements des Gen 5 à 8b : 4 octets, forme dans les 5 bits de poids fort. */
 function* slots4(area) {
   for (let o = 4; o + 4 <= area.length; o += 4) {
     const v = u16(area, o);
     if (v & 0x3ff) yield { species: v & 0x3ff, form: v >> 11, min: area[o + 2], max: area[o + 3] };
+  }
+}
+
+// Zone de Blanc : ses Pokémon viennent avec ses habitants, et changent d'une partie à l'autre.
+const WHITE_FOREST = 51;
+
+/** NB et N2B2, ce que PokéAPI n'a pas : les apparitions massives (zones de type 4) et la Forêt Blanche (1 herbes, 2 surf). */
+async function addUnova(places) {
+  const names = await pkhexPlaces('gen5/text_bw2_00000_fr.txt');
+  for (const [game, files] of [['bw', ['encounter_b', 'encounter_w']], ['b2w2', ['encounter_b2', 'encounter_w2']]]) {
+    for (const [version, file] of files.entries()) {
+      for (const area of link(await pkhexBin(`legality/wild/Gen5/${file}.pkl`))) {
+        const forest = u16(area, 0) === WHITE_FOREST;
+        const method = area[2] === 4 ? 'swarm' : forest && { 1: 'walk', 2: 'surf' }[area[2]];
+        if (!method) continue;
+        const place = names[u16(area, 0)] + (forest ? ' (selon ses habitants)' : '');
+        for (const s of slots4(area)) places.add(formKey(s.species, s.form), game, place, method, s.min, s.max, { version });
+      }
+    }
   }
 }
 
@@ -150,6 +170,7 @@ async function addZa(places) {
 
 /** @param {ReturnType<import('./places.mjs').createPlaces>} places */
 export async function addPkhexPlaces(places) {
+  await addUnova(places);
   await addOras(places);
   await addSos(places);
   await addBdsp(places);

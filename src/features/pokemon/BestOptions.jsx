@@ -3,6 +3,7 @@ import { Info, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { bestOptions } from '../../domain/bestOptions.js';
+import { hasOwnPlaces } from '../../domain/places.js';
 import { bestOptionsPrefs, hasCharm, myGamesSet } from '../../domain/settings.js';
 import { whyNoHunt } from '../../domain/tips.js';
 import { useAppState } from '../../state/StoreProvider.jsx';
@@ -51,7 +52,7 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
           Ton exemplaire est provisoire&nbsp;: chasse-le avec l'une de ces options pour avoir le tien, à ton ID.
         </p>
       )}
-      {pokemon.variantKind === 'form' && main.length > 0 && (
+      {pokemon.variantKind === 'form' && !hasOwnPlaces(pokemon) && main.length > 0 && (
         <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">Lieux et taux de l'espèce&nbsp;: cette forme n'apparaît pas forcément dans tous ces jeux.</p>
       )}
 

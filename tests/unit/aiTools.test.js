@@ -8,6 +8,7 @@ import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
+import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
@@ -267,10 +268,12 @@ describe('outils de l\'assistant', () => {
     });
 
     it('autre forme d\'une espèce : prévient qu\'elle n\'est pas partout', async () => {
-      const form = POKEDEX.find(p => p.variantKind === 'form' && isAvailableIn(p, 'sv') && p.canBreed);
+      const form = POKEDEX.find(p => p.variantKind === 'form' && !hasOwnPlaces(p) && isAvailableIn(p, 'sv') && p.canBreed);
       const { out } = await call('proposer_chasse', { pokemon: form.key, jeu: 'sv', methode: 'masuda' });
       expect(out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
       expect((await call('meilleures_options', { pokemon: form.key })).out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
+      // Bargantua Bleu : ses propres lieux sont connus, rien à prévenir.
+      expect(JSON.stringify((await call('meilleures_options', { pokemon: 'v-basculin-blue-striped' })).out)).not.toMatch(/cette forme n'apparaît pas/);
     });
 
     it('œufs sans Masuda : possibles pour tout Pokémon qui se reproduit', async () => {
