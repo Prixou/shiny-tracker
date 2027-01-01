@@ -20,8 +20,8 @@ function repair(slice, x, was) {
   if (x.method === 'wild' && NEW_METHODS.includes(was.method)) lost.method = was.method;
   // Même date, moins de temps : elle a remis sa copie d'une chasse dont le chrono tournait ailleurs.
   if (x.updatedAt === was.updatedAt && x.elapsedMs < was.elapsedMs) lost.elapsedMs = was.elapsedMs;
-  // Chasse d'un objectif, toujours terminée : « Reprendre la chasse » doit encore pouvoir le remettre.
-  if (was.wished && !x.wished && x.finishedAt === was.finishedAt) lost.wished = true;
+  // Objectif atteint par cette capture, ou par cette chasse toujours terminée : il doit encore pouvoir revenir.
+  if (was.wished && !x.wished && x.key === was.key && x.finishedAt === was.finishedAt) lost.wished = true;
   return Object.keys(lost).length ? { ...x, ...lost } : x;
 }
 

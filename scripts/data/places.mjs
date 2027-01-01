@@ -56,7 +56,7 @@ export function createPlaces() {
     const methodIdx = indexer(methods);
     const locIdx = indexer(locations);
     const conditionIdx = indexer(conditions);
-    const order = k => Number(k.split('-')[0]);
+    const order = k => Number(k.split('-')[0]) || Infinity; // les formes (« v-… ») à la fin
     const keys = [...rows.keys()].filter(k => rows.get(k).size).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
     const encounters = {};
     for (const key of keys) {

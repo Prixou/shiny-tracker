@@ -138,8 +138,11 @@ export function detailsPatch(c, patch, settings) {
   return { ...patch, odds, ...(sameOdds(odds, auto.odds) ? { customOdds: null, luck: auto.luck } : { customOdds: odds, luck: null }), verified: true };
 }
 
-/** Taux d'un shiny ajouté d'un geste, dans chaque jeu : les anciennes versions le laissaient quand on corrigeait la méthode. */
-const QUICK_ODDS = GAMES.flatMap(g => [true, false].map(charm => Math.round(oddsAt(config({ game: g.id, method: g.methods[0] }, charm)))));
+/**
+ * Taux d'un shiny ajouté d'un geste, dans chaque jeu : les anciennes versions le laissaient quand on corrigeait la méthode.
+ * 1/4100 était celui du Poké Radar de DEPS, avant la table exacte du jeu.
+ */
+const QUICK_ODDS = [4100, ...GAMES.flatMap(g => [true, false].map(charm => Math.round(oddsAt(config({ game: g.id, method: g.methods[0] }, charm)))))];
 
 /**
  * Taux calculé à proposer quand celui de la capture ne correspond à rien (null sinon) : jeu ou méthode corrigés avec

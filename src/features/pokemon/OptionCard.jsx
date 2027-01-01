@@ -69,7 +69,6 @@ export default function OptionCard({ option, places, rank, onHunt }) {
       </div>
       <div className="pl-9 space-y-2">
         <Places names={places} />
-        {option.estimate && <p className="text-xs text-sky-300">≈ {option.estimate}</p>}
         {option.note && <p className="text-xs text-slate-400">💡 {option.note}</p>}
         <button onClick={() => onHunt(option)} className="btn-secondary min-h-11 w-full text-xs">
           <Timer className="w-4 h-4" /> {option.via ? `Chasser ${getPokemon(option.via)?.name}` : 'Chasser avec ces réglages'}

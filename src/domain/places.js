@@ -1,5 +1,5 @@
 // Lieux où l'on rencontre un Pokémon, jeu par jeu et mode par mode, avec les versions concernées.
-/** @import { EncounterData } from './types.js' */
+/** @import { EncounterData, PlaceRow } from './types.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 /** @import { VariantRule } from '../data/variantPlaces.js' */
 import { NO_SHINY_MODES } from '../data/encounterMethods.js';
@@ -21,8 +21,14 @@ import { VARIANT_PLACES } from '../data/variantPlaces.js';
 /** Une forme régionale a ses propres lieux ; une variante (femelle, forme…) a ceux de son espèce, ou une partie (placesOf). */
 export const placeKey = p => (p.isForm ? p.key : String(p.baseId));
 
-/** Sait-on où se trouve cette variante, et pas seulement son espèce ? @param {Pokemon} p @returns {boolean} */
-export const hasOwnPlaces = p => p.key in VARIANT_PLACES;
+/**
+ * Sait-on où se trouve cette forme dans ce jeu, et pas seulement son espèce ?
+ * @param {EncounterData | null} data
+ * @param {Pokemon} p
+ * @param {string} gameId
+ * @returns {boolean}
+ */
+export const knowsPlaces = (data, p, gameId) => !!data?.forms?.[p.key]?.[gameId] || gameId in (VARIANT_PLACES[p.key] || {});
 
 /**
  * Un lieu de l'espèce, vu par une forme qui n'est pas partout.
@@ -38,6 +44,11 @@ function ownPlace(gameId, place, rule) {
   const versions = (place.versions || allVersions(gameId)) & (1 << rank);
   return versions ? { ...place, versions } : null;
 }
+
+/** @param {EncounterData} data @param {PlaceRow} row @returns {Place} */
+const readRow = (data, [, loc, m, min, max, chance, versions, when]) => ({
+  name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, when: data.conditions?.[when] || '', versions: versions || 0
+});
 
 /** @type {WeakMap<EncounterData, Map<string, Record<string, Place[]>>>} */
 const known = new WeakMap();
@@ -55,24 +66,22 @@ export function placesOf(data, p) {
   if (!cache.has(key)) {
     /** @type {Record<string, Place[]>} */
     const byGame = {};
-    for (const [g, loc, m, min, max, chance, versions, when] of data.encounters[key] || []) {
-      (byGame[data.games[g]] ||= []).push({
-        name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, when: data.conditions?.[when] || '', versions: versions || 0
-      });
-    }
+    for (const row of data.encounters[key] || []) (byGame[data.games[row[0]]] ||= []).push(readRow(data, row));
     cache.set(key, byGame);
   }
-  const rules = VARIANT_PLACES[p.key];
-  if (!rules) return cache.get(key);
+  const rules = VARIANT_PLACES[p.key] || {};
+  const own = data.forms?.[p.key] || {};
+  if (!Object.keys(rules).length && !Object.keys(own).length) return cache.get(key);
   const ownKey = `${p.key} seulement`; // à part de `key` : la fiche de l'espèce peut avoir une règle aussi
   if (!cache.has(ownKey)) {
     /** @type {Record<string, Place[]>} */
-    const own = {};
+    const byGame = {};
     for (const [game, places] of Object.entries(cache.get(key))) {
-      const found = game in rules ? places.map(x => ownPlace(game, x, rules[game])).filter(Boolean) : places;
-      if (found.length) own[game] = found;
+      const found = own[game] ? own[game].map(row => readRow(data, row))
+        : game in rules ? places.map(x => ownPlace(game, x, rules[game])).filter(Boolean) : places;
+      if (found.length) byGame[game] = found;
     }
-    cache.set(ownKey, own);
+    cache.set(ownKey, byGame);
   }
   return cache.get(ownKey);
 }

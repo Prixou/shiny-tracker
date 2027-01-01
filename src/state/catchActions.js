@@ -5,6 +5,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { editCatch, isEmptyPatch } from '../domain/bulkEdit.js';
 import { createCatch } from '../domain/catch.js';
+import { dropCatches, reachedGoal } from '../domain/goals.js';
 import { withoutKey } from '../domain/lists.js';
 import { timestampFromIso, unitFor } from '../lib/format.js';
 import { selectShinies } from './selectors.js';
@@ -23,7 +24,7 @@ export function createCatchActions(get, commit, now) {
      * @returns {string} Identifiant de la capture.
      */
     addCatch(key, extra = {}, label = 'Capture ajoutée') {
-      const c = createCatch(key, extra, get().settings, now());
+      const c = createCatch(key, { ...extra, ...reachedGoal(get().wishlist, String(key)) }, get().settings, now());
       commit(label, s => ({ catches: [c, ...s.catches], wishlist: withoutKey(s.wishlist, c.key) }));
       return c.id;
     },
@@ -46,9 +47,8 @@ export function createCatchActions(get, commit, now) {
       commit(`${from.name} a évolué en ${to.name} ✨`, s => ({
         catches: s.catches.map(c => {
           if (c.id !== id) return c;
-          const next = { ...c, key: to.key, updatedAt: now() };
-          delete next.boxed;
-          return next;
+          const { boxed: _, wished: __, ...next } = c;
+          return { ...next, key: to.key, ...reachedGoal(s.wishlist, to.key), updatedAt: now() };
         }),
         wishlist: withoutKey(s.wishlist, to.key)
       }));
@@ -58,14 +58,14 @@ export function createCatchActions(get, commit, now) {
      * @param {string} [label]
      */
     removeCatch(id, label = 'Capture supprimée') {
-      commit(label, s => ({ catches: s.catches.filter(c => c.id !== id) }));
+      commit(label, s => dropCatches(s, c => c.id === id, now()));
     },
     /**
      * @param {string} key
      * @param {string} [label]
      */
     removeCatchesOf(key, label = 'Captures retirées') {
-      commit(label, s => ({ catches: s.catches.filter(c => c.key !== key) }));
+      commit(label, s => dropCatches(s, c => c.key === key, now()));
     },
     /**
      * Change la date de plusieurs captures d'un coup (une seule entrée d'annulation).

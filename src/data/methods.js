@@ -16,7 +16,16 @@ const cycle = x => 1 - Math.pow(1 - roll(x.base, 1 + x.charm), x.o.spawns || 1);
 /** @type {MethodOption} */
 const LURE = { id: 'lure', label: 'Parfum actif', short: 'Parfum', type: 'toggle' };
 /** @type {MethodOption} */
-const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherche', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']] };
+const RESEARCH = { id: 'research', label: 'Recherche Pokédex', short: 'Recherche', type: 'select', values: [[0, 'Incomplète'], [1, 'Niveau 10'], [3, 'Parfaite']], leastWithCharm: 1 };
+/**
+ * Valeur la plus basse possible d'une option. Dans LPA, le Charme récompense un Pokédex complet : avec lui, chaque
+ * fiche est au moins au niveau 10.
+ * @param {MethodOption} o
+ * @param {boolean} charm
+ * @returns {number}
+ */
+export const leastValue = (o, charm) => (charm && o.leastWithCharm) || 0;
+const research = x => Math.max(leastValue(RESEARCH, x.charm > 0), x.o.research || 0);
 
 // Poké Radar de DEPS : taux (1/x) à chaque longueur de chaîne, de 0 à 40. Table du jeu, publiée par Nintendo Wire et Game8.
 const BDSP_RADAR = [
@@ -34,11 +43,12 @@ const wormhole = (ring, distance) => {
   return (ring === 1 ? 1 : ring === 2 ? 1 + step : ring === 3 ? 1 + 2 * step : Math.max(1, 4 * step)) / 100;
 };
 
-// `p(ctx)` renvoie la probabilité qu'une rencontre soit shiny. ctx = { base, gen, charm (tirages), c (chaîne en cours), o (options) }.
+// `p(ctx)` renvoie la probabilité qu'une rencontre soit shiny. ctx = { game, base, gen, charm (tirages), c (chaîne en cours), o (options) }.
 // `chain` : le taux dépend du compteur (la chaîne repart à 0 à chaque phase).
 /**
  * Contexte de calcul d'une méthode.
  * @typedef {object} RollContext
+ * @property {string} game
  * @property {number} base Taux de base du jeu (1/x).
  * @property {number} gen
  * @property {number} charm Tirages du Charme Chroma (0 si absent ou non coché).
@@ -54,6 +64,7 @@ const wormhole = (ring, distance) => {
  * @property {'toggle' | 'select'} type
  * @property {Array<[number, string]>} [values]
  * @property {number} [default]
+ * @property {number} [leastWithCharm] Valeur la plus basse possible quand on a le Charme Chroma.
  * @property {string[]} [games] Seulement dans ces jeux (absent : tous ceux de la méthode).
  */
 /**
@@ -132,9 +143,9 @@ const TABLE = [
     note: 'Ramasse 40 Taupiqueur (un Triopikeur en vaut 3) : la chance shiny double pendant 4 minutes.'
   },
   { id: 'raid', name: 'Raids (Téracristal / Dynamax)', icon: '💎', unit: 'raids', charm: false, p: () => 1 / 4096, note: 'Le Charme Chroma n\'a pas d\'effet sur les raids.' },
-  { id: 'pla_wild', name: 'Rencontre sauvage (LPA)', icon: '🌿', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 1 + x.charm + (x.o.research || 0)) },
-  { id: 'pla_mo', name: 'Apparition massive (LPA)', icon: '✨', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 26 + x.charm + (x.o.research || 0)) },
-  { id: 'pla_mmo', name: 'Mégapparition (LPA)', icon: '📜', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 13 + x.charm + (x.o.research || 0)) },
+  { id: 'pla_wild', name: 'Rencontre sauvage (LPA)', icon: '🌿', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 1 + x.charm + research(x)) },
+  { id: 'pla_mo', name: 'Apparition massive (LPA)', icon: '✨', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 26 + x.charm + research(x)) },
+  { id: 'pla_mmo', name: 'Mégapparition (LPA)', icon: '📜', unit: 'rencontres', options: [RESEARCH], p: x => roll(x.base, 13 + x.charm + research(x)) },
   {
     id: 'sv_wild', name: 'Sauvage / Apparition massive (ÉV)', icon: '🥪', unit: 'rencontres',
     options: [
@@ -160,7 +171,7 @@ const TABLE = [
   { id: 'go_cday', name: 'Journée Communauté (GO)', icon: '🎉', unit: 'rencontres', charm: false, p: () => 1 / 25 },
   { id: 'go_raid', name: 'Raid légendaire (GO)', icon: '⚔️', unit: 'raids', charm: false, p: () => 1 / 20 },
   { id: 'event', name: 'Distribution / Évènement', icon: '🎁', unit: 'tentatives', charm: false, p: () => 1 },
-  { id: 'other', name: 'Autre / taux personnalisé', icon: '❔', unit: 'rencontres', p: x => roll(x.base, 1 + x.charm) }
+  { id: 'other', name: 'Autre / taux personnalisé', icon: '❔', unit: 'rencontres', p: x => roll(x.base, 1 + x.charm + (x.game === 'pla' ? research(x) : 0)) }
 ];
 /** @type {Method[]} */
 export const METHODS = TABLE.map(m => ({
@@ -217,7 +228,7 @@ export function chainText(cfg, count) {
  */
 export function activeOptions(cfg) {
   return methodOptions(cfg.game, cfg.method).flatMap(o => {
-    const v = cfg.opts?.[o.id];
+    const v = cfg.opts?.[o.id] || leastValue(o, cfg.charm);
     if (!v || v === o.default) return [];
     const label = o.short || o.label;
     return [o.type === 'toggle' ? label : `${label} ${o.values.find(([x]) => x === v)?.[1] ?? v}`];

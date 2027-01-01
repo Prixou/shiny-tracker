@@ -2,8 +2,8 @@
 // par échange, ou œufs qui demandent un encens. La pré-évolution des espèces est dans pokedex.json (`f`).
 
 /**
- * Pré-évolution directe (clé) des formes régionales, des espèces issues d'une forme régionale et des formes qui n'ont pas les
- * mêmes lieux que l'espèce (variantPlaces.js).
+ * Pré-évolution directe (clé) des formes régionales, des espèces issues d'une forme régionale et des formes dont la pré-évolution
+ * ne porte pas le même nom (les autres se déduisent : parentKeyOf, pokedex.js).
  * @type {Record<string, string>}
  */
 export const FORM_PARENTS = {
@@ -14,8 +14,12 @@ export const FORM_PARENTS = {
   862: '264-galar', 863: '52-galar', 864: '222-galar', 865: '83-galar', 866: '122-galar', 867: '562-galar',
   '59-hisui': '58-hisui', '101-hisui': '100-hisui', '157-hisui': '156', '503-hisui': '502', '549-hisui': '548', '571-hisui': '570-hisui',
   '628-hisui': '627', '705-hisui': '704', '706-hisui': '705-hisui', '713-hisui': '712', '724-hisui': '723',
-  903: '215-hisui', 904: '211-hisui', 980: '194-paldea', 'v-gastrodon-east': 'v-shellos-east'
+  903: '215-hisui', 904: '211-hisui', 980: '194-paldea',
+  'v-lycanroc-dusk': 'v-rockruff-own-tempo', 'v-sinistcha-masterpiece': 'v-poltchageist-artisan'
 };
+
+/** Évolutions réservées à une forme de la pré-évolution. @type {Record<string, string>} */
+export const EVOLVING_FORM = { 902: 'v-basculin-white-striped' };
 
 const ALOLA = ['sm', 'usum'];
 const HISUI = ['pla'];
@@ -61,20 +65,26 @@ const NO_TRADE_NEEDED = new Set(['pla', 'za']);
  */
 export const evolvesByTrade = (key, gameId) => TRADES.has(key) && !NO_TRADE_NEEDED.has(gameId);
 
+const CLOAK = { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2). Cheniti prend la cape du lieu de son dernier combat, et Cheniselle la garde.' };
 /**
- * Évolutions réservées à un genre : un individu sur `share` convient.
+ * Évolutions qui demandent un genre, une nature ou un tirage fixé dès la rencontre : un individu sur `share` convient. Une forme
+ * absente d'ici suit la règle de son espèce.
  * @type {Record<string, { share: number, note: string }>}
  */
-const ONE_GENDER = {
+const SOME_ONLY = {
+  'v-wormadam-sandy': CLOAK, 'v-wormadam-trash': CLOAK,
+  'v-dudunsparce-three-segment': { share: 100, note: 'Un Insolourdo sur 100 seulement devient une Forme Triple : c\'est fixé dès sa rencontre.' },
+  'v-maushold-family-of-three': { share: 100, note: 'Un Compagnol sur 100 seulement devient une Famille de Trois : c\'est fixé dès sa rencontre.' },
+  'v-toxtricity-low-key': { share: 1, note: 'La nature de Toxizap décide : 12 natures sur 25 donnent la Forme Grave.' },
   413: { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2).' }, 414: { share: 2, note: 'Seul un mâle évolue ainsi (1 sur 2).' },
   416: { share: 8, note: 'Seule une femelle évolue (1 sur 8).' }, 475: { share: 2, note: 'Seul un mâle évolue ainsi (1 sur 2).' },
   478: { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2).' }, 758: { share: 8, note: 'Seule une femelle évolue (1 sur 8).' }
 };
-// Écarlate / Violet : les Bargantua sauvages (Motif Rouge ou Bleu) n'évoluent pas en Paragruel.
-const WHITE_BASCULIN = 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, il ne vient que des raids de Septentria.';
+// Écarlate / Violet : les Bargantua de Paldea (Motif Rouge ou Bleu) n'évoluent pas en Paragruel.
+const WHITE_BASCULIN = 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, il vient de Septentria.';
 
 /**
- * Le Pokémon sauvage de ce jeu peut-il évoluer ainsi ? (Non : il faut une forme qu'on n'y croise pas dans la nature.)
+ * Le Pokémon ordinaire de ce jeu peut-il évoluer ainsi ? (Non : il faut une autre de ses formes, EVOLVING_FORM.)
  * @param {string} key Clé de l'évolution.
  * @param {string} gameId
  * @returns {boolean}
@@ -85,12 +95,14 @@ export const wildEvolvesIn = (key, gameId) => key !== '902' || gameId === 'pla';
  * Condition à connaître avant de chasser une pré-évolution (null : aucune).
  * @param {string} key Clé de l'évolution.
  * @param {string} gameId
+ * @param {string} [form] La forme cherchée, si elle a sa propre règle.
  * @returns {string | null}
  */
-export const evolutionNote = (key, gameId) => (key === '902' && gameId === 'sv' ? WHITE_BASCULIN : ONE_GENDER[key]?.note || null);
+export const evolutionNote = (key, gameId, form = key) =>
+  (key === '902' && gameId === 'sv' ? WHITE_BASCULIN : (SOME_ONLY[form] || SOME_ONLY[key])?.note || null);
 
-/** Un individu sur combien peut évoluer ainsi (genre) ? */
-export const evolutionShare = key => ONE_GENDER[key]?.share || 1;
+/** Un individu sur combien peut évoluer ainsi ? @param {string} key @param {string} [form] La forme cherchée. */
+export const evolutionShare = (key, form = key) => (SOME_ONLY[form] || SOME_ONLY[key])?.share || 1;
 
 /** Bébés dont l'œuf demande un encens jusqu'à la Gen 8 (sans lui, c'est l'évolution qui éclot). */
 export const INCENSE_BABIES = new Set(['298', '360', '406', '433', '438', '439', '440', '446', '458']);

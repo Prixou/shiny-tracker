@@ -16,7 +16,7 @@ const json = x => JSON.parse(JSON.stringify(x));
 const NEW_METHODS = ['wormhole', 'underground'];
 /** Données telles que l'ancienne version les relit. */
 const asOld = ({ catches, hunts, wishlist, lists }) => json({
-  catches: catches.map(({ customOdds: _, phaseOf: __, ...c }) => ({
+  catches: catches.map(({ customOdds: _, phaseOf: __, wished: ___, ...c }) => ({
     ...c, ball: BALL_BY_ID[c.ball].hisui ? 'pokeball' : c.ball, method: NEW_METHODS.includes(c.method) ? 'wild' : c.method
   })),
   hunts: hunts.map(({ offTimer: _, idleMs: __, wished: ___, ...h }) => ({ ...h, method: NEW_METHODS.includes(h.method) ? 'wild' : h.method })),
@@ -171,6 +171,10 @@ describe('un appareil est resté sur l\'ancienne version', () => {
     await phone.exchange();
     expect(wished(phone)).toBe(true);
     expect(wished({ get: () => db.row.doc })).toBe(true);
+    // Sa capture s'en souvient aussi : la retirer rend l'objectif.
+    phone.a.removeCatchesOf('133');
+    expect(phone.get().wishlist).toEqual({ 133: true, 150: true });
+    phone.a.undo();
     phone.a.resumeHunt(id);
     expect(phone.get().wishlist).toEqual({ 133: true, 150: true });
     // Reprise là-bas, puis terminée une autre fois : ce n'est plus la même fin.

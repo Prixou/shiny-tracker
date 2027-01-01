@@ -49,6 +49,23 @@ describe('meilleures options shiny', () => {
     expect(option('906', 'sv')?.cfg.method).toBe('masuda'); // Poussacha : Masuda
   });
 
+  it('Écarlate / Violet : pas d\'apparition massive pour les trois espèces sauvages qui n\'en ont jamais', () => {
+    const own = key => huntOptions(getPokemon(key), data, {}, { all: true }).filter(o => o.game === 'sv' && !o.via).map(o => [o.cfg.method, !!o.cfg.opts.outbreak]);
+    for (const key of ['191', '823', '934']) { // Tournegrin, Corvaillus, Gigansel
+      expect(own(key), key).toContainEqual(['sv_wild', false]); // le sandwich, lui, sert toujours
+      expect(own(key), key).not.toContainEqual(['sv_wild', true]);
+    }
+    for (const key of ['192', '821', '822', '932', '933']) expect(own(key), key).toContainEqual(['sv_wild', true]);
+    expect(option('823', 'sv')).toMatchObject({ cfg: { method: 'masuda' }, more: [{ cfg: { method: 'sv_wild', opts: { sparkling: 3 } } }] });
+  });
+
+  it('Pokémon GO : aucun shiny annoncé comme sûr, les légendaires non plus', () => {
+    for (const [key, method] of [['25', 'go_standard'], ['144', 'go_raid']]) {
+      const { extra } = bestOptions(getPokemon(key), data);
+      expect(extra, key).toMatchObject([{ game: 'pogo', cfg: { method }, label: expect.stringContaining('si son shiny est sorti') }]);
+    }
+  });
+
   it('Poké Radar : partout où il y a de hautes herbes (la Forge Fuego en a), jamais dans une grotte', () => {
     const radar = (key, game) => huntOptions(getPokemon(key), data, {}, { all: true }).find(o => o.game === game && o.cfg.method === 'radar' && !o.via);
     expect(radar('304', 'dpp')).toMatchObject({ versions: ['Diamant', 'Platine'], locations: ['Forge Fuego'] }); // Galekid

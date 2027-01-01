@@ -1,6 +1,7 @@
 import { frFields } from '../lib/format.js';
 import { normalize } from '../lib/text.js';
 import { femaleShare } from './females.js';
+import { isDullUnown } from './variantPlaces.js';
 
 // Jeux suivis. `base` = taux de base (1/x), `charm` = tirages ajoutés par le Charme Chroma (0 = absent),
 // `dexes` = Pokédex régionaux PokéAPI définissant les Pokémon disponibles (null = tous),
@@ -162,8 +163,9 @@ const GAME_LOCKS = {
   bw: { ids: [643, 644] },
   hgss: { mythicals: [489] },
   dpp: { mythicals: [489] },
-  // Deoxys : Ticket Aurora, offert dans la version Switch.
+  // Deoxys : Ticketaurora, offert dans la version Switch. Dans Émeraude, Mew et lui demandaient un ticket de l'époque (fixed.js).
   frlg: { mythicals: [386] },
+  rse: { mythicals: [151, 386] },
   // Celebi : Cristal de la Console virtuelle.
   gsc: { mythicals: [251] }
 };
@@ -179,8 +181,8 @@ export function isLockedIn(p, gameId) {
   if (gameId === 'pogo' || gameId === 'other') return false;
   const rule = GAME_LOCKS[gameId];
   if (p.isShinyLocked) return true;
-  // En 2G, le même DV donne le genre et le chromatisme : une femelle à 1 sur 8 n'est jamais shiny.
-  if (gameId === 'gsc' && femaleShare(p) === 8) return true;
+  // En 2G, les mêmes valeurs cachées donnent le genre, la lettre de Zarbi et le chromatisme : une femelle à 1 sur 8 n'est jamais shiny.
+  if (gameId === 'gsc' && (femaleShare(p) === 8 || isDullUnown(p.key))) return true;
   if (p.isMythical) return !rule?.mythicals?.includes(p.baseId);
   if (!rule) return false;
   if (rule.legends && p.isLegendary && !rule.allow?.includes(p.baseId)) return true;

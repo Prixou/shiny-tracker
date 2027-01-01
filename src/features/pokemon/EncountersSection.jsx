@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MapPin, ChevronDown, ChevronRight } from 'lucide-react';
 import { encounterMethodName } from '../../data/encounterMethods.js';
-import { alwaysShiny } from '../../data/fixed.js';
+import { alwaysShiny, needsOldTicket } from '../../data/fixed.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { canShine, placeKey, placesOf, versionNames } from '../../domain/places.js';
 import { fmtLevels } from '../../lib/format.js';
@@ -29,7 +29,7 @@ export default function EncountersSection({ pokemon }) {
       <h3 className="label-caps flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> Où le trouver</h3>
       {data.error ? <RetryNotice onRetry={data.retry} /> : games.length === 0 ? (
         <p className="text-sm text-slate-400 p-3 rounded-2xl bg-slate-950 border border-slate-800">
-          Aucun lieu de rencontre connu&nbsp;: évolution, œuf, échange ou évènement.
+          Aucun lieu de rencontre connu&nbsp;: évolution, œuf, raid, échange ou évènement.
         </p>
       ) : games.map(g => {
         const list = [...byGame[g]].sort((a, b) => b.chance - a.chance || collator.compare(a.name, b.name));
@@ -52,7 +52,9 @@ export default function EncountersSection({ pokemon }) {
                       <span className="min-w-0">
                         <span className="block font-semibold text-slate-200">{r.name}</span>
                         <span className="text-slate-400">{describe(g, r)}</span>
-                        {!canShine(g, r.mode, placeKey(pokemon)) && <span className="ml-1.5 text-rose-300">jamais shiny</span>}
+                        {!canShine(g, r.mode, placeKey(pokemon)) && (
+                          <span className="ml-1.5 text-rose-300">{needsOldTicket(g, r.mode, placeKey(pokemon)) ? 'ticket plus distribué' : 'jamais shiny'}</span>
+                        )}
                         {alwaysShiny(g, r.mode, placeKey(pokemon), r.name) && <span className="ml-1.5 text-amber-300">toujours shiny</span>}
                       </span>
                       <span className="shrink-0 flex items-center gap-1 text-slate-400">

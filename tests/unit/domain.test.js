@@ -102,6 +102,15 @@ describe('statistiques', () => {
     expect(stats.byBall.map(b => b.id).sort()).toEqual(['loveball', 'pokeball']);
   });
 
+  it('par jeu : les shiny sans jeu noté sont comptés à part, aucun ne disparaît', () => {
+    const list = [...catches, createCatch('7', { game: '' }), createCatch('4', { game: '' })];
+    const { byGame, noGame, copies } = computeStats({ shinies: latestByKey(list), catches: list, hunts: [] });
+    expect(byGame.map(g => [g.id, g.value])).toEqual([[DEFAULT_SETTINGS.defaultGame, 2]]);
+    expect(noGame).toBe(2);
+    expect(copies).toBe(4);
+    expect(stats.noGame).toBe(0);
+  });
+
   it('les plus chanceux, les plus douloureux : jamais le même shiny des deux côtés', () => {
     const sides = n => {
       const list = Array.from({ length: n }, (_, i) => createCatch(String(i + 1), { count: 100 * (i + 1), odds: 512 }));

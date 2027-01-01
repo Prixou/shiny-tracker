@@ -2,7 +2,7 @@
 /** @import { Catch, Hunt } from './types.js' */
 import { MAIN_DEX, POKEDEX, getPokemon } from '../data/pokedex.js';
 import { REGIONS, POKEMON_TYPES, POKE_BALLS } from '../data/constants.js';
-import { GAMES } from '../data/games.js';
+import { GAME_BY_ID, GAMES } from '../data/games.js';
 import { METHODS } from '../data/methods.js';
 import { LUCK_TIERS, catchRatio, getLuckTier } from './luck.js';
 import { huntTotal } from './hunt.js';
@@ -77,6 +77,7 @@ export function computeStats({ shinies, catches, hunts, now = new Date() }) {
     byMethod: countBy(METHODS, 'method'),
     byBall: countBy(POKE_BALLS, 'ball'),
     byGame: countBy(GAMES, 'game'),
+    noGame: recs.filter(r => !GAME_BY_ID[r.rec.game]).length,
     luck,
     months: monthlyCatches(recs.map(r => r.rec), now),
     huntEncounters: active.reduce((n, h) => n + huntTotal(h), 0),

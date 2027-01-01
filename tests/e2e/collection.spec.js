@@ -121,6 +121,28 @@ test('Totaux du Journal et des Stats : un très grand nombre rapetisse, il n\'es
   }
 });
 
+for (const [noGame, games] of [[1, ['sv', '']], [2, ['', '']]]) {
+  test(`Stats : ${noGame} shiny sur 2 sans jeu noté, c'est dit sous la répartition par jeu`, async ({ page, seed }) => {
+    await seed({ catches: sampleCatches([{ key: '25', game: games[0] }, { key: '7', game: games[1] }]) });
+    await page.goto('/?tab=stats');
+    await expect(page.getByRole('heading', { name: 'Jeux', exact: true })).toBeVisible();
+    await expect(page.getByText(`${noGame} shiny sans jeu noté.`)).toBeVisible();
+  });
+}
+
+test('Objectif coché par erreur puis décoché : il redevient un objectif', async ({ page, seed }) => {
+  await seed({ wishlist: { 25: true } });
+  await page.goto('/');
+  const tab = name => page.getByRole('tab', { name }).click();
+  await tab('Objectifs');
+  await page.getByRole('button', { name: 'Marquer Pikachu capturé' }).click();
+  await expect(page.getByRole('heading', { name: 'Aucun objectif' })).toBeVisible();
+  await tab('Capturés');
+  await page.getByRole('button', { name: 'Retirer Pikachu' }).click();
+  await tab('Objectifs');
+  await expect(page.getByRole('button', { name: 'Marquer Pikachu capturé' })).toBeVisible();
+});
+
 test('Stats : une femelle ou une autre forme pour seul shiny compte, comme dans le Journal', async ({ page, seed }) => {
   await seed({ catches: sampleCatches([{ key: '25-f', count: 120 }]) });
   await page.goto('/?tab=journal');

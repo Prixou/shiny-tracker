@@ -39,7 +39,7 @@ export function availability({ species, dexes }, encounters, gameIds, raids) {
     const gi = gameIds.indexOf(g.id);
     const inDex = new Set(g.dexes.flatMap(d => dexes[d]));
     const found = new Set(Object.entries(encounters).filter(([, rows]) => rows.some(r => r[0] === gi)).map(([k]) => k));
-    if (g.id === 'sv') for (const k of Object.keys(raids)) found.add(k);
+    if (g.id === 'sv') for (const k of keys) if (k in raids) found.add(k);
     for (const id of RECEIVED[g.id] || []) found.add(String(id));
     const caught = new Set(found);
     const limit = nationalLimit(g);

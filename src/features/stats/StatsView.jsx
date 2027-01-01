@@ -83,9 +83,10 @@ export default function StatsView() {
           {s.byMethod.map(m => <BarRow key={m.id} label={m.name} icon={<span>{m.icon}</span>} value={m.value} max={s.byMethod[0].value} />)}
         </Panel>
       )}
-      {s.byGame.length > 0 && (
+      {(s.byGame.length > 0 || s.noGame > 0) && (
         <Panel title="Jeux">
           {s.byGame.map(g => <BarRow key={g.id} label={g.name} icon={<span>{g.icon}</span>} value={g.value} max={s.byGame[0].value} />)}
+          {s.noGame > 0 && <p className="text-xs text-slate-400">{s.noGame} shiny sans jeu noté.</p>}
         </Panel>
       )}
       {s.byBall.length > 0 && (

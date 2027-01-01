@@ -20,7 +20,7 @@ describe('taux de base par génération', () => {
     odds({ game: 'sv', method: 'sv_wild', charm: true }).toBe(1366);
     odds({ game: 'b2w2', method: 'wild', charm: true }).toBe(2731);
     odds({ game: 'za', method: 'za_wild', charm: true }).toBe(1024);
-    odds({ game: 'pla', method: 'pla_wild', charm: true }).toBe(1024);
+    odds({ game: 'pla', method: 'pla_wild', charm: true }).toBe(819); // ×4, et la fiche au niveau 10
   });
   it('pas de Charme dans les jeux qui n\'en ont pas', () => {
     expect(charmAvailable('dpp', 'wild')).toBe(false);
@@ -64,6 +64,19 @@ describe('Légendes Arceus et Z-A', () => {
     odds({ game: 'pla', method: 'pla_wild', charm: true, opts: { research: 3 } }).toBe(585);
     odds({ game: 'pla', method: 'pla_mo', charm: true, opts: { research: 3 } }).toBe(128);
     odds({ game: 'pla', method: 'pla_mmo', charm: true, opts: { research: 3 } }).toBe(216);
+  });
+  it('Légendes Arceus : avoir le Charme suppose chaque fiche au moins au niveau 10', () => {
+    for (const [method, rate] of [['pla_wild', 819], ['pla_mo', 137], ['pla_mmo', 241]]) {
+      for (const opts of [{}, { research: 0 }, { research: 1 }]) odds({ game: 'pla', method, charm: true, opts }).toBe(rate);
+      expect(raw({ game: 'pla', method, charm: true, opts: { research: 3 } })).toBeLessThan(raw({ game: 'pla', method, charm: true }));
+      expect(raw({ game: 'pla', method })).toBeGreaterThan(raw({ game: 'pla', method, opts: { research: 1 } })); // sans Charme : fiche incomplète possible
+    }
+    // « Autre » n'a pas ce réglage, mais le Charme y suppose la même chose ; ailleurs, il ne vaut que ses tirages.
+    odds({ game: 'pla', method: 'other', charm: true }).toBe(819);
+    odds({ game: 'pla', method: 'other' }).toBe(4096);
+    odds({ game: 'swsh', method: 'other', charm: true }).toBe(1366);
+    const card = cfg => activeOptions({ game: 'pla', method: 'pla_wild', opts: {}, ...cfg });
+    expect([card({ charm: true }), card({ charm: true, opts: { research: 3 } }), card({})]).toEqual([['Recherche Niveau 10'], ['Recherche Parfaite'], []]);
   });
   it('donuts Brillance de Z-A et fossiles', () => {
     odds({ game: 'za', method: 'za_wild', charm: true, opts: { sparkling: 3 } }).toBe(586);

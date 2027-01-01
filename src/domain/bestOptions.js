@@ -8,6 +8,7 @@ import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { DEFAULT_PACE } from '../data/pace.js';
 import { getPokemon } from '../data/pokedex.js';
+import { formNoteIn } from '../data/variantPlaces.js';
 import { fmtOdds, frSpaces } from '../lib/format.js';
 import { ancestorsOf, evolutionPath } from './family.js';
 import { classicOptions } from './options/classic.js';
@@ -99,7 +100,8 @@ function viaOptions(p, own, optionsOf) {
       if (!path?.wild || optionRank(o) * path.share * females > limit(o) || told) continue;
       const share = path.share * females;
       const trade = path.trade ? 'Il évolue par échange : fais-le revenir ensuite, il garde ton ID.' : null;
-      const note = frSpaces([...path.notes, trade, o.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ')) || null;
+      const form = frSpaces(formNoteIn(p, o.game) || '');
+      const note = frSpaces([...path.notes, trade, !o.note?.includes(form) && form, o.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ')) || null;
       out.push({ ...o, via: hunted.key, label: frSpaces(`${hunted.name} : ${o.label}, puis évolution`), note, ...(share > 1 ? { share } : {}) });
     }
   }
@@ -136,7 +138,7 @@ function visibleOptions(data, prefs) {
 const goOption = p => {
   const cfg = { game: 'pogo', method: p.isLegendary ? 'go_raid' : 'go_standard', opts: {}, charm: false };
   const rate = method => fmtOdds(oddsAt({ game: 'pogo', method }));
-  const label = p.isLegendary ? 'Raids légendaires' : `Sauvage, si son shiny est sorti (${rate('go_boosted')} en œuf ou en raid, environ ${rate('go_cday')} en Journée Communauté)`;
+  const label = p.isLegendary ? 'Raids légendaires, si son shiny est sorti' : `Sauvage, si son shiny est sorti (${rate('go_boosted')} en œuf ou en raid, environ ${rate('go_cday')} en Journée Communauté)`;
   return { game: 'pogo', cfg, odds: oddsAt(cfg), label, locations: [] };
 };
 

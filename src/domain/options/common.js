@@ -6,7 +6,8 @@ import { encounterMethodName, GIFT_MODES, isWildMode, RESET_MODES } from '../../
 import { INCENSE_BABIES } from '../../data/evolutions.js';
 import { GUARANTEED, KEY_ITEMS, ODD_EGG } from '../../data/fixed.js';
 import { GAMES, GAME_BY_ID } from '../../data/games.js';
-import { eggOf, evolutionPath, needsEverstone } from '../family.js';
+import { CHANGES_FORM, formNoteIn } from '../../data/variantPlaces.js';
+import { ancestorsOf, eggOf, evolutionPath, needsEverstone } from '../family.js';
 import { placeKey, placesOf } from '../places.js';
 import { modes, optionContext } from './context.js';
 import { isWormhole } from './classic.js';
@@ -21,14 +22,17 @@ import { isWormhole } from './classic.js';
 function eggInfo(egg, { p, key, data }, gameId) {
   const notes = [];
   const path = egg.key !== key ? evolutionPath(egg, p, gameId) : null;
+  // La forme qui doit éclore, si elle se garde (« Vivaldaim Hiver » pour Haydaim Hiver).
+  const same = [p, ...ancestorsOf(p)].find(q => placeKey(q) === egg.key && q.variantKind === 'form' && !CHANGES_FORM.has(q.baseId));
   if (egg.key !== key) {
-    notes.push(`L'œuf donne ${egg.name} : fais-le évoluer${path?.trade ? ' (échange nécessaire)' : ''}.`, ...(path?.notes || []));
+    notes.push(`L'œuf donne ${(same || egg).name} : fais-le évoluer${path?.trade ? ' (échange nécessaire)' : ''}.`, ...(path?.notes || []));
   } else if (INCENSE_BABIES.has(key) && GAME_BY_ID[gameId].gen < 9) notes.push('Donne un encens au parent, sinon c\'est son évolution qui éclot.');
   if (key === '489') notes.push('Le parent est forcément un Manaphy.');
   if (needsEverstone(egg, gameId)) {
     const found = Object.keys(placesOf(data, egg)).includes(gameId);
     notes.push(`${found ? 'Donne' : 'Fais venir un parent de cette forme par Pokémon HOME et donne-lui'} ${found ? 'une Pierre Stase au parent' : 'une Pierre Stase'} pour garder cette forme.`);
   }
+  if (same && !formNoteIn(p, gameId)) notes.push('Prends un parent de cette forme.');
   return { note: notes.join(' ') || null, ...(path?.share > 1 ? { share: path.share } : {}) };
 }
 

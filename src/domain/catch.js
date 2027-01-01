@@ -125,9 +125,10 @@ export function normalizeCatch(rec, key) {
   };
   for (const f of CATCH_FIELDS) if (isScalar(rec[f]) && rec[f] !== '') out[f] = rec[f];
   if (asText(rec.phaseOf)) out.phaseOf = asText(rec.phaseOf);
+  if (rec.wished === true) out.wished = true;
   if (!out.odds) out.odds = Math.round(oddsAt({ game: out.game || 'other', method: out.method, opts: out.opts }));
   if (Object.keys(later).length) Object.assign(out, { later });
-  return { ...unknownFields(rec, out, [...CATCH_FIELDS, 'phaseOf', 'later', 'caught', 'elapsedSeconds', 'baseOdds']), ...out };
+  return { ...unknownFields(rec, out, [...CATCH_FIELDS, 'phaseOf', 'wished', 'later', 'caught', 'elapsedSeconds', 'baseOdds']), ...out };
 }
 
 /**

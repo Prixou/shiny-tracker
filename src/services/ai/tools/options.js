@@ -5,7 +5,7 @@
 import { charmAvailable } from '../../../data/odds.js';
 import { getPokemon } from '../../../data/pokedex.js';
 import { actionOdds, bestOptions, huntOptions, perAction } from '../../../domain/bestOptions.js';
-import { hasOwnPlaces } from '../../../domain/places.js';
+import { formCaution } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
 
 /**
@@ -25,14 +25,16 @@ const NOTHING_HIDDEN = new Set();
 export const huntedSpecies = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getPokemon(p.baseId) || p : p);
 
 /**
- * Ce que l'app ne peut pas garantir d'une variante : ses options sont celles de l'espèce, sauf si ses lieux sont connus.
+ * À savoir avant de chasser une variante : Méga et Gigamax passent par l'espèce, et l'app ne connaît pas les lieux de toutes les formes.
  * @param {Pokemon} p
  * @param {Pokemon} species
+ * @param {EncounterData | null} data
+ * @param {HuntOption[]} options Les options données en réponse.
  * @returns {string | null}
  */
-export function aboutForm(p, species) {
+export function aboutForm(p, species, data, options) {
   if (species !== p) return `${p.name} garde la couleur du Pokémon transformé : il faut un ${species.name} shiny${p.variantKind === 'gmax' ? ' capable de Gigamaxer' : ''}.`;
-  return p.variantKind === 'form' && !hasOwnPlaces(p) ? 'Lieux et taux de l\'espèce : cette forme n\'apparaît pas forcément partout.' : null;
+  return formCaution(p, data, options);
 }
 
 /**

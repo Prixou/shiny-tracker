@@ -303,6 +303,18 @@ test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nou
   await expect.poll(collection).toBe(1);
 });
 
+test('Dernière chasse terminée supprimée : le panneau le dit, et « Annuler » la remet', async ({ page, seed }) => {
+  await seed({ hunts: [running({ id: 'h1', status: 'done', finishedAt: 3 })] });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: /Chasses terminées/ }).click();
+  const history = page.getByRole('dialog', { name: 'Chasses terminées' });
+  await history.getByRole('button', { name: 'Supprimer la chasse d\'Évoli' }).click();
+  await expect(history.getByText('Plus aucune chasse terminée.')).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click();
+  await expect(history.getByRole('button', { name: 'Reprendre la chasse d\'Évoli' })).toBeVisible();
+  await expect(history.getByText('Plus aucune chasse terminée.')).toHaveCount(0);
+});
+
 test('Reprendre une chasse à phases : le compteur annoncé est celui de la dernière phase', async ({ page, seed }) => {
   const phases = [{ count: 41, at: 1 }, { count: 12, at: 2 }];
   await seed({ hunts: [running({ id: 'h1', status: 'done', finishedAt: 3, count: 23, phases }), running({ id: 'h2', targetId: '25', status: 'done', finishedAt: 3 })] });

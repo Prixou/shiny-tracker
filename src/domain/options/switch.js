@@ -2,7 +2,7 @@
 /** @import { OptionContext } from './context.js' */
 import { oddsAt } from '../../data/odds.js';
 import { fmtOdds } from '../../lib/format.js';
-import { versionNames, versionsOf } from '../places.js';
+import { knowsPlaces, versionNames, versionsOf } from '../places.js';
 import { modes } from './context.js';
 import { radarPlaces } from './radar.js';
 
@@ -11,22 +11,21 @@ const LAIR_LEGENDS = new Set([144, 145, 146, 150, 243, 244, 245, 249, 250, 380, 
   641, 642, 643, 644, 645, 646, 716, 717, 718, 785, 786, 787, 788, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 805, 806]);
 const LAIR = 'Grand Antre (Terres Enneigées)';
 const AREA_ZERO = /^Zone Zéro/;
+// Espèces sauvages d'ÉV absentes de la liste publiée des apparitions massives, qui confirme toutes les autres, forme par forme :
+// Tournegrin, Corvaillus et Gigansel.
+const NEVER_OUTBREAK = new Set([191, 823, 934]);
 
 /** @param {OptionContext} ctx */
 function scarletViolet({ p, key, data, at, add }) {
   const wild = at('sv', modes('sv-wild'));
   const outside = wild.filter(x => !AREA_ZERO.test(x.name));
-  if (outside.length && !p.isLegendary && !p.isMythical) {
-    add('sv', { method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } }, {
-      label: 'Apparition massive (60 KO) + sandwich Brillance Nv. 3', places: outside,
-      estimate: data.svEventOutbreaks?.includes(p.baseId)
-        ? 'Déjà vu en apparition massive évènementielle'
-        : 'Apparition massive possible (estimation : espèce sauvage hors Zone Zéro)'
-    });
+  if (outside.length && !p.isLegendary && !p.isMythical && !NEVER_OUTBREAK.has(p.baseId)) {
+    add('sv', { method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } }, { label: 'Apparition massive (60 KO) + sandwich Brillance Nv. 3', places: outside });
   } else if (wild.length) {
     add('sv', { method: 'sv_wild', opts: { sparkling: 3 } }, { label: 'Sandwich Brillance Nv. 3', places: wild });
   }
-  const raids = data.svRaids?.[key];
+  // Une forme dont on connaît les lieux a aussi ses propres raids, ou aucun.
+  const raids = data.svRaids?.[p.key] ?? (knowsPlaces(data, p, 'sv') ? 0 : data.svRaids?.[key]);
   if (raids) {
     add('sv', { method: 'raid' }, {
       label: 'Raid Téracristal', versions: versionNames('sv', raids),

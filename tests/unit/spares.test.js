@@ -67,7 +67,7 @@ describe('doublons à faire évoluer', () => {
 
 describe('« il a évolué »', () => {
   it('l\'exemplaire garde ses détails, quitte sa place dans les boîtes, et l\'action s\'annule', () => {
-    const store = createAppStore({ catches: [createCatch('148', { id: 'a', nickname: 'Azur', count: 812, boxed: true })], wishlist: { 149: true, 25: true } });
+    const store = createAppStore({ catches: [createCatch('148', { id: 'a', nickname: 'Azur', count: 812, boxed: true, wished: true })], wishlist: { 149: true, 25: true } });
     store.getState().actions.evolveCatch('a', '149');
     const [copy] = store.getState().catches;
     expect(copy).toMatchObject({ id: 'a', key: '149', nickname: 'Azur', count: 812 });
@@ -75,10 +75,21 @@ describe('« il a évolué »', () => {
     expect(store.getState().wishlist).toEqual({ 25: true });
     expect(store.getState().undoStack.at(-1).label).toBe('Draco a évolué en Dracolosse ✨');
     store.getState().actions.undo();
-    expect(store.getState().catches[0]).toMatchObject({ key: '148', boxed: true });
+    expect(store.getState().catches[0]).toMatchObject({ key: '148', boxed: true, wished: true });
     expect(store.getState().wishlist).toEqual({ 149: true, 25: true });
     store.getState().actions.evolveCatch('inconnu', '149');
     store.getState().actions.evolveCatch('a', 'inconnu');
     expect(store.getState().catches[0].key).toBe('148');
+  });
+
+  it('retirer l\'évolution rend l\'objectif qu\'elle avait atteint : le sien, pas celui de Draco', () => {
+    for (const wishlist of [{ 149: true, 25: true }, { 25: true }]) {
+      const store = createAppStore({ catches: [createCatch('148', { id: 'a', wished: true })], wishlist });
+      store.getState().actions.evolveCatch('a', '149');
+      expect(store.getState().wishlist).toEqual({ 25: true });
+      store.getState().actions.removeCatchesOf('149');
+      expect(store.getState().catches).toEqual([]);
+      expect(store.getState().wishlist).toEqual(wishlist);
+    }
   });
 });

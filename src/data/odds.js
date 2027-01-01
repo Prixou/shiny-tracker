@@ -26,7 +26,7 @@ export function oddsContext(cfg, part = 1) {
   const game = GAME_BY_ID[cfg.game] || GAME_BY_ID.other;
   const method = METHOD_BY_ID[cfg.method] || METHOD_BY_ID.wild;
   const charm = cfg.charm && charmAvailable(game.id, method.id, cfg.opts) ? game.charm : 0;
-  return { game, method, part, custom: Number(cfg.customOdds) > 0 ? Number(cfg.customOdds) : null, x: { base: game.base, gen: game.gen, charm, o: cfg.opts || {} } };
+  return { game, method, part, custom: Number(cfg.customOdds) > 0 ? Number(cfg.customOdds) : null, x: { game: game.id, base: game.base, gen: game.gen, charm, o: cfg.opts || {} } };
 }
 
 /** Probabilité shiny de la rencontre suivante, pour une chaîne en cours de longueur `c`. */

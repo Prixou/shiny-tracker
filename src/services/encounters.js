@@ -1,4 +1,4 @@
-// Données de lieux de capture (≈ 820 Ko) : chargées à la demande, une seule fois. Après un échec (hors ligne), on peut réessayer.
+// Données de lieux de capture (≈ 840 Ko) : chargées à la demande, une seule fois. Après un échec (hors ligne), on peut réessayer.
 /** @import { EncounterData } from '../domain/types.js' */
 /** @type {Promise<EncounterData> | null} */
 let cache = null;

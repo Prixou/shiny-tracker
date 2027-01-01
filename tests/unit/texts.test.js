@@ -29,7 +29,7 @@ describe('textes calculés : espaces insécables', () => {
       const { main, others, extra, sure } = bestOptions(p, data);
       return [...main, ...others].flatMap(o => [o, ...o.more]).concat(extra, sure);
     });
-    expect(wrong(options.flatMap(o => [o.label, o.note, o.estimate, ...o.locations]))).toEqual([]);
+    expect(wrong(options.flatMap(o => [o.label, o.note, ...o.locations]))).toEqual([]);
     expect(wrong(POKEDEX.map(whyNoHunt))).toEqual([]);
     expect(wrong(GAMES.flatMap(g => [homeTransfer(g.id, BANK_DEADLINE - 1), homeTransfer(g.id, BANK_DEADLINE + 1)]))).toEqual([]);
     expect(wrong(Object.values(EXCLUSIVE_NOTES))).toEqual([]);

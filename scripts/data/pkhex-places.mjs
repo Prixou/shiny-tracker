@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { REGIONAL_FORMS } from '../../src/data/forms.js';
 import { pkhexBin, pkhexPlaces } from './net.mjs';
+import { addVariantPlace, raidVersions } from './variants.mjs';
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -17,6 +18,12 @@ const FORM_INDEX = { '52-galar': 2, '80-galar': 2, '555-galar': 2, '128-paldea-c
 const FORM_KEYS = new Map(REGIONAL_FORMS.map(f => [`${f.baseId}|${FORM_INDEX[f.id] || 1}`, f.id]));
 /** Clé de l'application pour une espèce et un numéro de forme (forme sans clé propre : l'espèce). */
 export const formKey = (species, form = 0) => FORM_KEYS.get(`${species}|${form}`) || String(species);
+
+/** Jeux dont les tables sont complètes : un lieu va à l'espèce et, s'il y a lieu, à la forme elle-même (variants.mjs). */
+function addWild(places, species, form, ...where) {
+  places.add(formKey(species, form), ...where);
+  addVariantPlace(places, species, form, ...where);
+}
 
 /** Emplacements des Gen 5 à 8b : 4 octets, forme dans les 5 bits de poids fort. */
 function* slots4(area) {
@@ -97,7 +104,7 @@ async function addBdsp(places) {
     for (const area of link32(await pkhexBin(`legality/wild/Gen8/${file}.pkl`))) {
       const method = file.includes('underground') ? 'underground' : TYPES[area[2]];
       if (!method) continue;
-      for (const s of slots4(area)) places.add(formKey(s.species, s.form), 'bdsp', names[u16(area, 0)], method, s.min, s.max, { version });
+      for (const s of slots4(area)) addWild(places, s.species, s.form, 'bdsp', names[u16(area, 0)], method, s.min, s.max, { version });
     }
   }
 }
@@ -114,7 +121,7 @@ async function addPla(places) {
     const method = TYPES[b[0]] || 'pla-wild';
     for (let i = 0; i < b[1]; i++) {
       const o = 2 + i * 8;
-      for (const l of locations) places.add(formKey(u16(b, o), b[o + 2]), 'pla', names[l], method, b[o + 4], b[o + 5]);
+      for (const l of locations) addWild(places, u16(b, o), b[o + 2], 'pla', names[l], method, b[o + 4], b[o + 5]);
     }
   }
 }
@@ -124,16 +131,15 @@ const SV_PARADOX = { 984: 0, 985: 0, 986: 0, 987: 0, 988: 0, 989: 0, 1005: 0, 99
 
 /** Raids Téracristal classiques (Paldea, Septentria, Institut Myrtille) : { clé: versions (bits) }. */
 async function svRaids() {
-  const raids = {};
+  const list = [];
   for (const map of ['paldea', 'kitakami', 'blueberry']) {
     const b = await pkhexBin(`legality/wild/Gen9/encounter_gem_${map}.pkl`);
     for (let o = 0; o + 24 <= b.length; o += 24) {
-      const key = formKey(u16(b, o), b[o + 2]);
       // Rang -1 (0xFFFF) : absent de cette version.
-      raids[key] = (raids[key] || 0) | (u16(b, o + 20) !== 0xffff ? 1 : 0) | (u16(b, o + 22) !== 0xffff ? 2 : 0);
+      list.push({ species: u16(b, o), form: b[o + 2], bits: (u16(b, o + 20) !== 0xffff ? 1 : 0) | (u16(b, o + 22) !== 0xffff ? 2 : 0) });
     }
   }
-  return raids;
+  return raidVersions(list, formKey);
 }
 
 async function addSv(places, raids) {
@@ -141,18 +147,12 @@ async function addSv(places, raids) {
   for (const area of link32(await pkhexBin('legality/wild/Gen9/encounter_wild_paldea.pkl'))) {
     for (let o = 4; o + 8 <= area.length; o += 8) {
       const key = formKey(u16(area, o), area[o + 2]);
-      const version = SV_PARADOX[key] ?? (raids[key] === 1 ? 0 : raids[key] === 2 ? 1 : undefined);
-      places.add(key, 'sv', names[area[0]], 'sv-wild', area[o + 4], area[o + 5], { version });
+      // Exclusivité lue dans les raids, mâle et femelle ensemble : leurs raids peuvent dépendre de la version sans que l'espèce en dépende.
+      const bits = raids[key] | (raids[`${key}-f`] || 0);
+      const version = SV_PARADOX[key] ?? (bits === 1 ? 0 : bits === 2 ? 1 : undefined);
+      addWild(places, u16(area, o), area[o + 2], 'sv', names[area[0]], 'sv-wild', area[o + 4], area[o + 5], { version });
     }
   }
-}
-
-/** Espèces déjà vues en apparition massive évènementielle (ÉV). */
-async function svEventOutbreaks() {
-  const b = await pkhexBin('legality/wild/Gen9/encounter_outbreak_paldea.pkl');
-  const out = new Set();
-  for (let o = 0; o + 28 <= b.length; o += 28) out.add(u16(b, o));
-  return [...out].sort((a, z) => a - z);
 }
 
 async function addZa(places) {
@@ -162,7 +162,7 @@ async function addZa(places) {
       for (let o = 4; o + 8 <= area.length; o += 8) {
         // Dernier octet : apparition jamais shiny (1) ou toujours shiny (2 : le Wattouat d'une mission, décrit dans data/fixed.js).
         if (area[o + 7]) continue;
-        places.add(formKey(u16(area, o), area[o + 2]), 'za', names[u16(area, 0)], method, area[o + 4], area[o + 5]);
+        addWild(places, u16(area, o), area[o + 2], 'za', names[u16(area, 0)], method, area[o + 4], area[o + 5]);
       }
     }
   }
@@ -178,5 +178,5 @@ export async function addPkhexPlaces(places) {
   const raids = await svRaids();
   await addSv(places, raids);
   await addZa(places);
-  return { svRaids: raids, svEventOutbreaks: await svEventOutbreaks() };
+  return { svRaids: raids };
 }

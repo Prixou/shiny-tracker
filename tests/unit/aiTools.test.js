@@ -5,13 +5,12 @@ import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
 import { METHOD_BY_ID } from '../../src/data/methods.js';
 import { oddsAt } from '../../src/data/odds.js';
-import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
+import { MAIN_DEX } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
 import { BANK_DEADLINE, bankPriorities } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
 import { bestOptionsPrefs, huntPrefs } from '../../src/domain/settings.js';
-import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { countOf, formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
@@ -377,13 +376,14 @@ describe('outils de l\'assistant', () => {
       expect(out.a_savoir).toMatch(/Lucario/);
     });
 
-    it('autre forme d\'une espèce : prévient qu\'elle n\'est pas partout', async () => {
-      const form = POKEDEX.find(p => p.variantKind === 'form' && !hasOwnPlaces(p) && isAvailableIn(p, 'sv') && p.canBreed);
-      const { out } = await call('proposer_chasse', { pokemon: form.key, jeu: 'sv', methode: 'masuda' });
-      expect(out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
-      expect((await call('meilleures_options', { pokemon: form.key })).out.a_savoir).toMatch(/cette forme n'apparaît pas forcément/);
+    it('autre forme d\'une espèce : prévient quand elle n\'est pas forcément là, et quand elle se change après la capture', async () => {
+      // Zarbi B : dans HeartGold / SoulSilver, les lettres changent selon la salle.
+      for (const [tool, args] of [['proposer_chasse', { jeu: 'hgss', methode: 'wild' }], ['meilleures_options', {}]]) {
+        expect((await call(tool, { pokemon: 'v-unown-b', ...args })).out.a_savoir, tool).toMatch(/cette forme n'y apparaît pas forcément/);
+      }
+      expect((await call('meilleures_options', { pokemon: 'v-rotom-wash' })).out.a_savoir).toMatch(/^Sa forme se change après la capture/);
       // Bargantua Bleu : ses propres lieux sont connus, rien à prévenir.
-      expect(JSON.stringify((await call('meilleures_options', { pokemon: 'v-basculin-blue-striped' })).out)).not.toMatch(/cette forme n'apparaît pas/);
+      expect((await call('meilleures_options', { pokemon: 'v-basculin-blue-striped' })).out.a_savoir).toBeUndefined();
     });
 
     it('œufs sans Masuda : possibles pour tout Pokémon qui se reproduit', async () => {

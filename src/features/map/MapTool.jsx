@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Map as MapIcon, MapPin, Search, ChevronRight, Check, Info } from 'lucide-react';
+import { Map as MapIcon, MapPin, ChevronRight, Check, Info } from 'lucide-react';
 import { useActions, useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
 import { gamesWithZones, searchZones, zonesOf, zoneProgress, missingInGame } from '../../domain/zones.js';
-import { GameOptions, RetryNotice } from '../../ui/index.js';
+import { GameOptions, RetryNotice, SearchField } from '../../ui/index.js';
 import ZoneSheet from './ZoneSheet.jsx';
 
 /** Jeu affiché par défaut : le dernier consulté, sinon le jeu principal, sinon un de « Mes jeux ». */
@@ -52,11 +52,7 @@ export default function MapTool() {
       </div>
 
       <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          <input type="search" enterKeyHint="search" autoComplete="off" className="input pl-11" value={query} onChange={e => setQuery(e.target.value)}
-            placeholder="Route, ville, grotte…" aria-label="Rechercher une zone" />
-        </div>
+        <SearchField value={query} onChange={setQuery} label="Rechercher une zone" placeholder="Route, ville, grotte…" />
         <button onClick={() => setUiValue('mapOnlyMissing', !onlyMissing)} aria-pressed={onlyMissing}
           className={`chip shrink-0 ${onlyMissing ? 'chip-on' : 'chip-off'}`}>
           Manquants

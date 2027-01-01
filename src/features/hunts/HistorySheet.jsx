@@ -17,6 +17,7 @@ export default function HistorySheet({ open, onClose, hunts }) {
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Chasses terminées" icon={<History className="w-5 h-5" />}>
+        {!hunts.length && <p className="py-6 text-sm text-slate-400 text-center">Plus aucune chasse terminée.</p>}
         <div className="space-y-2">
           {hunts.map(h => {
             const p = getPokemon(h.targetId);

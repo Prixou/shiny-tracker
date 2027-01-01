@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { getPokemon } from '../../src/data/pokedex.js';
-import { GAME_BY_ID } from '../../src/data/games.js';
+import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
-import { alwaysShiny, GUARANTEED, neverShiny } from '../../src/data/fixed.js';
+import { alwaysShiny, GUARANTEED, needsOldTicket, neverShiny } from '../../src/data/fixed.js';
 import { huntOptions } from '../../src/domain/bestOptions.js';
 import { optionPlaces } from '../../src/domain/options/places.js';
 import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
@@ -109,6 +109,22 @@ describe('lieux de rencontre', () => {
     expect(neverShiny('hgss', 'static', '483')).toBe(true);
     expect(canShine('hgss', 'static', '249')).toBe(true);
     expect(neverShiny('swsh', 'gift', '810')).toBe(true); // tous les cadeaux de Galar
+  });
+
+  it('Rubis / Saphir / Émeraude : ce qui demandait un ticket de l\'époque n\'est pas proposé, sans passer pour un Shiny Lock', () => {
+    for (const key of ['151', '249', '250', '380', '381', '386']) {
+      const rows = placesOf(data, getPokemon(key)).rse.filter(x => x.mode === 'static');
+      expect(rows.length, key).toBeGreaterThan(0);
+      expect(isLockedIn(getPokemon(key), 'rse'), key).toBe(false);
+      for (const x of rows) {
+        expect(needsOldTicket('rse', x.mode, key), key).toBe(true);
+        expect(canShine('rse', x.mode, key), key).toBe(false);
+      }
+      const offered = huntOptions(getPokemon(key), data, {}).filter(o => o.game === 'rse').flatMap(o => o.locations);
+      expect(offered.filter(name => rows.some(x => x.name === name)), key).toEqual([]);
+    }
+    expect(needsOldTicket('rse', 'static', '377')).toBe(false); // Regirock
+    expect(needsOldTicket('frlg', 'static', '386')).toBe(false); // le ticket est donné sur Switch
   });
 
   it('toujours shiny : le Léviator rouge au Lac Colère, pas ceux qu\'on y pêche', () => {

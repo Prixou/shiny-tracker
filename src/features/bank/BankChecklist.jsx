@@ -5,7 +5,7 @@ import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 
 const NONE = {};
 const CHECKLIST = [
-  { id: 'apps', label: `La ${BANK_NAME} et ${TRANSPORTER_NAME} sont installés sur ma 3DS`, desc: 'Ils ne peuvent plus être téléchargés\u00a0: ne les supprime pas.' },
+  { id: 'apps', label: `La ${BANK_NAME} et ${TRANSPORTER_NAME} sont installés sur ma 3DS`, desc: 'Une console qui ne les a jamais eus ne peut plus les télécharger\u00a0: ne les supprime pas.' },
   { id: 'premium', label: 'Abonnement Premium de HOME prévu pour les mois de transfert', desc: 'Obligatoire pour faire passer la Banque vers HOME.' },
   { id: 'test', label: 'Un premier transfert Banque → HOME a été fait', desc: 'Pour vérifier que tout fonctionne bien avant la dernière ligne droite.' },
   { id: 'backup', label: 'Mes cartouches et sauvegardes sont copiées (PKSM, Checkpoint)', desc: 'Pour garder ce qui restera sur 3DS après la fermeture.' },

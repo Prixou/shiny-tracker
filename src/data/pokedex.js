@@ -157,13 +157,21 @@ export const currentKey = key => RENAMED_KEYS.get(String(key)) || String(key);
 /** @returns {Pokemon | undefined} */
 export const getPokemon = key => POKEMON_BY_KEY.get(currentKey(key));
 
+// La même forme chez la pré-évolution : Florges Bleu → Floette Bleu → Flabébé Bleu.
+const alternate = raw.variants.filter(v => v.c === 'form');
+const lookOf = v => v.e.split('-').slice(speciesById.get(v.b).e.split(/[ -]/).length).join('-');
+const keyByLook = new Map(alternate.map(v => [`${v.b} ${lookOf(v)}`, v.k]));
+/** @type {Map<string, string | undefined>} */
+const sameFormParents = new Map(alternate.map(v => [v.k, keyByLook.get(`${speciesById.get(v.b).f} ${lookOf(v)}`)]));
+
 /**
  * Clé de la pré-évolution directe (null : aucune).
- * @param {string} key Espèce ou forme régionale.
+ * @param {string} key Espèce, forme régionale, ou forme qui a la sienne (les autres viennent de l'espèce).
  * @returns {string | null}
  */
 export function parentKeyOf(key) {
-  if (FORM_PARENTS[key]) return FORM_PARENTS[key];
+  const form = FORM_PARENTS[key] || sameFormParents.get(key);
+  if (form) return form;
   const parent = speciesById.get(Number(key))?.f;
   return parent ? String(parent) : null;
 }

@@ -1,6 +1,11 @@
 // Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), shiny à coup sûr, ou réservés à un objet.
 // D'après les tables de PKHeX. Les espèces toujours bloquées dans un jeu sont dans games.js (GAME_LOCKS).
 
+/** Rubis / Saphir / Émeraude : Mew, Lugia, Ho-Oh, Latias et Latios de l'Île du Sud, Deoxys. Il fallait un ticket, distribué à l'époque. */
+const OLD_TICKETS = ['151', '249', '250', '380', '381', '386'];
+/** Rencontre possible en shiny, mais au bout d'un ticket qui n'est plus distribué. @param {string} gameId @param {string} mode @param {string} key */
+export const needsOldTicket = (gameId, mode, key) => gameId === 'rse' && mode === 'static' && OLD_TICKETS.includes(key);
+
 /**
  * Lignes à ne jamais chasser, alors que l'espèce se trouve autrement dans le jeu : jeu → mode de rencontre → clés
  * (« * » : toutes celles de ce mode).
@@ -10,8 +15,7 @@ const NEVER_SHINY = {
   // Piafabec et Caratroc : offerts par un autre Dresseur, à son nom et à son ID.
   gsc: { gift: ['21', '213'] },
   hgss: { gift: ['21', '213'], static: ['483', '484', '487'] },
-  // Tickets distribués à l'époque (Lugia, Ho-Oh, Latias et Latios de l'Île du Sud).
-  rse: { static: ['249', '250', '380', '381'] },
+  rse: { static: OLD_TICKETS },
   bw: { gift: ['570'], static: ['571'] },
   b2w2: { gift: ['133', '570', '585'] },
   xy: { static: ['143'], gift: ['448'] },

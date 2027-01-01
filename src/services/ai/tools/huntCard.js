@@ -107,7 +107,7 @@ export const proposerChasse = {
         ways.length && elsewhereOnly(ways[0]) && `${p.name} : ${optionLabel(ways[0])}, pas dans ${version}. Dis-le à l'utilisateur.`,
         !confirmed && `La possibilité d'avoir ${p.name} ainsi n'est pas confirmée par l'app : dis-le à l'utilisateur.`,
         from && `C'est ${from.name} qu'il faut chasser, puis faire évoluer en ${species.name} : dis-le à l'utilisateur.`,
-        aboutForm(p, species)
+        aboutForm(p, species, data, option ? [option] : [])
       ].filter(Boolean).join(' ') || undefined
     };
   }

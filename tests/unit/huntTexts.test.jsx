@@ -4,6 +4,7 @@ import { getPokemon } from '../../src/data/pokedex.js';
 import { createHunt } from '../../src/domain/hunt.js';
 import HuntCard from '../../src/features/hunts/HuntCard.jsx';
 import HuntStats from '../../src/features/hunts/HuntStats.jsx';
+import OddsConfig from '../../src/features/hunts/OddsConfig.jsx';
 import PhaseList from '../../src/features/hunts/PhaseList.jsx';
 import TonightSession from '../../src/features/hunts/TonightSession.jsx';
 import { NavContext } from '../../src/state/nav.jsx';
@@ -30,7 +31,7 @@ describe('textes des chasses', () => {
 
   it('phases d\'une chasse : « Chaîne » pour une méthode à chaîne, « Phase » sinon', () => {
     const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
-    const list = (dynamic, n = 2) => text(inApp(<PhaseList hunt={{ id: 'h1', phases: phases.slice(0, n) }} dynamic={dynamic} />));
+    const list = (dynamic, n = 2) => text(inApp(<PhaseList huntId="h1" phases={phases.slice(0, n)} dynamic={dynamic} />));
     expect(list(false)).toMatch(/^ Phases \(2\).* Phase 1 .* Phase 2 /);
     expect(list(false, 1)).toMatch(/^ Phase \(1\)/);
     expect(list(true)).toMatch(/^ Chaînes \(2\).* Chaîne 1 .* Chaîne 2 /);
@@ -39,13 +40,21 @@ describe('textes des chasses', () => {
 
   it('lecteur d\'écran : chaque bouton des phases a son nom, et les puces de « ce soir » disent ce qu\'elles affichent', () => {
     const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
-    const list = dynamic => buttonNames(inApp(<PhaseList hunt={{ id: 'h1', phases }} dynamic={dynamic} />));
+    const list = dynamic => buttonNames(inApp(<PhaseList huntId="h1" phases={phases} dynamic={dynamic} />));
     expect(list(false)).toEqual(['Supprimer la phase 1', 'Supprimer la phase 2']);
     expect(list(true)).toEqual(['Supprimer la chaîne 1', 'Supprimer la chaîne 2']);
     const option = { game: 'xy', cfg: { game: 'xy', method: 'radar', opts: {} }, odds: 100, label: '' };
     const items = [{ p: getPokemon('133'), option }, { p: getPokemon('229'), option: { ...option, via: '228', versions: ['X'] }, wished: true }];
     expect(buttonNames(<TonightSession session={{ best: { option, chance: 0.2, avgHours: 3, pace: 100, mine: false }, items }} hours={1} onHunt={() => {}} />))
       .toEqual(['Chasser Évoli', 'Chasser Malosse pour avoir Démolosse, version X, objectif']);
+  });
+
+  it('Légendes Arceus avec le Charme : « Incomplète » n\'est plus proposé, « Niveau 10 » est choisi', () => {
+    const choices = value => [...renderToStaticMarkup(<OddsConfig value={{ game: 'pla', method: 'pla_wild', opts: {}, ...value }} onChange={() => {}} />)
+      .matchAll(/<button type="button" aria-pressed="(true|false)"[^>]*>([^<]*)</g)].map(([, on, label]) => (on === 'true' ? `[${label}]` : label));
+    expect(choices({ charm: false })).toEqual(['[Incomplète]', 'Niveau 10', 'Parfaite']);
+    expect(choices({ charm: true })).toEqual(['[Niveau 10]', 'Parfaite']);
+    expect(choices({ charm: true, opts: { research: 3 } })).toEqual(['Niveau 10', '[Parfaite]']);
   });
 
   it('au-delà du taux : dit en français, et sans faute d\'accord pour des œufs', () => {

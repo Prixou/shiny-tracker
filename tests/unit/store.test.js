@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/selectors.js';
 import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
+import { hasDetails, normalizeCatches } from '../../src/domain/catch.js';
 import { huntTotal, normalizeHunt, timedCount } from '../../src/domain/hunt.js';
 
 // Horloge contrôlée : chaque appel avance d'une seconde (horodatages distincts et prévisibles).
@@ -33,6 +34,35 @@ describe('store : captures, objectifs et annulation', () => {
     expect(get().wishlist['25']).toBe(true);
     expect(get().undoStack).toHaveLength(0);
     expect(a.undo()).toBe(null);
+  });
+
+  it('coché par erreur puis décoché : le Pokémon redevient un objectif, s\'il l\'était et s\'il n\'en reste aucun', () => {
+    const { a, get, store } = setup({ wishlist: { 25: true } });
+    a.addCatch('25');
+    expect(hasDetails(get().catches[0])).toBe(false); // se décoche toujours d'un geste, sans confirmation
+    // Relue plus tard, ou sur un autre appareil : la capture s'en souvient.
+    store.setState({ catches: normalizeCatches(JSON.parse(JSON.stringify(get().catches))) });
+    a.removeCatchesOf('25');
+    expect(get().catches).toEqual([]);
+    expect(get().wishlist).toEqual({ 25: true });
+    a.undo();
+    expect(get().wishlist).toEqual({});
+    // Un autre exemplaire reste : l'objectif est toujours atteint, et cet exemplaire s'en souvient à son tour.
+    a.addCatch('25');
+    const [second, first] = get().catches;
+    a.removeCatch(first.id);
+    expect(get().wishlist).toEqual({});
+    a.undo();
+    expect(get().catches).toMatchObject([{ id: second.id }, { id: first.id, wished: true }]);
+    expect(get().catches[0].wished).toBeFalsy();
+    a.redo();
+    a.removeCatch(second.id);
+    expect(get().catches).toEqual([]);
+    expect(get().wishlist).toEqual({ 25: true });
+    // Ce n'était pas un objectif : il n'en devient pas un.
+    a.removeCatch(a.addCatch('133'));
+    expect(get().catches).toEqual([]);
+    expect(get().wishlist).toEqual({ 25: true });
   });
 
   it('n\'annule que les éléments touchés (les autres modifications sont conservées)', () => {
@@ -208,6 +238,10 @@ describe('store : chasses', () => {
     expect(get().catches).toEqual([]);
     expect(get().hunts[0]).toMatchObject({ count: 40, phases: [] });
     expect(get().wishlist['25']).toBe(true);
+    // Retirée plus tard : elle rend aussi l'objectif qu'elle avait atteint.
+    a.redo();
+    a.removeCatch(get().catches[0].id);
+    expect(get().wishlist['25']).toBe(true);
   });
 
   it('phase avec un shiny : sa chance est celle de cette chaîne, et un taux saisi à la main reste reconnu', () => {
@@ -243,7 +277,16 @@ describe('store : chasses', () => {
     // Capture déjà supprimée du Journal avant la reprise : pareil.
     a.toggleWish('133');
     a.removeCatch(a.finishHunt(id).id);
+    expect(get().wishlist).toEqual({ 25: true, 133: true }); // supprimer la capture suffit
     a.resumeHunt(id);
+    expect(get().wishlist).toEqual({ 25: true, 133: true });
+    // Objectif atteint pendant une phase, capture retirée depuis : celle de la chasse s'en souvient à sa place.
+    a.addPhase(id, { key: '133', keep: true });
+    a.finishHunt(id);
+    a.removeCatch(get().catches[1].id);
+    expect(get().wishlist).toEqual({ 25: true });
+    a.resumeHunt(id, { dropCatch: true });
+    expect(get().catches).toEqual([]);
     expect(get().wishlist).toEqual({ 25: true, 133: true });
   });
 

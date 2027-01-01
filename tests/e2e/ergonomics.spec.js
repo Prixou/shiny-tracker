@@ -59,7 +59,7 @@ test('Texte agrandi à 130 % : onglets lisibles en entier, une liste au nom long
   expect(x + width).toBeLessThanOrEqual(412 - 26); // marge du panneau
 });
 
-test('Recherche : le texte d\'aide se lit en entier sur un petit téléphone, la croix ne recouvre pas le texte', async ({ page, seed }) => {
+test('Recherche, partout la même : texte d\'aide entier sur un petit téléphone, Entrée range le clavier, la croix efface', async ({ page, seed }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await seed({ catches: sampleCatches([{ key: '92' }]) });
   const room = field => field.evaluate(el => {
@@ -67,14 +67,24 @@ test('Recherche : le texte d\'aide se lit en entier sur un petit téléphone, la
     return el.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, side) => sum + parseFloat(css[side]), 0);
   });
   // Largeur de chaque texte en Roboto, la police d'Android : celle de l'ordinateur de test n'est pas la même.
-  for (const [tab, label, text, width] of [['dex', 'Rechercher un Pokémon', 'Nom ou numéro…', 126], ['journal', 'Rechercher dans le journal', 'Nom, surnom, note…', 146]]) {
+  for (const [tab, tool, label, text, width] of [
+    ['dex', null, 'Rechercher un Pokémon', 'Nom ou numéro…', 126],
+    ['journal', null, 'Rechercher dans le journal', 'Nom, surnom, note…', 146],
+    ['tools', 'Carte', 'Rechercher une zone', 'Route, ville, grotte…', 137],
+    ['tools', 'Recettes', 'Chercher une recette', 'Type ou ingrédient…', 143]
+  ]) {
     await page.goto(`/?tab=${tab}`);
+    if (tool) await page.getByRole('tab', { name: tool }).click();
     const field = page.getByLabel(label);
     await expect(field).toHaveAttribute('placeholder', text);
     expect(await room(field), label).toBeGreaterThanOrEqual(width);
     await field.fill('fantominus');
     const [box, cross] = [await field.boundingBox(), await button(page, 'Effacer').boundingBox()];
     expect(await field.evaluate(el => parseFloat(getComputedStyle(el).paddingRight)), label).toBeGreaterThanOrEqual(box.x + box.width - cross.x);
+    await field.press('Enter');
+    await expect(field, label).not.toBeFocused();
+    await button(page, 'Effacer').click();
+    await expect(field, label).toHaveValue('');
   }
 });
 

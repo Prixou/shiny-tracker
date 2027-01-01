@@ -126,7 +126,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
 
       <HuntStats hunt={hunt} elapsed={elapsed} />
 
-      {hunt.phases.length > 0 && <PhaseList hunt={hunt} dynamic={dynamic} />}
+      {hunt.phases.length > 0 && <PhaseList huntId={hunt.id} phases={hunt.phases} dynamic={dynamic} />}
 
       <FoundSheet open={sheet === 'found'} onClose={() => setSheet(null)} hunt={hunt} onFound={onFound} />
       <PhaseSheet open={sheet === 'phase'} onClose={() => setSheet(null)} hunt={hunt} dynamic={dynamic} />

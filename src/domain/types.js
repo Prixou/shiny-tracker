@@ -45,6 +45,7 @@
  * @property {boolean} [provisional] Exemplaire provisoire (distribution), à remplacer par un shiny chassé soi-même.
  * @property {boolean} [verified] Détails confirmés (édition en lot ou fiche) : n'est plus « à vérifier ».
  * @property {boolean} [boxed] Exemplaire rangé à sa place dans les boîtes HOME du living dex.
+ * @property {boolean} [wished] Son Pokémon était un objectif : retirer la capture l'y remet.
  * @property {number} [customOdds] Taux saisi à la main (1/x), gardé quand le jeu ou la méthode changent.
  */
 
@@ -121,7 +122,6 @@
  * @property {number} odds Meilleur taux atteignable (1/x).
  * @property {string} label
  * @property {string[]} locations
- * @property {string | null} [estimate]
  * @property {string | null} [note]
  * @property {string[]} [versions] Versions où cette option existe, si ce n'est pas dans toutes.
  * @property {string} [via] Clé de la pré-évolution à chasser, puis à faire évoluer.
@@ -147,8 +147,9 @@
  * @property {string[]} locations
  * @property {string[]} [conditions] Quand une chance est vraie : « la nuit », « apparition massive »…
  * @property {Record<string, PlaceRow[]>} encounters Par Pokémon (clé d'espèce ou de forme régionale).
- * @property {Record<string, number>} [svRaids] Raids Téracristal classiques d'ÉV : versions (bits) par Pokémon.
- * @property {number[]} [svEventOutbreaks] Espèces déjà vues en apparition massive évènementielle (ÉV).
+ * @property {Record<string, Record<string, PlaceRow[]>>} [forms] Lieux des formes (clé → jeu → lignes) dans les jeux dont les tables
+ *   les distinguent. Liste vide : l'espèce est dans ce jeu, pas cette forme.
+ * @property {Record<string, number>} [svRaids] Raids Téracristal classiques d'ÉV : versions (bits) par Pokémon, et par forme de `forms`.
  * @property {boolean} [error] Chargement impossible.
  */
 

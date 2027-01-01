@@ -16,7 +16,7 @@ Tracker de Pokémon chromatiques pensé **d'abord pour le mobile** : Pokédex sh
 - **Mes jeux** : jeux possédés et Charme Chroma jeu par jeu ; meilleures options, nouvelles chasses, filtre « Dans mes jeux » et assistant en tiennent compte.
 - **Méthodes à ne jamais proposer** (Réglages) : n'importe quelle méthode (Poké Radar, Masuda, SOS, hordes, raids, Pokémon GO…) disparaît des meilleures options, de « Que chasser ce soir ? », du plan Banque et de la carte, qui passent à la méthode suivante.
 - **Chassable avec (méthode)** : choisis une méthode dans un jeu (pêche à la chaîne en X / Y, SOS en Ultra-Soleil, Poké Radar, apparitions massives de Hisui…) et le Pokédex montre tous les Pokémon qu'on peut chasser ainsi, tes shiny cochés et en couleur, avec « obtenus / total » pour chaque méthode ; chaque tuto ouvre aussi ses « Pokémon disponibles ».
-- **Où le trouver** : lieux de capture de tous les jeux, en français (Gen 1 à 9, Légendes Arceus avec apparitions massives et Mégapparitions, Z-A et Extra Illumis) ; touche un lieu pour voir tous les Pokémon de la zone.
+- **Où le trouver** : lieux de capture de tous les jeux, en français (Gen 1 à 9, Légendes Arceus avec apparitions massives et Mégapparitions, Z-A et Extra Illumis) ; touche un lieu pour voir tous les Pokémon de la zone. Une forme a ses propres lieux et ses propres raids (Vivaldaim Hiver, Flabébé Bleu, Bargantua Blanc…).
 - **Exemplaires provisoires** : un shiny Shiny Lock reçu par distribution peut être marqué « Provisoire » ; l'app prévient dès qu'il devient chassable dans tes jeux, pour le remplacer par un shiny à ton ID.
 - Recherche instantanée par nom français ou anglais et par numéro, sans se soucier des accents ni de la ponctuation. Les mots se tapent dans n'importe quel ordre (« goupix alola », « mega dracaufeu ») et « #25 » donne exactement le n° 25. La même recherche sert au Journal et au choix d'un Pokémon.
 - Filtres dans un panneau glissant : régions, types (double type possible), catégories (légendaires, fabuleux, starters, bébés, formes, Shiny Lock), jeu, méthode de chasse possible, méthode de capture de tes shiny, Poké Ball.
@@ -155,8 +155,8 @@ Chaque utilisateur ne peut lire et modifier que sa propre ligne. En cas de modif
 ## Sources des données
 
 - **PokéAPI** : Pokédex, noms, types, Pokédex régionaux, lieux des Gen 1 à 7 et d'Épée / Bouclier.
-- **PKHeX** (tables extraites des jeux, non officielles) : lieux de Diamant Étincelant / Perle Scintillante (dont Grands Souterrains), Légendes Arceus (apparitions massives et Mégapparitions exactes), Écarlate / Violet + DLC, Légendes Z-A + Méga-Dimension, rencontres fixes et Shiny Lock, et la liste des apparitions massives évènementielles d'ÉV.
-- Les apparitions massives classiques d'ÉV sont **estimées** (espèces sauvages hors Zone Zéro, hors légendaires) : signale toute coquille pour corriger.
+- **PKHeX** (tables extraites des jeux, non officielles) : lieux de Diamant Étincelant / Perle Scintillante (dont Grands Souterrains), Légendes Arceus (apparitions massives et Mégapparitions exactes), Écarlate / Violet + DLC, Légendes Z-A + Méga-Dimension, forme par forme (Vivaldaim, Flabébé, Prismillon, Zarbi…), rencontres fixes et Shiny Lock ; dans les jeux plus anciens, les lieux et les versions propres à une forme ou à un genre.
+- Les apparitions massives d'ÉV sont déduites des espèces sauvages (hors Zone Zéro, hors légendaires). La liste publiée par Serebii les confirme toutes, forme par forme, sauf trois, retirées : Tournegrin, Corvaillus et Gigansel.
 
 ## Crédits
 

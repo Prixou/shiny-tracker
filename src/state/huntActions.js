@@ -4,6 +4,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
+import { dropCatches, reachedGoal } from '../domain/goals.js';
 import { IDLE_MS, createHunt, huntLuck, huntOdds, huntSegments, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle, withoutZeros } from '../domain/hunt.js';
 import { setKeys, withoutKey } from '../domain/lists.js';
 
@@ -99,7 +100,7 @@ export function createHuntActions(get, commit, now) {
       if (!h) return;
       const t = now();
       const caught = key && keep ? createCatch(key, {
-        ...origin({ ...h, phases: [] }), phaseOf: id,
+        ...origin({ ...h, phases: [] }), ...reachedGoal(get().wishlist, key), phaseOf: id,
         notes: [`Phase de la chasse ${getPokemon(h.targetId)?.name || ''}`.trim(), note].filter(Boolean).join(' · ')
       }, get().settings, t) : null;
       commit(label, s => ({
@@ -129,7 +130,7 @@ export function createHuntActions(get, commit, now) {
       if (!h) return null;
       const t = now();
       const { settings } = get();
-      const caught = origin(h);
+      const caught = { ...origin(h), ...reachedGoal(get().wishlist, h.targetId) };
       // Jeu ou méthode corrigés au moment d'enregistrer : le taux et la chance suivent, comme dans la fiche.
       const c = createCatch(h.targetId, {
         ...caught, elapsedMs: pauseHunt(h, t).elapsedMs, phases: h.phases.length, huntId: h.id, timestamp: t,
@@ -138,7 +139,7 @@ export function createHuntActions(get, commit, now) {
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],
         hunts: s.hunts.map(x => (x.id === id
-          ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t, ...(s.wishlist[h.targetId] ? { wished: true } : {}) } : x)),
+          ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t, ...reachedGoal(s.wishlist, h.targetId) } : x)),
         wishlist: withoutKey(s.wishlist, h.targetId)
       }));
       return c;
@@ -153,12 +154,15 @@ export function createHuntActions(get, commit, now) {
       const found = get().hunts.find(h => h.id === id);
       if (!found) return;
       const { wished, ...hunt } = found;
-      commit('Chasse reprise', s => ({
-        hunts: s.hunts.map(h => (h.id === id ? { ...hunt, status: 'active', finishedAt: null, updatedAt: now() } : h)),
-        ...(dropCatch ? { catches: s.catches.filter(c => c.huntId !== id) } : {}),
-        ...(wished ? { wishlist: setKeys(s.wishlist, [hunt.targetId], true) } : {}),
-        ui: { ...s.ui, activeHuntId: id }
-      }));
+      commit('Chasse reprise', s => {
+        const { catches, wishlist } = dropCatch ? dropCatches(s, c => c.huntId === id, now()) : s;
+        return {
+          catches,
+          hunts: s.hunts.map(h => (h.id === id ? { ...hunt, status: 'active', finishedAt: null, updatedAt: now() } : h)),
+          wishlist: wished ? setKeys(wishlist, [hunt.targetId], true) : wishlist,
+          ui: { ...s.ui, activeHuntId: id }
+        };
+      });
     },
     /**
      * Nouvelle chasse identique (même Pokémon, jeu, méthode et options), compteur à 0.

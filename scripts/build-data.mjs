@@ -11,6 +11,7 @@ import { addPkhexPlaces } from './data/pkhex-places.mjs';
 import { createPlaces } from './data/places.mjs';
 import { addPokeApiPlaces } from './data/pokeapi-places.mjs';
 import { buildPokedex } from './data/pokedex.mjs';
+import { splitVariants } from './data/variants.mjs';
 
 const { species, forms, variants, dexes, maxId } = await buildPokedex();
 
@@ -33,7 +34,8 @@ places.drop(r => r.method.startsWith('sos'));
 console.log('Lieux de capture (tables des jeux, PKHeX)…');
 const sv = await addPkhexPlaces(places);
 addFixedPlaces(places);
-const encounters = { ...places.build(), ...sv };
+const built = places.build();
+const encounters = { ...built, ...splitVariants(built, sv.svRaids), ...sv };
 
 // Présence de chaque Pokémon jeu par jeu : espèces hors Pokédex régional, formes régionales, formes classiques absentes.
 const { extra, formGames, replaced } = availability({ species, dexes }, encounters.encounters, encounters.games, sv.svRaids);

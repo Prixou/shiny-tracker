@@ -128,7 +128,7 @@ const LIST = [
     intro: 'Dans le Safari des Amis de X / Y, chaque rencontre a 5 tirages shiny au lieu d\'un.',
     needs: ['Avoir battu la Ligue (le Safari est à Batisques).', 'Des amis enregistrés sur ta 3DS : leurs codes ami déterminent les zones et les Pokémon.'],
     steps: ['Choisis une zone où vit le Pokémon voulu.', 'Rencontre-le encore et encore dans les herbes.'],
-    tips: ['L\'ajout d\'amis en ligne n\'est plus possible depuis l\'arrêt des services en ligne de la 3DS (avril 2024).'],
+    tips: ['Les services en ligne de la 3DS ont fermé en avril 2024 : ne compte pas sur de nouveaux amis pour ouvrir d\'autres zones.'],
     odds: [
       { label: 'Safari des Amis', cfg: { game: 'xy', method: 'friend_safari', opts: {}, charm: false } },
       { label: 'Safari des Amis + Charme', cfg: { game: 'xy', method: 'friend_safari', opts: {}, charm: true } }

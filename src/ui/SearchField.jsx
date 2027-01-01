@@ -1,8 +1,8 @@
 import { Search, X } from 'lucide-react';
 
 /**
- * Champ de recherche (Pokédex, Journal, choix d'un Pokémon) : la touche Entrée range le clavier, et une vraie croix
- * efface le texte (celle du navigateur, trop petite pour le doigt, est masquée).
+ * Champ de recherche (Pokédex, Journal, Carte, Recettes, choix d'un Pokémon) : la touche Entrée range le clavier, et
+ * une vraie croix efface le texte (celle du navigateur, trop petite pour le doigt, est masquée).
  */
 export default function SearchField({ value, onChange, label, placeholder, autoFocus = false }) {
   return (

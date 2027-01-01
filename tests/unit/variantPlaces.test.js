@@ -15,6 +15,53 @@ const versions = (...where) => [...new Set(at(...where).map(x => versionNames(wh
 const options = (key, game) => huntOptions(getPokemon(key), data, {}, { all: true }).filter(o => o.game === game);
 
 describe('variantes dont le lieu dépend de la forme', () => {
+  it('encounters.json : les formes existent, leurs jeux et leurs lieux aussi, et l\'espèce garde tous les lieux de ses formes', () => {
+    expect(Object.keys(data.forms).length).toBeGreaterThan(100);
+    for (const [key, games] of Object.entries(data.forms)) {
+      const p = getPokemon(key);
+      expect(p?.key, key).toBe(key);
+      for (const [game, rows] of Object.entries(games)) {
+        expect(['bdsp', 'pla', 'sv', 'za'], key).toContain(game);
+        const species = new Set((data.encounters[p.baseId] || []).filter(r => data.games[r[0]] === game).map(r => `${r[1]} ${r[2]}`));
+        for (const r of rows) expect(species.has(`${r[1]} ${r[2]}`), `${key} ${game} ${data.locations[r[1]]}`).toBe(true);
+      }
+    }
+  });
+
+  it('Vivaldaim et Haydaim : une saison par région de Paldea, les quatre à Unys, le Printemps seulement ensuite', () => {
+    const seasons = ['585', 'v-deerling-summer', 'v-deerling-autumn', 'v-deerling-winter'];
+    const [all, summer, autumn, winter] = seasons.map(key => names(key, 'sv'));
+    expect(winter).toContain('Mont Nappé');
+    for (const own of [summer, autumn, winter]) {
+      expect(own.length).toBeGreaterThan(3);
+      expect(own.length).toBeLessThan(all.length);
+      expect(all).toEqual(expect.arrayContaining(own));
+    }
+    expect(summer).not.toEqual(winter);
+    for (const key of seasons) expect(names(key, 'b2w2'), key).toEqual(names('585', 'b2w2'));
+    expect(names('585', 'oras').length).toBeGreaterThan(0);
+    for (const key of seasons.slice(1)) expect(names(key, 'oras'), key).toEqual([]);
+  });
+
+  it('Flabébé, Floette, Pitrouille, Prismillon : chaque forme là où le jeu la met', () => {
+    expect(names('v-flabebe-blue', 'xy')).toEqual(['Route 7']); // pas sur la Route 4
+    expect(names('v-flabebe-orange', 'xy')).toEqual(['Route 4', 'Route 7']);
+    expect(at('v-flabebe-orange', 'usum', 'walk')).toEqual([]); // en renfort seulement
+    expect(at('v-flabebe-orange', 'usum').length).toBeGreaterThan(0);
+    expect(names('v-pumpkaboo-super', 'xy')).toEqual(['Route 16']); // jamais au Safari des Amis
+    expect(names('v-pumpkaboo-small', 'za')).toEqual(['Zone sauvage nº 15']);
+    expect(names('v-vivillon-garden', 'za')).toEqual(['Extra Illumis']); // Verdure
+    for (const key of ['v-vivillon-sun', 'v-vivillon-fancy']) expect(gamesFor(getPokemon(key)).filter(g => g.id === 'za' && options(key, 'za').length), key).toEqual([]);
+  });
+
+  it('Épée / Bouclier : les formes rares seulement dans leurs antres', () => {
+    expect(names('v-lycanroc-dusk', 'swsh')).toEqual(['Route de l\'Épreuve']);
+    expect(at('v-lycanroc-dusk', 'swsh').every(x => x.mode === 'max-raid')).toBe(true);
+    expect(versions('v-toxtricity-low-key', 'swsh', 'max-raid')).toEqual(['Bouclier']);
+    expect(at('v-alcremie-ruby-cream-love-sweet', 'swsh')).toEqual([]); // seulement par l'évolution de Crèmy
+    expect(names('v-sinistea-antique', 'swsh')).toEqual(['Cimetière Ancien', 'Forêt de Lumirinth', 'Lac Poké Ball', 'Repos du Géant']);
+  });
+
   it('Wimessir et Mistigrix : la femelle dans Bouclier, jamais dans Épée ; le mâle dans Épée', () => {
     for (const [key, version] of [['876-f', 'Bouclier'], ['678-f', 'Bouclier'], ['876', 'Épée'], ['678', 'Épée']]) {
       const places = at(key, 'swsh').filter(x => x.mode !== 'dynamax-adventure'); // le Grand Antre est le même dans les deux
@@ -85,13 +132,28 @@ describe('variantes dont le lieu dépend de la forme', () => {
     for (const key of ['444-f', '445-f']) if (getPokemon(key)) expect(bestOptions(getPokemon(key), data).sure, key).toEqual([]);
   });
 
+  it('formes distribuées ou offertes : ni les lieux de leur espèce, ni les jeux où elles n\'existent pas', () => {
+    const games = key => gamesFor(getPokemon(key)).map(g => g.id);
+    for (const key of ['v-pichu-spiky-eared', 'v-greninja-battle-bond', 'v-vivillon-poke-ball', 'v-floette-eternal', 'v-magearna-original', 'v-ursaluna-bloodmoon']) {
+      expect(Object.keys(placesOf(data, getPokemon(key))), key).toEqual([]);
+      expect(games(key).length, key).toBeGreaterThan(0);
+    }
+    expect(games('v-pichu-spiky-eared')).toEqual(['hgss']);
+    expect(games('v-ursaluna-bloodmoon')).toEqual(['sv']);
+    expect(games('v-floette-eternal')).toEqual(['za', 'champions']);
+    // Une carte postale de Pokémon GO donne tous les motifs, sauf Poké Ball.
+    expect(at('v-vivillon-icy-snow', 'sv').length).toBeGreaterThan(0);
+  });
+
   it('la table ne cite que des Pokémon, des jeux, des versions et des lieux que l\'app connaît', () => {
     for (const [key, games] of Object.entries(VARIANT_PLACES)) {
       const { baseId, key: same } = getPokemon(key);
       expect(same).toBe(key);
       for (const [game, rule] of Object.entries(games)) {
         const rows = data.encounters[baseId].filter(r => data.games[r[0]] === game);
-        expect(rows.length, `${key} ${game}`).toBeGreaterThan(0);
+        // Aucun lieu dans ce jeu : la règle dit que la forme n'y existe pas, ou qu'elle n'a pas les raids de son espèce.
+        if (!rows.length) expect(rule === null || (game === 'sv' && data.svRaids[baseId] && rule.only.length === 0), `${key} ${game}`).toBeTruthy();
+        if (rule) expect(data.forms[key]?.[game], `${key} ${game} : règle inutile, ses lieux sont dans encounters.json`).toBeUndefined();
         const known = rows.map(r => data.locations[r[1]]);
         const { only = [], except = [], exceptModes = [], both = [], version = {} } = rule || {};
         expect([...only, ...except, ...both].filter(name => !known.includes(name)), `${key} ${game}`).toEqual([]);

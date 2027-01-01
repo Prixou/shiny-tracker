@@ -5,9 +5,8 @@ import { METHOD_BY_ID } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { bestOptions } from '../../domain/bestOptions.js';
 import { optionPlaces } from '../../domain/options/places.js';
-import { hasOwnPlaces } from '../../domain/places.js';
 import { bestOptionsPrefs, hasCharm, myGamesSet } from '../../domain/settings.js';
-import { whyNoHunt } from '../../domain/tips.js';
+import { formCaution, whyNoHunt } from '../../domain/tips.js';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
 import { RetryNotice } from '../../ui/index.js';
@@ -45,6 +44,7 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
   // Les taux maximaux comptent le Charme ; la chasse part avec celui que l'utilisateur a vraiment.
   const hunt = ({ cfg, via }) => onHunt({ ...cfg, charm: hasCharm(settings, cfg.game) }, via || pokemon.key);
   const rest = main.length - SHOWN;
+  const caution = formCaution(pokemon, data, showOthers ? [...main, ...others] : main);
 
   return (
     <section className="p-4 rounded-3xl bg-slate-950 border border-amber-500/25 space-y-3">
@@ -54,9 +54,7 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
           Ton exemplaire est provisoire&nbsp;: chasse-le avec l'une de ces options pour avoir le tien, à ton ID.
         </p>
       )}
-      {pokemon.variantKind === 'form' && !hasOwnPlaces(pokemon) && main.length > 0 && (
-        <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">Lieux et taux de l'espèce&nbsp;: cette forme n'apparaît pas forcément dans tous ces jeux.</p>
-      )}
+      {caution && main.length > 0 && <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">{caution}</p>}
 
       {sure.map(o => <SureShiny key={o.game} option={o} />)}
 
@@ -85,7 +83,7 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
       )}
 
       {extra.map(o => <OptionRow key={o.game} option={o} onHunt={hunt} title="📱 Pokémon GO" />)}
-      <p className="text-[11px] text-slate-400">{filtered ? 'Selon tes jeux et tes Charmes Chroma (Réglages → Mes jeux).' : 'Taux maximaux (Charme Chroma et bonus inclus).'} Lieux&nbsp;: PokéAPI et PKHeX&nbsp;; les apparitions massives d'ÉV sont estimées.</p>
+      <p className="text-[11px] text-slate-400">{filtered ? 'Selon tes jeux et tes Charmes Chroma (Réglages → Mes jeux).' : 'Taux maximaux (Charme Chroma et bonus inclus).'} Lieux&nbsp;: PokéAPI et PKHeX.</p>
       {settings.hiddenMethods?.length > 0 && (
         <p className="text-[11px] text-slate-400">
           Masquées dans les Réglages&nbsp;: {settings.hiddenMethods.map(id => METHOD_BY_ID[id]?.name).filter(Boolean).join(', ')}.

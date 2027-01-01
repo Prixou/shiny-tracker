@@ -42,7 +42,6 @@ function describeOption(o, species, data) {
     ...ratesOf(o),
     lieux: optionPlaces(o, from || species, data).slice(0, PLACES_SHOWN),
     autres_lieux: Math.max(0, o.locations.length - PLACES_SHOWN) || undefined,
-    estimation: o.estimate || undefined,
     remarque: o.note || undefined,
     autres_methodes: o.more?.length ? o.more.map(x => `${optionLabel(x)} (${rateText(x)})`) : undefined,
     charme_chroma_compte: charmCounts(o.cfg),
@@ -54,13 +53,14 @@ function describeOption(o, species, data) {
  * Ce qu'il faut savoir en plus des options.
  * @param {Pokemon} p
  * @param {Pokemon} species
+ * @param {EncounterData} data
  * @param {{ mine: HuntOption[], others: HuntOption[] }} options
  * @returns {string | undefined}
  */
-function aboutOptions(p, species, { mine, others }) {
+function aboutOptions(p, species, data, { mine, others }) {
   if (p.isShinyLocked) return whyNoHunt(p);
   return [
-    aboutForm(p, species),
+    aboutForm(p, species, data, [...mine, ...others]),
     !mine.length && (others.length ? 'Aucune option dans ses jeux.'
       : whyNoHunt(species) || 'Hors Pokémon GO, l\'app ne connaît aucune façon de le chasser : reste une distribution, ou l\'évolution d\'un autre shiny.')
   ].filter(Boolean).join(' ') || undefined;
@@ -97,7 +97,7 @@ export const meilleuresOptions = {
       autres_jeux: mine.length > GAMES_SHOWN ? mine.slice(GAMES_SHOWN).map(o => `${GAME_BY_ID[o.game].short} (${rateText(o)})`) : undefined,
       options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(describe) : undefined,
       pokemon_go: extra.map(describe),
-      a_savoir: aboutOptions(p, species, { mine, others })
+      a_savoir: aboutOptions(p, species, data, { mine, others })
     };
   }
 };

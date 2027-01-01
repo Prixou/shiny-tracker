@@ -162,22 +162,32 @@ test('Fiche : les Balls de Hisui sont proposées pour Légendes Arceus, pas pour
   await expect(ball('Plume Ball')).toHaveCount(0);
 });
 
-test('Fiche : une forme montre ses propres lieux, et prévient seulement quand on ne les connaît pas', async ({ page, seed }) => {
+test('Fiche : une forme montre ses propres lieux, et prévient quand on ne les connaît pas ou qu\'elle se change', async ({ page, seed }) => {
   await seed();
-  const warning = /cette forme n'apparaît pas forcément/;
-  const sheet = await openSheet(page, 'Bargantua');
-  await sheet.getByRole('button', { name: 'Bargantua Bleu' }).click();
-  const blue = page.getByRole('dialog', { name: 'Bargantua Bleu' });
+  const warning = /cette forme n'y apparaît pas forcément|Sa forme se change après la capture/;
+  const openForm = async (species, form) => {
+    await (await openSheet(page, species)).getByRole('button', { name: form }).click();
+    const sheet = page.getByRole('dialog', { name: form, exact: true });
+    await expect(sheet).toContainText('Meilleures options shiny');
+    return sheet;
+  };
+  const blue = await openForm('Bargantua', 'Bargantua Bleu');
   const places = blue.locator('section', { hasText: 'Où le trouver' });
   await places.getByRole('button', { name: /Ultra-Soleil \/ Ultra-Lune/ }).click();
   await expect(places.getByRole('button', { name: /^Colline Clapotis .*Ultra-Lune/ }).first()).toBeVisible();
   await expect(places.getByRole('button', { name: /Nv\..*Ultra-Soleil/ })).toHaveCount(0);
-  await expect(blue).toContainText('Meilleures options shiny');
   await expect(blue).not.toContainText(warning);
-  await page.goto('/');
-  const other = await openSheet(page, 'Cheniti');
-  await other.getByRole('button', { name: 'Cheniti Sable' }).click();
-  await expect(page.getByRole('dialog', { name: 'Cheniti Sable' })).toContainText(warning);
+  const letter = await openForm('Zarbi', 'Zarbi B');
+  await expect(letter).toContainText(/Lieux de l'espèce dans .*HGSS.* cette forme n'y apparaît pas forcément/);
+  const cloak = await openForm('Cheniti', 'Cheniti Sable');
+  await expect(cloak).toContainText('Sa forme se change après la capture');
+  // Émeraude donnait cette forme, au bout d'un ticket de l'époque : la fiche ne dit ni « aucun jeu », ni « jamais shiny ».
+  const speed = await openForm('Deoxys', 'Deoxys Vitesse');
+  await expect(speed).toContainText(/Seul Émeraude le donne sous cette forme.*Météorite/);
+  const found = speed.locator('section', { hasText: 'Où le trouver' });
+  await found.getByRole('button', { name: /Rubis \/ Saphir \/ Émeraude/ }).click();
+  await expect(found.getByRole('button', { name: /^Île Aurore .*ticket plus distribué/ })).toBeVisible();
+  await expect(found).not.toContainText('jamais shiny');
 });
 
 test('Exemplaire au long surnom : son sexe, « Baron » et « Provisoire » se lisent quand même', async ({ page, seed }) => {

@@ -1,7 +1,7 @@
 // Doublons à faire évoluer : des shiny qui manquent, sans chasser.
 /** @import { Catch } from './types.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
-import { wildEvolvesIn } from '../data/evolutions.js';
+import { EVOLVING_FORM, wildEvolvesIn } from '../data/evolutions.js';
 import { GAMES } from '../data/games.js';
 import { MAIN_DEX } from '../data/pokedex.js';
 import { ancestorsOf, evolutionPath } from './family.js';
@@ -11,13 +11,13 @@ const HOME_GAMES = GAMES.filter(g => g.platform === 'switch' && g.dexes && g.id 
 
 /**
  * Cet exemplaire peut-il devenir `target` : dans son jeu, ou dans un jeu Switch en passant par Pokémon HOME ?
- * Les évolutions réservées à un genre ne sont pas comptées (on ne le connaît pas toujours).
+ * Les évolutions réservées à un genre ou au hasard ne sont pas comptées (on ne le connaît pas toujours).
  * @param {Catch} c
  * @param {Pokemon} from
  * @param {Pokemon} target
  */
 function canBecome(c, from, target) {
-  return wildEvolvesIn(target.key, c.game) && [c.game, ...HOME_GAMES].some(id => evolutionPath(from, target, id)?.share === 1);
+  return (wildEvolvesIn(target.key, c.game) || from.key === EVOLVING_FORM[target.key]) && [c.game, ...HOME_GAMES].some(id => evolutionPath(from, target, id)?.share === 1);
 }
 
 /** Exemplaires à soi (les provisoires seront remplacés). @param {Catch[]} [copies] */

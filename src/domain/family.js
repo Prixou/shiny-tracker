@@ -1,38 +1,41 @@
 // Lignées : pré-évolutions, œuf à faire éclore, évolution possible ou non dans un jeu.
 /** @import { Pokemon } from '../data/pokedex.js' */
-import { evolutionNote, evolutionShare, evolvesByTrade, evolvesIn, wildEvolvesIn } from '../data/evolutions.js';
+import { evolutionNote, evolutionShare, evolvesByTrade, evolvesIn, EVOLVING_FORM, wildEvolvesIn } from '../data/evolutions.js';
 import { NATIVE_FORM_REGION, REGIONAL_FORMS } from '../data/forms.js';
-import { getPokemon, isAvailableIn, MAIN_DEX, parentKeyOf } from '../data/pokedex.js';
+import { getPokemon, isAvailableIn, parentKeyOf, POKEDEX } from '../data/pokedex.js';
+import { formHatchesIn } from '../data/variantPlaces.js';
 import { placeKey } from './places.js';
 
 const PHIONE = '489';
 const MANAPHY = '490';
 
 /** @type {Map<string, string[]>} */
-const CHILDREN = new Map();
-for (const p of MAIN_DEX) {
-  const parent = parentKeyOf(p.key);
+const CHILDREN = new Map(Object.entries(EVOLVING_FORM).map(([key, form]) => [form, [key]]));
+for (const p of POKEDEX) {
+  const parent = p.variantKind !== 'gender' && parentKeyOf(p.key);
   if (parent) CHILDREN.set(parent, [...(CHILDREN.get(parent) || []), p.key]);
 }
 
 /**
- * Pré-évolutions, de la plus proche au premier stade.
+ * Pré-évolutions, de la plus proche au premier stade. Une forme vient de la même forme (Haydaim Hiver : Vivaldaim Hiver).
  * @param {Pokemon} p
  * @returns {Pokemon[]}
  */
 export function ancestorsOf(p) {
-  const out = [];
+  const evolving = EVOLVING_FORM[placeKey(p)];
+  const out = evolving ? [getPokemon(evolving)] : [];
   for (let key = parentKeyOf(p.key) || parentKeyOf(placeKey(p)); key; key = parentKeyOf(key)) out.push(getPokemon(key));
   return out;
 }
 
 /**
- * Évolutions directes d'un Pokémon. Une femelle au physique différent donne la femelle de son évolution.
+ * Évolutions directes d'un Pokémon. Une femelle au physique différent donne la femelle de son évolution, une forme la même forme.
  * @param {Pokemon | null | undefined} p
  * @returns {Pokemon[]}
  */
 export function evolutionsOf(p) {
-  if (!p || (p.isVariant && p.variantKind !== 'gender')) return [];
+  if (!p) return [];
+  if (p.isVariant && p.variantKind !== 'gender') return (CHILDREN.get(p.key) || []).map(getPokemon);
   return (CHILDREN.get(placeKey(p)) || []).map(key => (p.isVariant && getPokemon(`${key}-f`)) || getPokemon(key));
 }
 
@@ -51,7 +54,7 @@ const breedsIn = (key, gameId) => {
  */
 export function eggOf(p, gameId) {
   let key = placeKey(p);
-  if (!isAvailableIn(getPokemon(key), gameId)) return null;
+  if (!isAvailableIn(getPokemon(key), gameId) || !formHatchesIn(p.key, gameId)) return null;
   if (key === PHIONE) return isAvailableIn(getPokemon(MANAPHY), gameId) ? getPokemon(PHIONE) : null;
   for (let parent = parentKeyOf(key); parent && isAvailableIn(getPokemon(parent), gameId); parent = parentKeyOf(key)) {
     if (!evolvesIn(key, gameId)) return null;
@@ -80,16 +83,16 @@ export function needsEverstone(egg, gameId) {
  * @param {string} gameId
  * @returns {{ trade: boolean, wild: boolean, share: number, notes: string[] } | null}
  *   `trade` : une étape demande un échange ; `wild` : un `from` sauvage de ce jeu convient ;
- *   `share` : un individu sur combien convient (genre) ; `notes` : conditions à connaître.
+ *   `share` : un individu sur combien convient ; `notes` : conditions à connaître.
  */
 export function evolutionPath(from, p, gameId) {
   const path = { trade: false, wild: true, share: 1, notes: [] };
-  for (let key = placeKey(p); key !== placeKey(from); key = parentKeyOf(key)) {
-    if (!key || !evolvesIn(key, gameId) || !isAvailableIn(getPokemon(key), gameId)) return null;
+  for (let key = placeKey(p), form = p.key; key !== placeKey(from); key = parentKeyOf(key), form = key) {
+    if (!key || !evolvesIn(key, gameId) || !isAvailableIn(getPokemon(form), gameId)) return null;
     path.trade ||= evolvesByTrade(key, gameId);
-    path.wild &&= wildEvolvesIn(key, gameId);
-    path.share *= evolutionShare(key);
-    const note = evolutionNote(key, gameId);
+    path.wild &&= wildEvolvesIn(key, gameId) || from.key === EVOLVING_FORM[key];
+    path.share *= evolutionShare(key, form);
+    const note = evolutionNote(key, gameId, form);
     if (note) path.notes.push(note);
   }
   return path;

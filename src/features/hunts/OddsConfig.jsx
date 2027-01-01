@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { gameMethods, METHOD_BY_ID, methodOptions } from '../../data/methods.js';
+import { gameMethods, leastValue, METHOD_BY_ID, methodOptions } from '../../data/methods.js';
 import { charmAvailable, oddsAt, oddsContext, isDynamic } from '../../data/odds.js';
 import { fmtOdds } from '../../lib/format.js';
 import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
@@ -21,6 +21,8 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
   const setOpt = (id, v) => onChange({ opts: { ...opts, [id]: v } });
   const options = methodOptions(game.id, method.id);
   const withCharm = charmAvailable(game.id, method.id, opts);
+  const least = o => leastValue(o, withCharm && value.charm);
+  const chosen = o => Math.max(least(o), opts[o.id] ?? o.default ?? 0);
 
   const changeGame = id => {
     const ms = gameMethods(id);
@@ -53,9 +55,9 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
             <div key={o.id} className="py-3 space-y-2">
               <div className="text-sm font-bold text-slate-100">{o.label}</div>
               <div className={o.values.length > 4 ? 'grid grid-cols-3 gap-1.5' : 'flex gap-1.5'}>
-                {o.values.map(([v, label]) => (
-                  <button key={v} type="button" onClick={() => setOpt(o.id, v)} aria-pressed={(opts[o.id] ?? o.default ?? 0) === v}
-                    className={`flex-1 min-h-11 rounded-xl border text-xs font-bold ${(opts[o.id] ?? o.default ?? 0) === v ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
+                {o.values.filter(([v]) => v >= least(o)).map(([v, label]) => (
+                  <button key={v} type="button" onClick={() => setOpt(o.id, v)} aria-pressed={chosen(o) === v}
+                    className={`flex-1 min-h-11 rounded-xl border text-xs font-bold ${chosen(o) === v ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
                     {label}
                   </button>
                 ))}

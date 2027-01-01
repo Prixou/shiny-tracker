@@ -4,6 +4,7 @@ import { timestampFromIso } from '../lib/format.js';
 import { sameJson } from '../lib/json.js';
 import { mergeChanges } from '../lib/merge.js';
 import { isEmptyData } from './appData.js';
+import { withoutReached } from './goals.js';
 import { mergeHunt } from './huntMerge.js';
 
 /**
@@ -200,12 +201,15 @@ function recognized(mine, incoming) {
 }
 
 /** @type {(mine: AppData, theirs: AppData, base: SyncBase | null, now: number) => AppData} */
-const merge = (mine, theirs, base, now) => ({
-  catches: mergeItems('catches', mine.catches, theirs.catches, base?.catches, now),
-  hunts: mergeItems('hunts', mine.hunts, theirs.hunts, base?.hunts, now),
-  wishlist: mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist),
-  lists: mergeItems('lists', mine.lists, theirs.lists, base?.lists, now)
-});
+const merge = (mine, theirs, base, now) => {
+  const catches = mergeItems('catches', mine.catches, theirs.catches, base?.catches, now);
+  return {
+    catches,
+    hunts: mergeItems('hunts', mine.hunts, theirs.hunts, base?.hunts, now),
+    wishlist: withoutReached(mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist), catches, [mine, theirs]),
+    lists: mergeItems('lists', mine.lists, theirs.lists, base?.lists, now)
+  };
+};
 
 /**
  * Fusion des données de cet appareil avec d'autres.

@@ -136,6 +136,8 @@ describe('jeu ou méthode corrigés dans la fiche', () => {
     for (const c of [fixed, quick({ ...radar, count: 0 }), quick({ ...radar, odds: 250 }), { ...stale, huntId: 'h1' }, { ...stale, phaseOf: 'h1' }]) expect(suggestedOdds(c, DEFAULT_SETTINGS)).toBe(null);
     // Le Charme obtenu depuis ne remet pas en cause un taux juste.
     expect(suggestedOdds(fixed, { ...DEFAULT_SETTINGS, charm: true })).toBe(null);
+    // DEPS : le Poké Radar partait de 1/4100 dans la version d'avant.
+    expect(suggestedOdds(quick({ game: 'bdsp', method: 'radar', count: 40, odds: 4100 }), DEFAULT_SETTINGS)).toBe(99);
   });
 });
 
