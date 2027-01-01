@@ -26,7 +26,7 @@ export default function CopyCard({ copy, defaultOpen, replaced = false }) {
       <button onClick={() => setOpen(o => !o)} className="w-full flex items-center gap-3 p-3 text-left" aria-expanded={open}>
         <BallIcon id={copy.ball} className="w-7 h-7" />
         <span className="flex-1 min-w-0">
-          <span className="block text-sm font-bold text-slate-100 truncate">
+          <span className="block text-sm font-bold text-slate-100 leading-snug break-words">
             {copy.nickname || formatDate(copy.date)}{copy.gender === 'm' ? ' ♂' : copy.gender === 'f' ? ' ♀' : ''}{copy.alpha ? ' · Baron' : ''}
             {copy.provisional && <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black align-middle">Provisoire</span>}
           </span>
