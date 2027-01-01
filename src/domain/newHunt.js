@@ -7,6 +7,7 @@ import { METHOD_BY_ID } from '../data/methods.js';
 import { charmAvailable } from '../data/odds.js';
 import { getPokemon, isAvailableIn } from '../data/pokedex.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
+import { eggOf } from './family.js';
 import { defaultMethodFor } from './hunt.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
@@ -34,8 +35,8 @@ function knownMethods(p, game, data) {
   const species = hunted(p);
   if (isLockedIn(species, game) || (species !== p && !isAvailableIn(p, game))) return new Set();
   const placed = new Set(data ? huntOptions(species, data, {}, { all: true }).filter(o => o.game === game).map(o => o.cfg.method) : []);
-  const breeds = species.canBreed && (placed.size > 0 || isAvailableIn(species, game));
-  return new Set((GAME_BY_ID[game]?.methods || []).filter(m => placed.has(m) || (breeds && METHOD_BY_ID[m]?.eggs)));
+  const hatches = isAvailableIn(species, game) && !!eggOf(species, game);
+  return new Set((GAME_BY_ID[game]?.methods || []).filter(m => placed.has(m) || (hatches && METHOD_BY_ID[m]?.eggs)));
 }
 
 /**
@@ -67,7 +68,8 @@ export function huntWarning(p, cfg, data) {
   if (!isAvailableIn(p, cfg.game)) return `${p.name} n'apparaît pas dans le Pokédex de ${game}.`;
   if (can === null) return '';
   const method = METHOD_BY_ID[cfg.method];
-  return method?.eggs ? `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.` : `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
+  if (!method?.eggs) return `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
+  return hunted(p).canBreed ? `Aucun œuf ne donne ${p.name} dans ${game}.` : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
 }
 
 /**

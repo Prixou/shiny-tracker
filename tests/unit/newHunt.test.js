@@ -97,6 +97,20 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
     expect(huntWarning(p('132'), { game: 'sv', method: 'masuda' }, data)).toBe('Métamorph ne se reproduit pas\u00a0: pas d\'œufs possibles.');
   });
 
+  it('œufs : possibles pour un bébé ou pour Nidorina, impossibles quand aucun œuf ne donne ce Pokémon', () => {
+    const eggs = (key, game, method = 'egg') => huntWarning(p(key), { game, method }, data);
+    expect(eggs('447', 'swsh')).toBe(''); // Riolu
+    expect(eggs('30', 'bdsp')).toBe('');
+    expect(eggs('26-alola', 'swsh', 'masuda')).toBe('Aucun œuf ne donne Raichu d\'Alola dans EB.');
+    // Lieux pas chargés : les œufs restent sûrs.
+    expect(huntWarning(p('447'), { game: 'swsh', method: 'masuda' }, null)).toBe('');
+    expect(huntMethodIn(p('447'), 'bw', context({ hiddenMethods: ['masuda', 'wild'] }))).toBe('egg');
+    // Masuda masquée : les œufs ordinaires que la fiche propose sont acceptés ici aussi.
+    const refused = MAIN_DEX.flatMap(mon => bestOptions(mon, data, { hidden: new Set(['masuda']) }).main.flatMap(o => [o, ...o.more])
+      .filter(o => !o.via && canHuntWith(mon, o.cfg, data) !== true).map(o => `${mon.name} ${o.game}/${o.cfg.method}`));
+    expect(refused).toEqual([]);
+  });
+
   it('une évolution n\'est jamais proposée avec les réglages de sa pré-évolution', () => {
     // Dracolosse : la meilleure option passe par Minidraco ou Draco, la chasse proposée est la sienne.
     const { options } = quickOptions(p('149'), data, settings({ defaultGame: 'gsc' }));
