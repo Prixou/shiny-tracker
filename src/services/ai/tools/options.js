@@ -2,11 +2,10 @@
 /** @import { BestOption, EncounterData, OddsConfig } from '../../../domain/types.js' */
 /** @import { BestOptionsPrefs } from '../../../domain/settings.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
-import { isWildMode } from '../../../data/encounterMethods.js';
 import { charmAvailable } from '../../../data/odds.js';
 import { getPokemon } from '../../../data/pokedex.js';
 import { actionOdds, bestOptions, huntOptions, perAction } from '../../../domain/bestOptions.js';
-import { hasOwnPlaces, placesOf } from '../../../domain/places.js';
+import { hasOwnPlaces } from '../../../domain/places.js';
 import { fmtOdds } from '../../../lib/format.js';
 
 /**
@@ -61,30 +60,6 @@ export const charmCounts = cfg => !!cfg.charm && charmAvailable(cfg.game, cfg.me
 
 /** « Poké Radar (chaîne 40), X seulement ». @param {HuntOption} o */
 export const optionLabel = o => [o.label, o.versions && `${o.versions.join(' / ')} seulement`].filter(Boolean).join(', ');
-
-// Méthodes qui dépendent de l'heure, de la saison, de la météo… : au Poké Radar, dans les herbes seulement ; une chaîne d'appels
-// à l'aide commence par une rencontre ordinaire.
-/** @type {Record<string, (mode: string) => boolean>} */
-const CONDITIONAL = { wild: isWildMode, radar: mode => mode === 'walk', sos: mode => isWildMode(mode) && !mode.startsWith('sos') };
-
-/**
- * Lieux d'une option. Là où sa meilleure chance d'apparition demande une condition, les deux sont dites comme sur la Carte :
- * « Route 29 · 30 % (la nuit) », « Forêt Vestigion (Platine) · 4 % (cartouche Rouge Feu) ».
- * @param {HuntOption} o
- * @param {Pokemon} hunted
- * @param {EncounterData} data
- * @returns {string[]}
- */
-export function placesText(o, hunted, data) {
-  const concerned = CONDITIONAL[o.cfg.method];
-  const rows = concerned ? (placesOf(data, hunted)[o.game] || []).filter(x => concerned(x.mode)) : [];
-  return o.locations.map(name => {
-    const here = rows.filter(x => name === x.name || name.startsWith(`${x.name} (`));
-    if (!here.length || here.some(x => !x.when)) return name;
-    const top = here.reduce((a, b) => (b.chance > a.chance ? b : a));
-    return `${name} · ${top.chance} % (${top.when})`;
-  });
-}
 
 /** Une seule option par méthode, la première. @param {HuntOption[]} list */
 const oncePerMethod = list => list.filter((o, i) => list.findIndex(x => x.cfg.method === o.cfg.method) === i);

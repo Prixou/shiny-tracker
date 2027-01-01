@@ -200,14 +200,14 @@ describe('outils de l\'assistant', () => {
   });
 
   it('meilleures_options : la condition d\'un lieu (heure, cartouche…) est donnée, comme sur la fiche et la Carte', async () => {
-    const places = async (pokemon, jeu) => (await call('meilleures_options', { pokemon })).out.options.find(o => o.jeu_id === jeu).lieux;
-    expect(await places('Chenipan', 'dpp')).toContain('Forêt Vestigion (Platine) · 4 % (cartouche Rouge Feu)');
+    const places = async (pokemon, jeu) => (await call('meilleures_options', { pokemon })).out.options.find(o => o.jeu_id === jeu).lieux.map(x => x.replace(/\u00a0/g, ' '));
+    expect(await places('Chenipan', 'dpp')).toContain('Forêt Vestigion (Platine) : 4 % (cartouche Rouge Feu)');
     // Par la pré-évolution : les lieux sont les siens.
-    expect(await places('Feunard', 'dpp')).toContain('Route 209 · 8 % (cartouche Vert Feuille)');
+    expect(await places('Feunard', 'dpp')).toContain('Route 209 : 8 % (cartouche Vert Feuille)');
     // Lac Savoir : en Surf il est là à toute heure, mais le Poké Radar le cherche dans les herbes. Lac Courage : rien de particulier.
-    expect(await places('Psykokwak', 'dpp')).toEqual(expect.arrayContaining(['Lac Courage', 'Lac Savoir · 30 % (sauf la nuit)']));
+    expect(await places('Psykokwak', 'dpp')).toEqual(expect.arrayContaining(['Lac Courage', 'Lac Savoir : 30 % (sauf la nuit)']));
     // Appels à l'aide : il faut d'abord le rencontrer.
-    expect(await places('Rattata d\'Alola', 'usum')).toContain('Route 1 · 35 % (la nuit)');
+    expect(await places('Rattata d\'Alola', 'usum')).toContain('Route 1 : 35 % (la nuit)');
   });
 
   it('pokemon_manquants dans Pokémon GO : Pokédex inconnu de l\'app, et non « rien ne te manque »', async () => {

@@ -45,6 +45,16 @@ test('Fiche : lieux repliés, autres méthodes du jeu et condition à connaître
   await expect(section.getByRole('button', { name: /XY · Poké Radar/ })).toBeVisible();
 });
 
+test('Fiche : un lieu de la meilleure option dit ce qu\'il faut pour l\'y trouver', async ({ page, seed }) => {
+  await seed({ settings: { myGames: ['usum', 'dpp'] } });
+  const rattata = best(await openSheet(page, 'Rattata d\'Alola'));
+  await expect(rattata).toContainText(/Route 1\s: 35\s% \(la nuit\)/);
+  await page.goBack();
+  const caterpie = best(await openSheet(page, 'Chenipan'));
+  await caterpie.getByRole('button', { name: /lieux?$/ }).first().click(); // tous les lieux
+  await expect(caterpie).toContainText(/Forêt Vestigion \(Platine\)\s: 4\s% \(cartouche Rouge Feu\)/);
+});
+
 test('Fiche : shiny assuré à part des chasses, et Pokémon qu\'on ne peut pas chasser', async ({ page }) => {
   const gyarados = best(await openSheet(page, 'Léviator'));
   await expect(gyarados).toContainText('Shiny assuré · HeartGold / SoulSilver');

@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Info, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
+import { getPokemon } from '../../data/pokedex.js';
 import { bestOptions } from '../../domain/bestOptions.js';
+import { optionPlaces } from '../../domain/options/places.js';
 import { hasOwnPlaces } from '../../domain/places.js';
 import { bestOptionsPrefs, hasCharm, myGamesSet } from '../../domain/settings.js';
 import { whyNoHunt } from '../../domain/tips.js';
@@ -63,7 +65,9 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
           {pokemon.isShinyLocked ? <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" /> : <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />}
           {others.length ? 'Aucune option dans tes jeux.' : whyNoHunt(pokemon) || 'Aucune chasse connue pour ce Pokémon avec tes réglages.'}
         </p>
-      ) : main.slice(0, showAll ? main.length : SHOWN).map((o, i) => <OptionCard key={o.game} option={o} rank={i} onHunt={hunt} />)}
+      ) : main.slice(0, showAll ? main.length : SHOWN).map((o, i) => (
+        <OptionCard key={o.game} option={o} places={optionPlaces(o, o.via ? getPokemon(o.via) : pokemon, data)} rank={i} onHunt={hunt} />
+      ))}
 
       {rest > 0 && (
         <button onClick={() => setShowAll(v => !v)} aria-expanded={showAll} className="btn-ghost w-full min-h-11 text-xs">

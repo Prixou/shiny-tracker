@@ -5,6 +5,7 @@ import { GAME_BY_ID } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
 import { alwaysShiny, GUARANTEED, neverShiny } from '../../src/data/fixed.js';
 import { huntOptions } from '../../src/domain/bestOptions.js';
+import { optionPlaces } from '../../src/domain/options/places.js';
 import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
 
 let data;
@@ -84,6 +85,21 @@ describe('lieux de rencontre', () => {
     expect(placeNames('dpp', at('185', 'dpp'))).toEqual(['Route 214 (Perle)', 'Route 221']); // Simularbre
     const names = placeNames('sv', at('194-paldea', 'sv'));
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('lieux d\'une option : la condition de la meilleure chance est dite, sauf si elle va de soi', () => {
+    const where = (key, game, method) => optionPlaces(option(key, game, method), getPokemon(key), data).map(x => x.replace(/\u00a0/g, ' '));
+    expect(where('10', 'dpp', 'radar')).toContain('Forêt Vestigion (Platine) : 4 % (cartouche Rouge Feu)'); // Chenipan
+    // Psykokwak au Lac Savoir : à toute heure en Surf, mais le Poké Radar le cherche dans les herbes.
+    expect(where('54', 'dpp', 'radar')).toEqual(expect.arrayContaining(['Lac Courage', 'Lac Savoir : 30 % (sauf la nuit)']));
+    expect(where('19-alola', 'usum', 'sos')).toContain('Route 1 : 35 % (la nuit)'); // avant d'appeler à l'aide, il faut le rencontrer
+    // « Poké Radar » n'est pas une condition de plus quand c'est la méthode.
+    expect(at('29', 'dpp').some(x => x.when === 'Poké Radar')).toBe(true); // Nidoran♀
+    for (const text of where('29', 'dpp', 'radar')) expect(text).not.toContain('Poké Radar');
+    // Un raid ne dépend pas de la météo du lieu ; les noms restent ceux de l'option.
+    for (const o of huntOptions(getPokemon('25'), data, {}, { all: true }).filter(x => !['wild', 'radar', 'sos'].includes(x.cfg.method))) {
+      expect(optionPlaces(o, getPokemon('25'), data)).toEqual(o.locations);
+    }
   });
 
   it('jamais shiny : échanges, Pokémon d\'un autre Dresseur, rencontres bloquées', () => {

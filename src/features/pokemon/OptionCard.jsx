@@ -51,8 +51,8 @@ export function OptionRow({ option, onHunt, title = null }) {
   );
 }
 
-/** Meilleure option d'un jeu : taux, lieux, conseils, chasse pré-réglée et autres méthodes du même jeu. */
-export default function OptionCard({ option, rank, onHunt }) {
+/** Meilleure option d'un jeu : taux, lieux (`places`), conseils, chasse pré-réglée et autres méthodes du même jeu. */
+export default function OptionCard({ option, places, rank, onHunt }) {
   const [showMore, setShowMore] = useState(false);
   const game = GAME_BY_ID[option.game];
   const first = rank === 0;
@@ -68,7 +68,7 @@ export default function OptionCard({ option, rank, onHunt }) {
         <OptionOdds option={option} className={`text-lg ${first ? 'text-amber-300' : 'text-slate-100'}`} />
       </div>
       <div className="pl-9 space-y-2">
-        <Places names={option.locations} />
+        <Places names={places} />
         {option.estimate && <p className="text-xs text-sky-300">≈ {option.estimate}</p>}
         {option.note && <p className="text-xs text-slate-400">💡 {option.note}</p>}
         <button onClick={() => onHunt(option)} className="btn-secondary min-h-11 w-full text-xs">

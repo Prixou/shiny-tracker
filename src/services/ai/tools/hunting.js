@@ -11,6 +11,7 @@ import { gameMethods } from '../../../data/methods.js';
 import { charmAvailable, oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
+import { optionPlaces } from '../../../domain/options/places.js';
 import { bestOptionsPrefs, huntPrefs, myGamesSet } from '../../../domain/settings.js';
 import { BANK_DEADLINE_SHORT, EXCLUSIVE_NOTES, bankDaysLeft, bankOpen, bankSteps, homeTransfer } from '../../../domain/bank.js';
 import { whyNoHunt } from '../../../domain/tips.js';
@@ -19,7 +20,7 @@ import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, charmCounts, huntedSpecies, optionLabel, placesText, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 // Jeux, puis lieux de chaque jeu, détaillés au plus : la réponse dit toujours ce qu'elle laisse de côté.
@@ -39,7 +40,7 @@ function describeOption(o, species, data) {
     methode: o.label,
     methode_id: o.cfg.method,
     ...ratesOf(o),
-    lieux: placesText(o, from || species, data).slice(0, PLACES_SHOWN),
+    lieux: optionPlaces(o, from || species, data).slice(0, PLACES_SHOWN),
     autres_lieux: Math.max(0, o.locations.length - PLACES_SHOWN) || undefined,
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
