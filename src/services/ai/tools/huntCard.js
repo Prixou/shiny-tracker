@@ -88,7 +88,7 @@ export const proposerChasse = {
     const from = preEvolution(option);
     const target = from || p;
     const versions = option?.versions || undefined;
-    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, versions, label: cardLabel(args.resume), confirmed });
+    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, way: option?.label, versions, label: cardLabel(args.resume), confirmed });
     return {
       ok: true,
       carte: `Carte « Chasser ${target.name} en ${g.short} » affichée.`,

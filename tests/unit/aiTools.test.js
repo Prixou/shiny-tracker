@@ -376,6 +376,14 @@ describe('outils de l\'assistant', () => {
       expect(out).toMatchObject({ methode_id: 'egg', confirmee: true });
     });
 
+    it('la carte dit comment chasser, comme la fiche : chaîne, sandwich, KO', async () => {
+      for (const [pokemon, jeu, methode, way] of [['Évoli', 'xy', 'radar', /^Poké Radar \(chaîne 40\)/], ['Évoli', 'sv', 'sv_wild', /60\sKO.*sandwich Brillance/]]) {
+        const { out, actions } = await call('proposer_chasse', { pokemon, jeu, methode });
+        expect(actions[0].way).toMatch(way);
+        expect(actions[0].way).toBe(out.reglages);
+      }
+    });
+
     it('jeu sans option connue : la méthode est demandée, pas devinée', async () => {
       await expect(call('proposer_chasse', { pokemon: 'Zacian', jeu: 'pogo', methode: 'toto' })).rejects.toThrow(/Méthode inconnue/);
       await expect(call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'rbj' })).rejects.toThrow(/méthode/i);

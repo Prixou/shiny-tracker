@@ -44,3 +44,11 @@ it('Pokémon propre à une version : elle est écrite sur la carte', async () =>
   expect(box.textContent).toContain('X seulement');
   expect((await mount({ key: '65', cfg })).box.textContent).not.toContain('seulement');
 });
+
+it('façon de chasser écrite comme sur la fiche : réglages et Charme Chroma qui donnent ce taux', async () => {
+  const sandwich = { game: 'sv', method: 'sv_wild', opts: { sparkling: 3, outbreak: true }, charm: true };
+  const way = 'Apparition massive (60 KO) + sandwich Brillance Nv. 3';
+  expect((await mount({ key: '128-paldea-aqua', cfg: sandwich, way })).box.textContent).toContain(`ÉV · ${way} · Charme Chroma`);
+  // Carte d'une conversation plus ancienne, ou méthode que l'app ne peut pas vérifier : le nom de la méthode.
+  expect((await mount({ key: '65', cfg })).box.textContent).toContain('XY · Poké RadarTaux');
+});

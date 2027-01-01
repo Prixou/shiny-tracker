@@ -4,12 +4,12 @@ import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon } from '../../data/pokedex.js';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
+import { METHOD_BY_ID, shortMethodName } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
 import { frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite, useToast } from '../../ui/index.js';
-import { OptionOdds } from '../pokemon/OptionCard.jsx';
+import { OptionOdds, describeOption } from '../pokemon/OptionCard.jsx';
 import { applyCard } from './cardStatus.js';
 import CardFooter from './CardFooter.jsx';
 
@@ -20,30 +20,30 @@ export function HuntCard({ action }) {
   if (!p) return null;
   // Pokémon voulu, quand la carte fait chasser sa pré-évolution.
   const wanted = action.evolveTo && getPokemon(action.evolveTo);
-  const game = GAME_BY_ID[action.cfg.game];
-  const method = METHOD_BY_ID[action.cfg.method];
-  const odds = oddsAt(action.cfg, method?.chain || 0);
+  const { cfg, versions, way = shortMethodName(cfg.method) } = action;
+  const game = GAME_BY_ID[cfg.game];
+  const odds = oddsAt(cfg, METHOD_BY_ID[cfg.method]?.chain || 0);
   return (
     <div className="mt-2 p-3 rounded-2xl bg-slate-950 border border-amber-500/30 space-y-3">
       <div className="flex items-center gap-3">
         <Sprite pokemon={p} className="w-12 h-12 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-black text-white truncate">{p.name}</div>
-          <div className="text-xs text-slate-400 truncate">{game?.icon} {game?.short} · {method?.name}</div>
-          {action.versions && <div className="text-xs font-bold text-amber-300">{action.versions.join(' / ')} seulement</div>}
-          {action.label && <div className="text-xs text-slate-300 mt-0.5">{frSpaces(action.label)}</div>}
+          <div className="text-sm font-black text-white break-words">{p.name}</div>
+          <div className="text-xs text-slate-400">{game?.icon} {game?.short} · {describeOption({ label: way, cfg })}</div>
+          {versions && <div className="text-xs font-bold text-amber-300">{versions.join(' / ')} seulement</div>}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-[11px] font-bold uppercase text-slate-400">Taux</div>
-          <OptionOdds option={{ cfg: action.cfg, odds }} className="text-sm text-amber-400" />
+          <OptionOdds option={{ cfg, odds }} className="text-sm text-amber-400" />
         </div>
       </div>
+      {action.label && <p className="text-xs text-slate-300">{frSpaces(action.label)}</p>}
       {wanted && <p className="text-xs text-sky-200">Plus simple à trouver&nbsp;: tu le fais évoluer ensuite en {wanted.name}.</p>}
       {action.confirmed === false && (
         <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie que {p.name} s'obtient bien ainsi.</span></div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, action.cfg)}><Timer className="w-4 h-4" /> Chasser</button>
+      <div className="flex flex-wrap gap-2 *:flex-1">
+        <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, cfg)}><Timer className="w-4 h-4" /> Chasser</button>
         <button className="btn-secondary min-h-11" onClick={() => openPokemon(p.key)}><Info className="w-4 h-4" /> Fiche</button>
       </div>
     </div>

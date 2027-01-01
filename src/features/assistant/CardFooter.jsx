@@ -26,8 +26,8 @@ export default function CardFooter({ action, applyLabel, doneLabel, onApply, onD
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-300"><Check className="w-4 h-4 shrink-0" /> {doneLabel}</div>
         {(undoable || children) && (
-          <div className="flex gap-2">
-            {undoable && <button className="btn-secondary min-h-11 flex-1" onClick={cancel} disabled={!settled}><Undo2 className="w-4 h-4" /> Annuler</button>}
+          <div className="flex flex-wrap gap-2 *:flex-1">
+            {undoable && <button className="btn-secondary min-h-11" onClick={cancel} disabled={!settled}><Undo2 className="w-4 h-4" /> Annuler</button>}
             {children}
           </div>
         )}
@@ -37,7 +37,7 @@ export default function CardFooter({ action, applyLabel, doneLabel, onApply, onD
   return (
     <div className="space-y-2">
       {action.status === 'undone' && <div className="flex items-center gap-1.5 text-sm font-bold text-slate-400"><Undo2 className="w-4 h-4" /> Annulé</div>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-wrap gap-2 *:flex-1">
         <button className="btn-primary min-h-11" onClick={onApply} disabled={!settled}><Check className="w-4 h-4" /> {applyLabel}</button>
         <button className="btn-secondary min-h-11" onClick={onDismiss}>Ignorer</button>
       </div>
