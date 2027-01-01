@@ -18,6 +18,8 @@ function repair(slice, x, was) {
   for (const f of NEW_FIELDS[slice]) if (x[f] == null && was[f] != null) lost[f] = was[f];
   if (x.ball === 'pokeball' && BALL_BY_ID[was.ball]?.hisui) lost.ball = was.ball;
   if (x.method === 'wild' && NEW_METHODS.includes(was.method)) lost.method = was.method;
+  // Même date, moins de temps : elle a remis sa copie d'une chasse dont le chrono tournait ailleurs.
+  if (x.updatedAt === was.updatedAt && x.elapsedMs < was.elapsedMs) lost.elapsedMs = was.elapsedMs;
   return Object.keys(lost).length ? { ...x, ...lost } : x;
 }
 

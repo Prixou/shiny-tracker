@@ -137,6 +137,27 @@ describe('un appareil est resté sur l\'ancienne version', () => {
     expect(phone.get().catches).toMatchObject([{ id, ball: 'pokeball' }]);
   });
 
+  it('chrono en marche ici, et elle remet sa copie de la chasse (même date, moins de temps) : aucun temps perdu', async () => {
+    const { db, phone, hunt, wait, oldWrites } = await setup();
+    phone.a.toggleTimer(hunt);
+    await phone.exchange();
+    const { hunts } = asOld(db.row.doc);
+    wait(10 * MIN);
+    phone.a.addCatch('7');
+    await phone.exchange();
+    const { elapsedMs } = db.row.doc.hunts[0];
+    oldWrites(doc => { doc.hunts = hunts; doc.wishlist['150'] = true; });
+    await phone.exchange();
+    expect(elapsedMs).toBeGreaterThan(10 * MIN);
+    expect(db.row.doc.hunts[0].elapsedMs).toBeGreaterThan(elapsedMs);
+    // Temps corrigé exprès là-bas (la date change) : il le reste.
+    phone.a.pauseAll();
+    await phone.exchange();
+    oldWrites(doc => { Object.assign(doc.hunts[0], { elapsedMs: 5 * MIN, updatedAt: doc.hunts[0].updatedAt + MIN }); });
+    await phone.exchange();
+    expect(phone.get().hunts[0].elapsedMs).toBe(5 * MIN);
+  });
+
   it('rien ne manquait : rien à remettre, donc rien à renvoyer', async () => {
     const { db, phone } = await setup();
     const same = normalizeData(db.row.doc);
@@ -199,17 +220,23 @@ describe('la mise à jour vient d\'arriver sur un appareil', () => {
     }
   });
 
-  it('temps compté ailleurs par un chrono resté en marche (la date n\'a pas changé non plus) : repris', async () => {
-    for (const dirty of [true, false]) {
-      const { phone, hunt, wait, updated } = await setup();
+  it('temps compté ailleurs, chrono resté en marche (même date) ou compteur avancé : repris, une seule fois', async () => {
+    for (const dirty of [true, false]) for (const change of [a => a.addCatch('7'), (a, hunt) => a.increment(hunt, 1)]) {
+      const { db, phone, hunt, wait, updated } = await setup();
+      // Arrêté faute d'appui puis relancé : l'ancienne version ne garde pas le temps d'inactivité à retirer.
       phone.a.toggleTimer(hunt);
+      wait(20 * MIN);
+      phone.a.stopIdleTimers();
+      phone.a.increment(hunt, 1);
       await phone.exchange();
       const pc = updated({ dirty });
       wait(10 * MIN);
-      phone.a.addCatch('7');
+      change(phone.a, hunt);
       await phone.exchange();
+      const { elapsedMs } = db.row.doc.hunts[0];
+      expect(elapsedMs).toBeGreaterThan(30 * MIN);
       await pc.exchange();
-      expect(huntElapsed(pc.get().hunts[0])).toBeGreaterThan(10 * MIN);
+      expect(huntElapsed(pc.get().hunts[0])).toBe(elapsedMs);
     }
   });
 });
