@@ -19,9 +19,10 @@ const LOOSE = / [:;!?%»](?=[\s.,)…]|$)|« /;
 const POLITE = /(?<!\p{L})(?!assez|chez|nez|rez)\p{L}+ez(?!\p{L})/iu;
 /** Mots de développeur : l'app parle à un chasseur de shiny. */
 const TECHNICAL = /README|JSON|VITE_|localStorage|(?<=\s)(build\b|\S*\.sql)/;
-
 /** Un seul mot par notion dans toute l'app : « Épice secrète », « Cadeaux Mystère », « N° du Pokédex », « rencontres ». */
 const OTHER_WORDS = /Épices? Secrète|Cadeau Mystère|N° Pokédex|\brenc\.|vs taux/;
+/** « & » à la place de « et ». */
+const AND = / & /;
 
 /** Textes du code (affichés, ou lus par le lecteur d'écran) qui correspondent à `pattern`. */
 const texts = (code, pattern) => new Linter().verify(code, [{
@@ -49,6 +50,7 @@ describe('textes des écrans', () => {
     expect(texts('// Touchez\nconst A = () => <p>Assez de place chez toi</p>;', POLITE)).toEqual([]);
     expect(texts('const A = () => <p title="Copier le JSON">Relance supabase/schema.sql</p>;', TECHNICAL)).toHaveLength(2);
     expect(texts('import sql from \'../schema.sql?raw\';\nconst A = () => <p>{sql}</p>;', TECHNICAL)).toEqual([]);
+    expect(texts('const A = (a, b) => <p className="[&_p]:mt-2">{a & b}Données & réglages</p>;', AND)).toHaveLength(1);
   });
 
   it('tous les écrans sont contrôlés', () => {
@@ -63,6 +65,7 @@ describe('textes des écrans', () => {
       expect(texts(code, TECHNICAL), 'mot de développeur').toEqual([]);
     }
     expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
+    expect(texts(code, AND), '« & » au lieu de « et »').toEqual([]);
     expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
     if (!file.startsWith('src/services/ai/')) expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
   });

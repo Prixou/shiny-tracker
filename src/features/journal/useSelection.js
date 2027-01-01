@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useBackClose } from '../../lib/hooks.js';
+import { useBackClose, useHoldReload } from '../../lib/hooks.js';
 
 /**
  * Mode sélection d'une liste : identifiants cochés, et sortie du mode par le bouton retour d'Android.
@@ -14,6 +14,7 @@ export function useSelection() {
     setIds(new Set());
   }, []);
   useBackClose(active, stop);
+  useHoldReload(active);
   const start = useCallback(() => setActive(true), []);
   const toggle = useCallback(id => setIds(prev => {
     const next = new Set(prev);

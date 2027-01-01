@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { holdReload } from './appUpdate.js';
 import { createBackStack } from './backStack.js';
 import { installPrompt } from './installPrompt.js';
 
@@ -77,7 +78,7 @@ export function useWakeLock(enabled) {
 }
 
 const backStack = typeof window === 'undefined' ? null
-  : createBackStack({ history: window.history, onPop: listener => window.addEventListener('popstate', listener) });
+  : createBackStack({ history: window.history, page: window.location, onPop: listener => window.addEventListener('popstate', listener) });
 
 /**
  * Le bouton « retour » d'Android (ou le geste d'iOS) appelle `onClose` tant que `open` est vrai et que rien
@@ -95,6 +96,15 @@ export function useBackClose(open, onClose, { page = false } = {}) {
 
 /** Ferme tout ce qui est ouvert par-dessus les onglets : à appeler avant de montrer un autre écran. */
 export const closePanels = () => backStack?.closePanels();
+
+/**
+ * Tant que `active` est vrai, une nouvelle version ne recharge pas l'app en arrière-plan : ce qui est à l'écran serait
+ * perdu. Inutile dans un panneau, qui la retient déjà.
+ * @param {boolean} active
+ */
+export function useHoldReload(active) {
+  useEffect(() => (active ? holdReload() : undefined), [active]);
+}
 
 /** Installation de l'app : possible ? déjà faite ? et la fonction du bouton « Installer l'application ». */
 export function useInstallPrompt() {

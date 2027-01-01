@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Sparkles, Settings2, SquarePen } from 'lucide-react';
 import { isConfigured, modelName, PROVIDERS } from '../../services/ai/config.js';
-import { useOnline } from '../../lib/hooks.js';
+import { useHoldReload, useOnline } from '../../lib/hooks.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sheet, useConfirm } from '../../ui/index.js';
 import AiSettingsSheet from './AiSettingsSheet.jsx';
@@ -23,6 +23,7 @@ export default function AssistantSheet({ open, onClose }) {
   const bodyRef = useRef(null);
   const followBottom = useFollowBottom(bodyRef, open, items);
   const configured = isConfigured(cfg);
+  useHoldReload(busy || !!input.trim()); // panneau fermé, la réponse continue et la question commencée reste
 
   /** Une réponse va arriver : la conversation revient en bas pour la suivre. */
   const follow = action => {

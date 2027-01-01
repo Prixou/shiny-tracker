@@ -4,6 +4,7 @@ import { defaultMethodFor } from '../../domain/hunt.js';
 import { unitOf } from '../../data/methods.js';
 import { cumulativeChance, encountersFor, isDynamic, oddsAt, oddsContext } from '../../data/odds.js';
 import { countOf, fmtNumber, fmtOdds, fmtPercent, fmtRatio, ofUnit } from '../../lib/format.js';
+import { useHoldReload } from '../../lib/hooks.js';
 import OddsConfig from '../hunts/OddsConfig.jsx';
 import { hasCharm } from '../../domain/settings.js';
 import { Field, NumberInput } from '../../ui/index.js';
@@ -17,6 +18,8 @@ export default function OddsTool() {
     return { game, method: defaultMethodFor(game), opts: {}, charm: hasCharm(settings, game), customOdds: null };
   });
   const [n, setN] = useState(1000);
+  const [initial] = useState({ cfg, n });
+  useHoldReload(cfg !== initial.cfg || n !== initial.n);
   const update = patch => setCfg(c => ({ ...c, ...patch }));
 
   const p = cumulativeChance(cfg, [n]);

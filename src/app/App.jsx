@@ -3,8 +3,7 @@ import { Sparkles, MessageCircle } from 'lucide-react';
 import { NavContext } from '../state/nav.jsx';
 import { useTabs } from './useTabs.js';
 import { useUndo } from './useUndo.js';
-import { onUpdateReady, reloadApp } from './updates.js';
-import { useToast } from '../ui/index.js';
+import { useUpdateToast } from './useUpdateToast.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import Header from './Header.jsx';
 import DamageAlert from './DamageAlert.jsx';
@@ -23,35 +22,27 @@ const AssistantSheet = lazy(() => import('../features/assistant/AssistantSheet.j
 const BankPlanSheet = lazy(() => import('../features/bank/BankPlanSheet.jsx'));
 
 // Lien d'import ouvert depuis un QR code ou un message : #import=…
-const importFromHash = () => window.location.hash.match(/#import=(.+)$/)?.[1] || null;
+const importIn = url => url.match(/#import=(.+)$/)?.[1] || null;
 
 /** `start` : onglet et panneau demandés par l'adresse d'ouverture (raccourcis de l'icône). */
 export default function App({ start }) {
   const { undo, redo } = useUndo();
-  const toast = useToast();
+  useUpdateToast();
   const { tab, opened, showTab, goTo } = useTabs(start.tab);
   const [pokemonKey, setPokemonKey] = useState(null);
   const [newHunt, setNewHunt] = useState(start.panel === 'nouvelle-chasse' ? {} : null);
   // Panneaux chargés à la demande ; la Banque et l'assistant restent montés ensuite (conversation, onglet…).
   const [open, setOpen] = useState({ assistant: false, bank: false, tonight: start.panel === 'ce-soir' });
   const [mounted, setMounted] = useState({ assistant: false, bank: false });
-  const [importCode, setImportCode] = useState(importFromHash);
-  // Le lien quitte l'adresse dès qu'il est lu. App déjà ouverte : la page ne se recharge pas, l'adresse seule change.
+  const [importCode, setImportCode] = useState(() => importIn(window.location.href));
+  // Le lien quitte l'adresse dès qu'il est lu. App déjà ouverte : la page ne se recharge pas, l'adresse seule change, et
+  // lib/backStack.js l'en retire.
   useEffect(() => {
-    const readLink = () => {
-      const code = importFromHash();
-      if (!code) return;
-      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-      setImportCode(code);
-    };
-    readLink();
+    if (importIn(window.location.href)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const readLink = e => setImportCode(code => importIn(e.newURL) || code);
     window.addEventListener('hashchange', readLink);
     return () => window.removeEventListener('hashchange', readLink);
   }, []);
-
-  useEffect(() => onUpdateReady(() => {
-    toast('Nouvelle version prête', { type: 'info', duration: 10_000, action: { label: 'Recharger', onClick: reloadApp } });
-  }), [toast]);
 
   const nav = useMemo(() => {
     const show = id => { setMounted(m => ({ ...m, [id]: true })); setOpen(o => ({ ...o, [id]: true })); };

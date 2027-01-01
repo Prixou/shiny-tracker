@@ -114,20 +114,31 @@ test('Lien d\'import ouvert dans l\'app déjà ouverte, même avec un panneau de
   const follow = list => page.evaluate(hash => { location.hash = hash; }, link(list));
   await follow([file[0]]);
   await expect(importSheet(page)).toContainText('Un QR code ou un lien ne contient ni les chasses terminées, ni les notes');
-  expect(new URL(page.url()).hash).toBe('');
+  await expect.poll(() => new URL(page.url()).hash).toBe('');
   await goBack(page, 1); // Retour : fermé, et il ne revient pas
   await expect(importSheet(page)).toBeHidden();
   await page.waitForTimeout(300);
   await expect(importSheet(page)).toBeHidden();
-  // Le même lien, une deuxième fois, pendant qu'une fiche est ouverte.
+  // Le même lien, pendant qu'une fiche est ouverte : l'import s'ouvre par-dessus et la rend, sans retour en trop.
+  await page.getByRole('button', { name: 'Stats' }).click();
   await page.getByRole('button', { name: /^Pikachu/ }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Pikachu' })).toBeVisible();
+  const pikachu = page.getByRole('dialog', { name: 'Pikachu' });
+  await expect(pikachu).toBeVisible();
   await follow([file[0]]);
   await expect(importSheet(page)).toBeVisible();
+  await goBack(page, 3);
+  await expect(importSheet(page)).toBeHidden();
+  await expect(pikachu).toBeVisible();
+  await follow([file[0]]);
   await importSheet(page).getByRole('button', { name: 'Fusionner avec mes données' }).click();
   await expect.poll(() => caughtHere(page)).toEqual(['133', '25', '4']);
+  await expect(importSheet(page)).toBeHidden();
+  await expect(pikachu).toBeVisible();
+  await goBack(page, 2);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stats' })).toHaveAttribute('aria-current', 'page');
+  await goBack(page, 1);
+  await expect(page.getByRole('searchbox', { name: 'Rechercher un Pokémon' })).toBeVisible();
   // Au démarrage aussi, et une seule fois.
   await page.goto('/?tab=stats');
   await page.goto(`/${link([file[1]])}`);

@@ -11,7 +11,9 @@ self.addEventListener('install', event => {
     // Une par une : supprimer le cache d'un bloc ne rend la place que bien plus tard (tant qu'une page l'utilise).
     await Promise.all(requests.map(request => old.delete(request)));
     await caches.delete('sprites');
+    // Une installation ratée laisse l'ancienne version ranger d'autres images : la liste déjà notée est complétée.
     const todo = await caches.open('images-a-reprendre');
-    await todo.put('liste', new Response(JSON.stringify(urls)));
+    const noted = await todo.match('liste').then(res => res?.json()) || [];
+    await todo.put('liste', new Response(JSON.stringify([...new Set([...noted, ...urls])])));
   })());
 });

@@ -80,3 +80,29 @@ export function createAppUpdate({ page = globalThis.document, now = () => Date.n
 
 /** Mises à jour de cette page. */
 export const appUpdate = createAppUpdate();
+
+/** Deux rechargements automatiques de suite : le fichier manque vraiment, on laisse l'écran d'erreur s'afficher. */
+const RETRY_AFTER = 20_000;
+/**
+ * Un écran chargé à la demande a disparu : recharger la page le rendra-t-il ? En ligne, oui, depuis le serveur ; hors
+ * ligne, seulement si la nouvelle version, qui a remplacé ses fichiers, est déjà sur l'appareil.
+ * @param {{ isOnline: boolean, status: UpdateStatus | null, reloadedAt: number, now?: number }} page `reloadedAt` : dernier
+ *   rechargement automatique.
+ */
+export const canReload = ({ isOnline, status, reloadedAt, now = Date.now() }) => (isOnline || status === 'ready') && now - reloadedAt >= RETRY_AFTER;
+
+/** Actions en cours qu'un rechargement ferait perdre. */
+const holds = new Set();
+
+/**
+ * Retient le rechargement automatique tant qu'une action est en cours : code attendu par e-mail, fichier en train
+ * d'être choisi, images en téléchargement… Toutes mettent l'app en arrière-plan sans panneau ouvert.
+ * @returns {() => void} À appeler à la fin de l'action.
+ */
+export function holdReload() {
+  const hold = {};
+  holds.add(hold);
+  return () => { holds.delete(hold); };
+}
+
+export const isHeld = () => holds.size > 0;
