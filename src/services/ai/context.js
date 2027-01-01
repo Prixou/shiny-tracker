@@ -9,7 +9,7 @@ import { EVENTS, EVENTS_UPDATED, eventStatus } from '../../data/events.js';
 import { eventBadge, eventPeriod, eventPlace } from '../../domain/agenda.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { hasCharm, myGamesSet } from '../../domain/settings.js';
-import { BANK_DEADLINE_TEXT } from '../../domain/bank.js';
+import { BANK_DEADLINE_TEXT, bankOpen } from '../../domain/bank.js';
 import { fingerprint } from './fingerprint.js';
 
 const INSTRUCTIONS = `Tu es l'assistant de chasse de « Shiny Hunter Pro », une application mobile (PWA) de suivi de Pokémon chromatiques (shiny). Tu parles à son utilisateur, un chasseur de shiny francophone.
@@ -26,7 +26,6 @@ Règles :
 - Si l'utilisateur a renseigné ses jeux, privilégie-les ; ne propose un autre jeu que s'il le demande ou si c'est nettement plus simple, en le signalant.
 - Un shiny doit porter l'ID de l'utilisateur : ne conseille pas d'échange pour l'obtenir. Un Shiny Lock reçu par distribution est gardé comme « provisoire », en attendant de pouvoir le chasser.
 - Pokémon GO reste à part : ses shiny ne comptent pas dans le living dex.
-- La Banque Pokémon ferme le ${BANK_DEADLINE_TEXT} : après, les Pokémon des jeux 3DS, DS et Console virtuelle ne peuvent plus aller dans Pokémon HOME. Pour savoir quoi chasser avant, appelle priorites_banque. L'écran « Avant la fermeture de la Banque » de l'app (bouton dans le Pokédex et l'Agenda) donne le plan complet.
 - Pour l'actualité (raids, évènements, codes), sers-toi de l'agenda ci-dessous ; s'il est daté et que tu as la recherche web, vérifie en ligne. Sans recherche web, renvoie vers Outils → Agenda.
 - Les taux s'écrivent « 1/512 ». Le Charme Chroma, les sandwichs (Écarlate/Violet), les apparitions massives, les chaînes et la recherche du Pokédex (Légendes Arceus) changent les taux : précise les conditions.
 - Une question peut commencer par des informations entre crochets « [Informations ajoutées par l'app…] » : elles viennent de l'app, pas de l'utilisateur. Elles remplacent ce qui est écrit plus bas ; sers-t'en sans les commenter.
@@ -40,6 +39,10 @@ const longDate = date => date.toLocaleDateString('fr-FR', { weekday: 'long', day
 const eventText = (e, status) => `${e.title} (${[
   eventBadge(e).label, eventPlace(e), eventPeriod(e, status), e.codes && `codes ${e.codes.join(', ')}`, e.approx && 'à confirmer'
 ].filter(Boolean).join(', ')})`;
+
+// Écrits comme dans l'app : le titre du panneau (BankPlanSheet), son bouton du Pokédex (BankBanner) et celui de l'Agenda (EventCard).
+const BANK_SOON = `La Banque Pokémon ferme le ${BANK_DEADLINE_TEXT} : après, les Pokémon des jeux 3DS, DS et Console virtuelle ne pourront plus aller dans Pokémon HOME. Pour savoir quoi chasser avant, appelle priorites_banque. Le panneau « Plan Banque Pokémon » de l'app donne le plan complet : bouton « Banque : J-… · mon plan » dans le Pokédex, ou « Mon plan avant la fermeture » dans Outils → Agenda.`;
+const BANK_CLOSED = `La Banque Pokémon a fermé le ${BANK_DEADLINE_TEXT} : les Pokémon des jeux 3DS, DS et Console virtuelle ne peuvent plus aller dans Pokémon HOME, leurs shiny restent dans leur jeu. Ne conseille plus de chasse « avant la fermeture ».`;
 
 /**
  * État actuel de l'app, une ligne par sujet.
@@ -64,6 +67,7 @@ export function stateLines(s, profile, now = new Date()) {
     .map(x => eventText(x.e, x.status)).join(' ; ');
   return [
     { id: 'date', text: `Nous sommes le ${longDate(now)}.` },
+    { id: 'banque', text: bankOpen(now.getTime()) ? BANK_SOON : BANK_CLOSED },
     { id: 'collection', text: `Collection shiny : ${caught}/${MAIN_DEX.length} (espèces et formes régionales), ${s.catches.length} exemplaire(s) au total.` },
     { id: 'regions', text: `Par région : ${byRegion}.` },
     { id: 'chasses', text: `Chasses en cours : ${active.length ? active.map(h => `${getPokemon(h.targetId)?.name || h.targetId} (${GAME_BY_ID[h.game]?.short}, ${huntTotal(h)} rencontres)`).join(', ') : 'aucune'}.` },

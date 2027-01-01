@@ -1,6 +1,6 @@
 // Ce que l'app peut préciser sur une option (pré-évolution à chasser, autres méthodes du jeu, rencontre au hasard, shiny
 // assuré…) : les outils le transmettent. Options écrites à la main, pour ne pas dépendre des données de lieux.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runTool } from '../../src/services/ai/tools/index.js';
 
 const fake = vi.hoisted(() => ({ ranked: [], all: [], sure: [] }));
@@ -33,7 +33,12 @@ const call = async (name, args, settings = {}) => {
   return { out, actions };
 };
 
-beforeEach(() => Object.assign(fake, { ranked: [VIA, MASUDA], all: [RANDOM, MASUDA], sure: [] }));
+beforeEach(() => {
+  Object.assign(fake, { ranked: [VIA, MASUDA], all: [RANDOM, MASUDA], sure: [] });
+  // Avant la fermeture de la Banque, quelle que soit la date du jour.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T19:00:00') });
+});
+afterEach(() => { vi.useRealTimers(); });
 
 describe('pré-évolution plus simple à chasser', () => {
   it('la carte la vise, et la réponse dit quoi en faire', async () => {

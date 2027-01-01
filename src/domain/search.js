@@ -87,3 +87,37 @@ export function searchPokemon(list, query) {
     .sort((a, b) => a.rank - b.rank)
     .map(r => r.p);
 }
+
+/**
+ * Lettres à changer, ajouter ou retirer pour passer d'un texte à l'autre.
+ * @param {string} a
+ * @param {string} b
+ */
+function distance(a, b) {
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    previous = row;
+  }
+  return previous[b.length];
+}
+
+/** Lettres fausses acceptées : deux, une seule dans un nom court (sinon, tout se ressemblerait). @param {string} name */
+const typosIn = name => (name.length > 5 ? 2 : name.length > 2 ? 1 : 0);
+
+/**
+ * Pokémon dont le nom, français ou anglais, ressemble à un nom mal écrit (« dracofeu ») : trois espèces au plus, les plus
+ * proches d'abord.
+ * @param {Pokemon[]} list
+ * @param {string} query
+ * @returns {Pokemon[]}
+ */
+export function closestNames(list, query) {
+  const q = normalize(query);
+  const close = list
+    .map(p => ({ p, gap: Math.min(distance(q, normalize(p.name)), distance(q, normalize(p.enName))) }))
+    .filter(c => c.gap <= typosIn(q))
+    .sort((a, b) => a.gap - b.gap);
+  return close.filter((c, i) => close.findIndex(o => o.p.id === c.p.id) === i).slice(0, 3).map(c => c.p);
+}

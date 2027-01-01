@@ -1,22 +1,24 @@
 // Outils de conseil de chasse : meilleures options, jeux, priorités avant la Banque.
+/** @import { Game } from '../../../data/games.js' */
+/** @import { Method } from '../../../data/methods.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
 /** @import { BankPriority } from '../../../domain/bank.js' */
 /** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
 import { gameMethods } from '../../../data/methods.js';
-import { oddsAt } from '../../../data/odds.js';
+import { charmAvailable, oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
 import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
-import { EXCLUSIVE_NOTES, bankDaysLeft, bankSteps, homeTransfer } from '../../../domain/bank.js';
+import { BANK_DEADLINE_SHORT, EXCLUSIVE_NOTES, bankDaysLeft, bankOpen, bankSteps, homeTransfer } from '../../../domain/bank.js';
 import { whyNoHunt } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 /** Autres méthodes d'un jeu citées à côté de la meilleure. */
@@ -38,7 +40,7 @@ function describeOption(o) {
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
     autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${optionLabel(x)} (${rateText(x)})`) : undefined,
-    charme_chroma_compte: !!o.cfg.charm,
+    charme_chroma_compte: charmCounts(o.cfg),
     transfert_home: homeTransfer(o.game)
   };
 }
@@ -93,6 +95,13 @@ export const meilleuresOptions = {
   }
 };
 
+/** Effet du Charme Chroma sur une méthode (rien à dire si le jeu n'en a pas). @param {Game} g @param {Method} m */
+function charmEffect(g, m) {
+  if (!g.charm) return undefined;
+  if (!charmAvailable(g.id, m.id)) return 'sans effet';
+  return charmAvailable(g.id, m.id, { gift: true }) ? 'compte' : 'compte, sauf pour un Pokémon offert (starter, cadeau, fossile)';
+}
+
 /** @type {Tool} */
 export const infosJeu = {
   name: 'infos_jeu',
@@ -114,6 +123,7 @@ export const infosJeu = {
       charme_chroma: g.charm ? `+${g.charm} tirage(s)` : 'non disponible',
       methodes: gameMethods(g.id).filter(m => m.id !== 'other').map(m => ({
         id: m.id, nom: m.name, taux_de_depart: fmtOdds(oddsAt({ game: g.id, method: m.id, charm: false, opts: {} }, 0)),
+        charme_chroma: charmEffect(g, m),
         masquee: hidden.has(m.id) || undefined
       })),
       conseil: g.tip || undefined,
@@ -131,6 +141,9 @@ export const prioritesBanque = {
     properties: { limite: { type: 'integer', description: 'Nombre maximum par catégorie (15 par défaut, 50 au plus)' } }
   },
   async run(args, { s }) {
+    if (!bankOpen()) {
+      return { fermee: true, message: `La Banque Pokémon a fermé le ${BANK_DEADLINE_SHORT} : il n'y a plus rien à chasser avant. Un shiny DS, 3DS ou Console virtuelle ne peut plus aller dans Pokémon HOME, il reste dans son jeu.` };
+    }
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();
     // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.

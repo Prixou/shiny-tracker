@@ -1,13 +1,31 @@
 // Modifications proposées par l'assistant : une carte « Appliquer » s'affiche, l'utilisateur décide.
+/** @import { PokemonList } from '../../../domain/types.js' */
 /** @import { Tool } from './types.js' */
 import { normalize } from '../../../lib/text.js';
 import { resolveOne } from './lookup.js';
+import { pick } from './resolve.js';
 
 const MAX_POKEMON = 200;
 // Un emoji en entier : drapeau, ou symbole suivi de sa couleur ou d'autres symboles liés (❤️‍🔥, 👨‍👩‍👧). Coupé, il deviendrait
 // illisible.
 const EMOJI = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*/u;
 const ACTIONS = ['ajouter_objectifs', 'retirer_objectifs', 'creer_liste', 'ajouter_a_liste', 'retirer_de_liste', 'pause_chasse'];
+
+/** La liste qui porte ce nom, à la casse et aux accents près. @param {string} name @param {PokemonList[]} lists */
+const listNamed = (name, lists) => lists.find(l => l.name === name) || lists.find(l => normalize(l.name) && normalize(l.name) === normalize(name));
+
+/**
+ * Liste citée par le modèle ; sans nom, la seule qui existe.
+ * @param {string} name
+ * @param {PokemonList[]} lists
+ * @returns {PokemonList}
+ */
+function resolveList(name, lists) {
+  if (!lists.length) throw new Error('L\'utilisateur n\'a aucune liste : utilise creer_liste.');
+  if (name) return listNamed(name, lists) || pick(name, lists.map(l => ({ item: l, id: l.name, label: l.emoji, names: [l.name] })), { unknown: 'Liste introuvable', vague: 'Liste à préciser' });
+  if (lists.length > 1) throw new Error(`Liste à préciser dans « liste » : ${lists.map(l => l.name).join(', ')}.`);
+  return lists[0];
+}
 
 /** @type {Tool} */
 export const proposerAction = {
@@ -30,12 +48,6 @@ export const proposerAction = {
     const pokemon = asked.map(q => resolveOne(String(q)));
     const keys = [...new Set(pokemon.map(p => p.key))];
     const listName = (args.liste || '').trim();
-    const findList = () => {
-      const n = normalize(listName);
-      const list = s.lists.find(l => normalize(l.name) === n) || s.lists.find(l => normalize(l.name).includes(n));
-      if (!list) throw new Error(`Liste introuvable : « ${listName} ». Listes existantes : ${s.lists.map(l => l.name).join(', ') || 'aucune'}.`);
-      return list;
-    };
     const needKeys = () => { if (!keys.length) throw new Error('Indique au moins un Pokémon dans « pokemon ».'); };
     let action;
     switch (args.action) {
@@ -47,19 +59,24 @@ export const proposerAction = {
       }
       case 'creer_liste': {
         if (!listName) throw new Error('Indique le nom de la liste dans « liste ».');
-        action = { kind: 'creer_liste', keys, name: listName.slice(0, 40), emoji: args.emoji?.match(EMOJI)?.[0] || '📌' };
+        const name = listName.slice(0, 40);
+        const twin = listNamed(name, s.lists);
+        if (twin) throw new Error(`La liste « ${twin.name} » existe déjà : utilise ajouter_a_liste, ou un autre nom.`);
+        action = { kind: 'creer_liste', keys, name, emoji: args.emoji?.match(EMOJI)?.[0] || '📌' };
         break;
       }
       case 'ajouter_a_liste':
       case 'retirer_de_liste': {
         needKeys();
-        const list = findList();
+        const list = resolveList(listName, s.lists);
         action = { kind: args.action, keys, listId: list.id, name: list.name, emoji: list.emoji };
         break;
       }
       case 'pause_chasse': {
         needKeys();
-        const hunt = s.hunts.find(h => h.status === 'active' && h.targetId === keys[0]);
+        // Plusieurs chasses du même Pokémon : celle dont le chronomètre tourne.
+        const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === keys[0]);
+        const hunt = hunts.find(h => h.startedAt) || hunts[0];
         if (!hunt) throw new Error('Aucune chasse en cours pour ce Pokémon.');
         if (!hunt.startedAt) return { deja_en_pause: true, message: 'Le chronomètre de cette chasse est déjà arrêté.' };
         action = { kind: 'pause_chasse', keys: [hunt.targetId], huntId: hunt.id };

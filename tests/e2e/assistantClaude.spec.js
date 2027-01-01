@@ -143,6 +143,20 @@ test('Capture dictée : rien n\'est écrit avant « Enregistrer », et « Annule
   }
 });
 
+test('Capture dictée avec son sandwich, ses KO et son sexe : la carte les montre, la capture les garde', async ({ page }) => {
+  await open(page);
+  await ask(page, 'J\'ai eu Gardevoir femelle après 75 KO dans une apparition massive de Violet, avec un sandwich Brillance');
+  await claude(page, 1, [['use', 'proposer_capture', { pokemon: 'Gardevoir', jeu: 'Violet', methode: 'apparition massive', reglages: ['sandwich Brillance'], rencontres: 75, sexe: 'femelle' }]]);
+  await claude(page, 2, [['say', 'Bravo !'], ['finish']]);
+  await expect(sheet(page).getByText('Gardevoir ♀')).toBeVisible();
+  await expect(sheet(page).getByText('Brillance Nv. 3 · Apparition massive')).toBeVisible();
+  const rate = (await sheet(page).getByText(/^75\sKO · 1\/\d+ · /).textContent()).match(/1\/(\d+)/)[1];
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(sheet(page).getByText('Capture enregistrée')).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('shp:catches') || '[]')[0]);
+  await expect.poll(saved).toMatchObject({ key: '282', gender: 'f', method: 'sv_wild', opts: { outbreak: true, sparkling: 3 }, count: 75, odds: Number(rate) });
+});
+
 test('Double appui sur « Appliquer » : la modification reste faite', async ({ page }) => {
   await open(page);
   await ask(page, 'Crée une liste avec Pikachu');
@@ -206,7 +220,7 @@ test('Cartes, sources et longue erreur : rien ne dépasse, tout se touche au pou
   const long = 'x'.repeat(150);
   const cards = [
     { type: 'hunt', key: '25', cfg: { game: 'xy', method: 'radar', opts: {}, charm: true }, confirmed: false, label: `Une phrase courte ${long}` },
-    { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', count: 312, date: '2026-10-08', timestamp: 1, nickname: 'W'.repeat(40) }, warnings: ['Vérifie le jeu : Violet.'], label: null },
+    { type: 'capture', key: '133', extra: { game: 'sv', method: 'sv_wild', opts: { sparkling: 3, outbreak: true, eventBoost: true }, odds: 1024, gender: 'f', count: 31200, date: '2026-10-08', timestamp: 1, nickname: 'W'.repeat(40) }, warnings: ['Vérifie le jeu : Violet.'], label: null },
     { type: 'capture', key: '133', extra: { game: 'sv', method: 'masuda', date: '', timestamp: 0 }, warnings: [], label: null, status: 'done' },
     { type: 'change', kind: 'creer_liste', keys: ['1', '4', '7', '25', '133', '150', '151', '152', '155', '158', '249'], name: 'M'.repeat(40), emoji: '🗼', label: null, status: 'undone' }
   ];

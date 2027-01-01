@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { resolveOne } from '../../src/services/ai/tools/lookup.js';
+import { resolveOne, resolveWithSex } from '../../src/services/ai/tools/lookup.js';
+import { resolveMethodOptions } from '../../src/services/ai/tools/methodOptions.js';
 import { resolveBall, resolveGame, resolveMethod, resolvePlatform, resolveRegion, resolveType, resolveVersion } from '../../src/services/ai/tools/resolve.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
-import { gameMethods } from '../../src/data/methods.js';
+import { METHOD_BY_ID, gameMethods, methodOptions } from '../../src/data/methods.js';
 import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../src/data/constants.js';
 import { POKEDEX } from '../../src/data/pokedex.js';
 
@@ -15,6 +16,11 @@ describe('assistant : Pokémon nommé', () => {
     ['Pikachu mâle', '25'], ['Pikachu ♂', '25'], ['Pikachu femelle', '25-f'], ['Nidoran mâle', '32'], ['Nidoran femelle', '29'], ['Paragruel mâle', '902'],
     ['Gardevoir femelle', '282'], ['male Gardevoir', '282'], ['charizard', '6'], ['#25', '25'], ['Raichu Alola', '26-alola'], ['Méga-Dracaufeu X', 'v-charizard-mega-x']
   ])('« %s »', (name, key) => expect(resolveOne(name).key).toBe(key));
+
+  it.each([
+    ['Pikachu', 'f', '25-f'], ['#25', 'f', '25-f'], ['25-f', 'f', '25-f'], ['25-f', 'm', '25'], ['Pikachu femelle', undefined, '25-f'], ['Pikachu', 'm', '25'],
+    ['Nidoran', 'f', '29'], ['Nidoran', 'm', '32'], ['Nidoran mâle', 'm', '32'], ['Gardevoir', 'f', '282'], ['Zarbi', 'f', '201'], ['Farfuret de Hisui', 'f', '215-hisui']
+  ])('« %s », sexe %s : la bonne fiche', (name, sex, key) => expect(resolveWithSex(name, sex).p.key).toBe(key));
 
   it('plusieurs Pokémon possibles : l\'erreur les cite avec leur clé, 6 au plus', () => {
     expect(() => resolveOne('Tauros de Paldea')).toThrow(/Pokémon à préciser : « Tauros de Paldea » peut être 128-paldea-aqua \(.+\), 128-paldea-blaze \(.+\), 128-paldea-combat \(.+\)\./);
@@ -92,6 +98,29 @@ describe('assistant : noms compris par les outils', () => {
     expect(() => resolveMethod('radar', GAME_BY_ID.usum)).toThrow(/n'existe pas dans USUL.*sos \(Appels à l'aide \(SOS\)\)/);
     expect(() => resolveMethod('chasse au trésor', xy)).toThrow(/Méthode inconnue.*friend_safari/);
     expect(() => resolveMethod('sauvage', GAME_BY_ID.rbj)).toThrow(/aucune méthode/i);
+  });
+
+  it('réglages d\'une méthode : chacun se retrouve par son libellé, dans tous les jeux', () => {
+    for (const g of GAMES) for (const m of gameMethods(g.id)) for (const o of methodOptions(g.id, m.id)) {
+      const values = o.type === 'toggle' ? [[true, '']] : o.values.filter(([v]) => v);
+      for (const [v, value] of values) for (const name of [o.label, o.short]) {
+        const said = `${name} ${value}`.trim();
+        expect(resolveMethodOptions([said, said.toLowerCase()], g, m), `${g.id} ${m.id} ${said}`).toEqual({ [o.id]: v });
+      }
+    }
+  });
+
+  it.each([
+    ['sv', 'sv_wild', 'sandwich Brillance', { sparkling: 3 }], ['sv', 'sv_wild', 'Brillance niveau 2', { sparkling: 2 }], ['za', 'za_wild', 'donut Brillance', { sparkling: 3 }],
+    ['oras', 'reset', 'fossile', { gift: true }], ['usum', 'wormhole', '5000 années-lumière', { distance: 5000 }], ['usum', 'wormhole', 'motif vif', { ring: 4 }],
+    ['pla', 'pla_mmo', 'recherche parfaite', { research: 3 }], ['za', 'za_bench', '3 Pokémon par cycle', { spawns: 3 }], ['oras', 'dexnav', 'niveau 200', { level: 200 }]
+  ])('réglage, %s %s : « %s »', (game, method, said, opts) => {
+    expect(resolveMethodOptions([said], GAME_BY_ID[game], METHOD_BY_ID[method])).toEqual(opts);
+  });
+
+  it('réglage dit dans le nom de la méthode ; le nom de la méthode seul n\'en ajoute aucun', () => {
+    expect(resolveMethodOptions([], GAME_BY_ID.sv, METHOD_BY_ID.sv_wild, 'apparition massive')).toEqual({ outbreak: true });
+    for (const g of GAMES) for (const m of gameMethods(g.id)) for (const said of [m.id, m.name, undefined]) expect(resolveMethodOptions([], g, m, said), `${g.id} ${said}`).toEqual({});
   });
 
   it('Ball du jeu d\'abord : Légendes Arceus a les siennes', () => {

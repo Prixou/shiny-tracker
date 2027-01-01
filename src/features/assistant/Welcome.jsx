@@ -1,7 +1,8 @@
 import { KeyRound, Sparkles } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { selectShinies } from '../../state/selectors.js';
-import { MAIN_DEX } from '../../data/pokedex.js';
+import { POKEDEX } from '../../data/pokedex.js';
+import { bankOpen } from '../../domain/bank.js';
 
 /** Premier écran : l'assistant n'a pas encore de clé. */
 export function Setup({ onConfigure }) {
@@ -19,17 +20,17 @@ export function Setup({ onConfigure }) {
 
 /** Conversation vide : ce qu'il sait faire et des questions toutes prêtes. */
 export function Suggestions({ onAsk, online }) {
-  // Premier objectif pas encore capturé.
+  // Premier objectif à chasser.
   const missingWish = useAppState(s => {
     const shinies = selectShinies(s);
-    return MAIN_DEX.find(p => s.wishlist[p.key] && !shinies[p.key])?.name;
+    return POKEDEX.find(p => s.wishlist[p.key] && !shinies[p.key] && !p.isShinyLocked)?.name;
   });
   const suggestions = [
     'Qu\'est-ce que je chasse ce soir\u00a0?',
-    'Quelles chasses 3DS faire en priorité avant la fermeture de la Banque Pokémon\u00a0?',
+    bankOpen() && 'Quelles chasses 3DS faire en priorité avant la fermeture de la Banque Pokémon\u00a0?',
     missingWish ? `Comment obtenir ${missingWish} shiny le plus facilement\u00a0?` : 'Quel est le shiny le plus facile qu\'il me manque\u00a0?',
     'Fais le point sur mes chasses en cours.'
-  ];
+  ].filter(Boolean);
   return (
     <div className="space-y-4 py-2">
       <p className="text-sm text-slate-400">Demande-moi quoi chasser, où trouver un shiny, ou fais le point sur ta collection. Je peux aussi préparer une chasse que tu lances d'un geste, ou une capture à enregistrer&nbsp;: «&nbsp;J'ai eu Évoli en 312 œufs dans Violet&nbsp;».</p>

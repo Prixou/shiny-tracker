@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react';
-import { activeModel, claudeChoices } from '../../services/ai/config.js';
+import { activeModel, claudeChoices, modelName } from '../../services/ai/config.js';
 import { Field, Toggle } from '../../ui/index.js';
 
 /** Modèle qui répond (et recherche web avec Claude). */
@@ -12,7 +12,7 @@ export default function ModelPicker({ cfg, onChange }) {
     return (
       <Field label="Modèle" hint="Flash-Lite&nbsp;: environ 500 requêtes gratuites par jour. Flash&nbsp;: plus fin mais une vingtaine seulement. Une question peut compter plusieurs requêtes quand l'assistant consulte l'app.">
         <select className="input" value={model} onChange={e => choose(e.target.value)}>
-          {!models.some(m => m.id === model) && <option value={model}>{model}</option>}
+          {!models.some(m => m.id === model) && <option value={model}>{modelName(cfg)}</option>}
           {models.map(m => <option key={m.id} value={m.id}>{m.name}{m.preview ? ' (préversion)' : ''}</option>)}
         </select>
       </Field>

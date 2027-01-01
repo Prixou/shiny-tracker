@@ -1,15 +1,18 @@
 // « J'ai eu Évoli en 312 œufs » : l'assistant prépare la capture, une carte l'enregistre d'un geste.
 /** @import { Tool } from './types.js' */
 import { isAvailableIn } from '../../../data/pokedex.js';
-import { isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID } from '../../../data/methods.js';
+import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
+import { METHOD_BY_ID, activeOptions } from '../../../data/methods.js';
+import { isDynamic, oddsContext } from '../../../data/odds.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
+import { countedOdds, sameOdds } from '../../../domain/catchOrigin.js';
 import { huntTotal } from '../../../domain/hunt.js';
 import { huntMethodIn } from '../../../domain/newHunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
-import { countOf, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
+import { countOf, fmtOdds, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
-import { resolveOne } from './lookup.js';
+import { resolveWithSex, splitSex } from './lookup.js';
+import { resolveMethodOptions } from './methodOptions.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
 
 /** Date dictée (aujourd'hui par défaut), avec l'horodatage qui classe la capture. */
@@ -23,6 +26,15 @@ function readDate(value) {
   return { date: text, timestamp };
 }
 
+/** Nombre entier dicté (0 : non précisé). */
+function readNumber(name, value) {
+  const n = Math.round(Number(value) || 0);
+  if (n < 0) throw new Error(`Argument « ${name} » : nombre positif attendu.`);
+  return n;
+}
+
+const SEXES = { m: 'mâle', f: 'femelle' };
+
 /** @type {Tool} */
 export const proposerCapture = {
   name: 'proposer_capture',
@@ -33,7 +45,10 @@ export const proposerCapture = {
       pokemon: { type: 'string', description: 'Clé interne ou nom' },
       jeu: { type: 'string', description: 'Jeu (identifiant ou nom)' },
       methode: { type: 'string', description: 'Méthode de chasse (identifiant ou nom), « distribution » pour un cadeau reçu, « autre » si aucune ne convient' },
-      rencontres: { type: 'integer', description: 'Nombre de rencontres, d\'œufs ou de resets' },
+      reglages: { type: 'array', items: { type: 'string' }, description: 'Réglages de la méthode qu\'il a dits, un par élément : « Apparition massive », « Brillance Nv. 3 » (sandwich ou donut), « Parfum », « Cadeau » (starter, fossile), « Recherche Parfaite »… Le Charme Chroma est déjà compté d\'après « Mes jeux »' },
+      rencontres: { type: 'integer', description: 'Nombre de rencontres, d\'œufs, de resets ou de KO' },
+      taux: { type: 'integer', description: 'Taux, seulement s\'il le donne lui-même : 512 pour « 1/512 » (sinon, l\'app le calcule)' },
+      sexe: { type: 'string', enum: Object.values(SEXES), description: 'Sexe du Pokémon' },
       ball: { type: 'string', description: 'Nom français de la Ball' },
       date: { type: 'string', description: 'Date AAAA-MM-JJ, ou « inconnue » (aujourd\'hui par défaut)' },
       surnom: { type: 'string', description: 'Surnom du Pokémon' }
@@ -41,17 +56,25 @@ export const proposerCapture = {
     required: ['pokemon']
   },
   async run(args, { s, onAction }) {
-    const p = resolveOne(args.pokemon);
+    const { p, sex } = resolveWithSex(args.pokemon, splitSex(args.sexe).sex);
     const g = resolveGame(args.jeu || s.settings.defaultGame || 'sv');
     const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id
       : huntMethodIn(p, g.id, { data: await loadEncounters().catch(() => null), settings: s.settings });
-    const count = Math.round(Number(args.rencontres) || 0);
-    if (count < 0) throw new Error('Argument « rencontres » : nombre positif attendu.');
+    const opts = resolveMethodOptions(args.reglages || [], g, METHOD_BY_ID[method], args.methode);
+    const count = readNumber('rencontres', args.rencontres);
+    const auto = countedOdds({ game: g.id, method, opts, count }, s.settings);
+    const rate = readNumber('taux', args.taux);
+    const odds = rate || auto.odds;
     const gift = method === 'event';
     const provisional = gift && isProvisionalGift(p, g.id);
     const extra = {
       game: g.id,
       method,
+      opts,
+      odds,
+      ...(sameOdds(odds, auto.odds) ? { luck: auto.luck } : { customOdds: odds }),
+      // « Pikachu ♀ » : la fiche dit déjà le sexe.
+      ...(sex && !/[♀♂]/.test(p.name) ? { gender: sex } : {}),
       ...(provisional ? { provisional } : {}),
       ...readDate(args.date),
       ...(count ? { count } : {}),
@@ -59,14 +82,22 @@ export const proposerCapture = {
       ...(args.surnom?.trim() ? { nickname: args.surnom.trim().slice(0, 40) } : {})
     };
 
-    const hunt = s.hunts.find(h => h.status === 'active' && h.targetId === p.key);
+    const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === p.key);
+    const hunt = hunts.find(h => h.game === g.id) || hunts[0];
     const warnings = [];
     if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
     if (extra.date && s.catches.some(c => c.key === p.key && c.game === g.id && c.date === extra.date)) {
       warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
     }
-    if (hunt) warnings.push(`Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`);
+    if (hunt) {
+      warnings.push(hunt.game === g.id
+        ? `Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`
+        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${countOf(huntTotal(hunt))}) : vérifie le jeu.`);
+    }
+    if ((args.methode || args.reglages?.length) && !count && !rate && isDynamic(oddsContext(extra))) {
+      warnings.push('Sans compteur (chaîne, KO), c\'est le taux de départ qui est noté.');
+    }
 
     onAction({ type: 'capture', key: p.key, extra, warnings, label: null });
     const missing = Object.entries({ jeu: args.jeu, methode: args.methode, rencontres: args.rencontres, ball: args.ball, date: args.date }).filter(([, v]) => v == null || v === '').map(([k]) => k);
@@ -75,6 +106,9 @@ export const proposerCapture = {
       pokemon: p.name,
       jeu: g.short,
       methode: METHOD_BY_ID[method]?.name,
+      reglages: activeOptions(extra).join(', ') || undefined,
+      taux: gift ? undefined : fmtOdds(odds),
+      sexe: SEXES[sex],
       rencontres: count || null,
       date: extra.date || 'inconnue',
       provisoire: provisional || undefined,

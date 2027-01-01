@@ -50,6 +50,17 @@ function trimAddress(address) {
   return address.slice(0, end);
 }
 
+/** Adresse telle qu'on la lit : « www.pokepedia.fr/Évoli », pas « …/%C3%89voli ». @param {URL} url */
+function readable(url) {
+  let text = url.href;
+  try {
+    const decoded = decodeURI(text);
+    // Un caractère invisible ou qui inverse le sens de lecture reste encodé : l'adresse affichée ne doit pas tromper.
+    if (!/[\p{C}\u2028\u2029]/u.test(decoded)) text = decoded;
+  } catch { /* « %E9 » et autres codes invalides : tels quels */ }
+  return text.replace(/^https:\/\/([^/@]*@)?/, '').replace(/\/$/, '');
+}
+
 /**
  * @param {string} text
  * @param {boolean} [inLink] Texte d'un lien : une adresse n'y devient pas un second lien.
@@ -81,7 +92,7 @@ function parseInline(text, inLink = false) {
     } else {
       const kept = trimAddress(all);
       const url = inLink ? null : safeUrl(kept);
-      if (url) parts.push({ type: 'link', url: url.href, parts: [{ type: 'text', text: url.href.replace(/^https:\/\/([^/@]*@)?/, '').replace(/\/$/, '') }] });
+      if (url) parts.push({ type: 'link', url: url.href, parts: [{ type: 'text', text: readable(url) }] });
       else plain(kept);
       re.lastIndex = m.index + kept.length;
     }
@@ -98,7 +109,7 @@ const LIST_ITEM = /^(?:[-*•+]|(\d{1,3})[.)])(?:\s+(.*))?$/;
 const TITLE = /^#{1,6}\s+(.*?)\s*#*$/;
 const QUOTE = /^(?:>\s?)+(.*)$/;
 const FENCE = /^(```+|~~~+)/;
-const TABLE_RULE = /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/;
+const TABLE_RULE = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
 const indentOf = line => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
 const cells = line => line.trim().replace(/\\\|/g, '\0').replace(/^\||\|$/g, '').split('|').map(c => parseInline(c.replace(/\0/g, '|').trim()));

@@ -5,7 +5,7 @@ import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { REGION_BY_ID, TYPE_BY_ID } from '../../../data/constants.js';
 import { huntTotal, huntOdds, huntChance, huntElapsed } from '../../../domain/hunt.js';
-import { searchPokemon } from '../../../domain/search.js';
+import { closestNames, searchPokemon } from '../../../domain/search.js';
 import { normalize } from '../../../lib/text.js';
 import { countOf, fmtOdds, formatDuration } from '../../../lib/format.js';
 
@@ -63,6 +63,14 @@ export const findPokemon = (query, { all = false } = {}) => look(query, all ? PO
 
 /** Pokémon cités au plus quand un nom peut en désigner plusieurs. */
 const MAX_CITED = 6;
+/** @param {Pokemon[]} list */
+const cite = list => list.map(p => `${p.key} (${p.name})`).join(', ');
+
+/** Que faire d'un nom que l'app ne connaît pas. @param {string} query */
+export function adviseName(query) {
+  const close = closestNames(POKEDEX, splitSex(query).name);
+  return close.length ? `Noms proches : ${cite(close)}.` : 'Essaie son nom anglais, son numéro ou le début de son nom.';
+}
 
 /**
  * Un seul Pokémon, ou une erreur explicite pour le modèle : introuvable, ou plusieurs à départager.
@@ -71,11 +79,25 @@ const MAX_CITED = 6;
  */
 export function resolveOne(query) {
   const { found, sure } = look(query, POKEDEX);
-  if (!found.length) throw new Error(`Pokémon introuvable : « ${query} ». Utilise chercher_pokemon pour trouver la bonne clé.`);
+  if (!found.length) throw new Error(`Pokémon introuvable : « ${query} ». ${adviseName(query)}`);
   if (sure || found.length === 1) return found[0];
-  const cited = found.slice(0, MAX_CITED).map(p => `${p.key} (${p.name})`).join(', ');
   const others = found.length > MAX_CITED ? ` et ${countOf(found.length - MAX_CITED, 'autres')}` : '';
-  throw new Error(`Pokémon à préciser : « ${query} » peut être ${cited}${others}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
+  throw new Error(`Pokémon à préciser : « ${query} » peut être ${cite(found.slice(0, MAX_CITED))}${others}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
+}
+
+/**
+ * Pokémon et son sexe, dit dans le nom ou à part. La femelle a parfois sa fiche : « Pikachu », femelle, est « 25-f ».
+ * @param {string} query
+ * @param {'m' | 'f'} [said]
+ * @returns {{ p: Pokemon, sex: 'm' | 'f' | undefined }}
+ */
+export function resolveWithSex(query, said) {
+  const sex = said || splitSex(query).sex;
+  // « Nidoran » : seul le sexe dit lequel des deux.
+  const vague = said && look(query, POKEDEX).found.length > 1;
+  const p = resolveOne(vague ? `${query} ${said === 'f' ? '♀' : '♂'}` : query);
+  const own = sex === 'f' ? `${p.key}-f` : sex === 'm' && p.variantKind === 'gender' ? p.baseId : p.key;
+  return { p: getPokemon(own) || p, sex };
 }
 
 /** Fiche courte d'un Pokémon, avec l'état de la collection. */

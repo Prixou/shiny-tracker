@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/tools/index.js';
 import { buildContext } from '../../src/services/ai/context.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
@@ -6,13 +6,19 @@ import { GUIDES } from '../../src/data/guides.js';
 import { oddsAt } from '../../src/data/odds.js';
 import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
+import { BANK_DEADLINE } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
+import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
 import { bestOptionsPrefs } from '../../src/domain/settings.js';
 import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
-const NOW = Date.now();
+// Avant la fermeture de la Banque, quelle que soit la date du jour.
+const NOW = new Date('2026-12-10T19:00:00').getTime();
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: NOW }); });
+afterEach(() => { vi.useRealTimers(); });
+
 const store = (patch = {}) => ({
   shinies: { 25: { key: '25' } },
   catchesByKey: { 25: [{}, {}] },
@@ -50,6 +56,15 @@ describe('outils de l\'assistant', () => {
     expect(findPokemon('Lillipup')[0].key).toBe('506');
     expect(findPokemon('#448')[0].key).toBe('448');
     expect(findPokemon('goupix d\'alola', { all: true })[0].key).toBe('37-alola');
+  });
+
+  it('nom mal écrit : les plus proches, sinon une autre façon de chercher', async () => {
+    const message = async nom => (await call('chercher_pokemon', { nom })).out.message;
+    expect(await message('pikatchu')).toMatch(/Noms proches : 25 \(Pikachu\)\.$/);
+    expect(await message('dracofeu femelle')).toMatch(/Noms proches : 6 \(Dracaufeu\)\.$/);
+    for (const nom of ['Digimon', '9999']) expect(await message(nom)).toMatch(/nom anglais, son numéro/);
+    // Les autres outils aident autant : pas de recherche de plus.
+    await expect(call('meilleures_options', { pokemon: 'dracofeu' })).rejects.toThrow(/introuvable.*Noms proches : 6 \(Dracaufeu\)/);
   });
 
   it('chercher_pokemon indique la collection', async () => {
@@ -92,6 +107,40 @@ describe('outils de l\'assistant', () => {
     expect(pause.actions[0]).toMatchObject({ kind: 'pause_chasse', huntId: 'h1' });
   });
 
+  it('pause_chasse : deux chasses du même Pokémon, celle dont le chronomètre tourne', async () => {
+    const [running] = store().hunts;
+    const stopped = { ...running, id: 'h2', startedAt: null };
+    const pause = hunts => call('proposer_action', { action: 'pause_chasse', pokemon: ['Ponchiot'] }, store({ hunts }));
+    for (const hunts of [[stopped, running], [running, stopped]]) expect((await pause(hunts)).actions[0]).toMatchObject({ huntId: 'h1' });
+    expect((await pause([stopped])).out).toMatchObject({ deja_en_pause: true });
+    await expect(pause([{ ...running, status: 'done' }])).rejects.toThrow(/Aucune chasse en cours/);
+  });
+
+  describe('proposer_action : quelle liste', () => {
+    const lists = [['l1', 'À faire en ROSA', '🌋'], ['l2', 'À faire en Z-A', '🗼'], ['l3', '⭐', '📌']].map(([id, name, emoji]) => ({ id, name, emoji, keys: {} }));
+    const propose = (action, liste, own = lists) => call('proposer_action', { action, pokemon: ['Ponchiot'], ...(liste === undefined ? {} : { liste }) }, store({ lists: own }));
+
+    it('sans nom : la seule liste, sinon une erreur qui les cite', async () => {
+      expect((await propose('ajouter_a_liste', undefined, lists.slice(0, 1))).actions[0]).toMatchObject({ listId: 'l1' });
+      for (const action of ['ajouter_a_liste', 'retirer_de_liste']) for (const none of [undefined, ' ']) {
+        await expect(propose(action, none)).rejects.toThrow(/Liste à préciser.*À faire en ROSA, À faire en Z-A/);
+      }
+      await expect(propose('ajouter_a_liste', undefined, [])).rejects.toThrow(/aucune liste.*creer_liste/);
+    });
+
+    it('nom exact d\'abord, sinon le seul qui ressemble', async () => {
+      for (const [name, id] of [['a faire en z-a', 'l2'], ['rosa', 'l1'], ['🗼 À faire en Z-A (3)', 'l2'], ['⭐', 'l3']]) expect((await propose('ajouter_a_liste', name)).actions[0].listId, name).toBe(id);
+      await expect(propose('ajouter_a_liste', 'À faire')).rejects.toThrow(/Liste à préciser : « À faire » peut être À faire en ROSA.*À faire en Z-A/);
+      // Un emoji n'est pas un nom : il ne désigne pas la première liste venue.
+      await expect(propose('ajouter_a_liste', '🎁')).rejects.toThrow(/Liste introuvable/);
+    });
+
+    it('créer une liste qui existe : refusé, pas de doublon', async () => {
+      for (const name of ['À faire en Z-A', 'a faire en z-a', '⭐']) await expect(propose('creer_liste', name)).rejects.toThrow(/existe déjà.*ajouter_a_liste/);
+      for (const name of ['À faire', '🎁']) expect((await propose('creer_liste', name)).actions[0]).toMatchObject({ kind: 'creer_liste', name });
+    });
+  });
+
   it('meilleures_options dit comment obtenir un shiny qui ne se chasse pas', async () => {
     const { out } = await call('meilleures_options', { pokemon: 'Manaphy' });
     expect(out.a_savoir).toMatch(/Offert shiny par Pokémon HOME/);
@@ -121,6 +170,14 @@ describe('outils de l\'assistant', () => {
     expect(out.seulement_ds_3ds.total).toBeGreaterThan(0);
   });
 
+  it('priorites_banque après la fermeture : plus aucune chasse « avant », et la réponse le dit', async () => {
+    vi.setSystemTime(BANK_DEADLINE - 1000);
+    expect((await call('priorites_banque', { limite: 1 })).out).not.toHaveProperty('fermee');
+    vi.setSystemTime(BANK_DEADLINE);
+    const { out } = await call('priorites_banque', { limite: 1 });
+    expect(out).toEqual({ fermee: true, message: expect.stringMatching(/a fermé le 25 février 2027/) });
+  });
+
   it('valident les arguments', async () => {
     await expect(call('infos_jeu', { jeu: 'pokemon-z' })).rejects.toThrow(/Jeu inconnu/);
     await expect(call('pokemon_manquants', { limite: 'beaucoup' })).rejects.toThrow(/integer/);
@@ -139,6 +196,43 @@ describe('outils de l\'assistant', () => {
     // Aucun manquant : le modèle sait si tout est capturé ou si rien ne correspond.
     const none = await call('pokemon_manquants', { region: 'paldea', jeu: 'xy' });
     expect(none.out).toMatchObject({ total_manquants: 0, total_correspondants: 0 });
+  });
+
+  it('pokemon_manquants : tous les objectifs de l\'onglet, variantes comprises', async () => {
+    const keys = ['6', '26-alola', '3-f', 'v-charizard-mega-x'];
+    const s = store({ wishlist: Object.fromEntries(['25', ...keys].map(k => [k, true])) });
+    const { out } = await call('pokemon_manquants', { objectifs_seulement: true }, s);
+    expect(out.pokemon.map(p => p.cle).sort()).toEqual([...keys].sort());
+    expect(out).toMatchObject({ total_correspondants: 5, total_manquants: 4 });
+    // Sans ce filtre, les variantes ne comptent pas comme des manquants.
+    expect((await call('pokemon_manquants', { limite: 100 }, s)).out.pokemon.every(p => MAIN_DEX.some(x => x.key === p.cle))).toBe(true);
+  });
+
+  it('pokemon_manquants : les Shiny Lock partout sont signalés', async () => {
+    const { out } = await call('pokemon_manquants', { region: 'Kalos', limite: 100 });
+    const locked = MAIN_DEX.filter(p => p.region === 'kalos' && p.isShinyLocked).map(p => p.key);
+    expect(locked).toContain('721');
+    expect(out.pokemon.filter(p => p.shiny_lock_partout).map(p => p.cle)).toEqual(locked);
+    expect(out.dont_shiny_lock_partout).toBe(locked.length);
+  });
+
+  it('Charme Chroma : annoncé compté seulement si le taux change avec lui', async () => {
+    const s = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] } });
+    for (const [pokemon, jeu, methode] of [['Cobaltium', 'swsh', 'reset'], ['Type:0', 'usum'], ['Évoli', 'sv', 'masuda'], ['Lugia', 'usum', 'reset']]) {
+      const { out, actions } = await call('proposer_chasse', { pokemon, jeu, ...(methode && { methode }) }, s);
+      const { cfg } = actions[0];
+      expect(out.charme_chroma_compte, `${pokemon} ${jeu}`).toBe(oddsAt(cfg) !== oddsAt({ ...cfg, charm: false }));
+    }
+    const options = (await call('meilleures_options', { pokemon: 'Type:0' }, s)).out.options;
+    expect(options.find(o => o.jeu_id === 'usum')).toMatchObject({ methode_id: 'reset', taux: '1/4096', charme_chroma_compte: false });
+  });
+
+  it('infos_jeu : les méthodes où le Charme Chroma n\'agit pas', async () => {
+    const effects = async jeu => Object.fromEntries((await call('infos_jeu', { jeu })).out.methodes.map(m => [m.id, m.charme_chroma]));
+    expect(await effects('swsh')).toMatchObject({ masuda: 'compte', dynamax: 'compte', reset: 'sans effet' });
+    expect(await effects('bdsp')).toMatchObject({ masuda: 'compte', radar: 'sans effet' });
+    expect((await effects('usum')).reset).toMatch(/sauf pour un Pokémon offert/);
+    expect(Object.values(await effects('hgss')).filter(Boolean)).toEqual([]);
   });
 
   it('infos_jeu comprend les noms et signale les méthodes masquées', async () => {
@@ -410,6 +504,67 @@ describe('outils de l\'assistant', () => {
       expect(unknown.actions[0].extra).toMatchObject({ date: '', timestamp: 0 });
     });
 
+    describe('réglages, taux et sexe dits', () => {
+      const settings = { charm: true, myGames: [], charmGames: {}, hiddenMethods: [] };
+      const capture = args => call('proposer_capture', { pokemon: 'Évoli', jeu: 'Violet', ...args }, store({ settings }));
+      const rate = (cfg, chain) => Math.round(oddsAt({ charm: true, ...cfg }, chain));
+
+      it('sandwich et apparition massive : enregistrés, au taux du nombre de KO', async () => {
+        const cfg = { game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } };
+        const { out, actions } = await capture({ methode: 'apparition massive', reglages: ['sandwich Brillance'], rencontres: 75 });
+        expect(actions[0]).toMatchObject({ extra: { ...cfg, count: 75, odds: rate(cfg, 75) }, warnings: [] });
+        expect(actions[0].extra).not.toHaveProperty('customOdds');
+        expect(out).toMatchObject({ reglages: 'Brillance Nv. 3, Apparition massive', taux: `1/${rate(cfg, 75)}` });
+        // Compteur non dit : le taux de départ, et la carte le signale.
+        const start = await capture({ methode: 'apparition massive', reglages: ['Brillance Nv. 3'] });
+        expect(start.actions[0]).toMatchObject({ extra: { odds: rate(cfg, 0) }, warnings: [expect.stringMatching(/taux de départ/)] });
+        expect(rate(cfg, 0)).toBeGreaterThan(rate(cfg, 75));
+      });
+
+      it('chaîne : le taux et la chance d\'une chasse terminée au même compteur', async () => {
+        for (const [methode, args] of [['radar', { jeu: 'xy', rencontres: 40 }], ['sv_wild', { reglages: ['apparition massive'], rencontres: 75 }], ['masuda', { rencontres: 312 }]]) {
+          const { extra } = (await capture({ methode, ...args })).actions[0];
+          const hunt = createHunt({ targetId: '133', game: extra.game, method: methode, opts: extra.opts, charm: true, count: extra.count });
+          expect(extra, methode).toMatchObject({ odds: Math.round(huntOdds(hunt)), luck: huntLuck(hunt) });
+        }
+      });
+
+      it('starter : le Charme Chroma ne compte pas', async () => {
+        const { actions } = await capture({ pokemon: 'Poussifeu', jeu: 'ROSA', methode: 'Soft Reset', reglages: ['starter'], rencontres: 2000 });
+        expect(actions[0].extra).toMatchObject({ opts: { gift: true }, odds: 4096 });
+      });
+
+      it('taux dit : gardé, et marqué « saisi à la main » s\'il diffère du calcul', async () => {
+        const own = await capture({ methode: 'masuda', taux: 1000, rencontres: 312 });
+        expect(own.actions[0].extra).toMatchObject({ odds: 1000, customOdds: 1000 });
+        expect(own.actions[0].extra).not.toHaveProperty('luck'); // calculée avec ce taux : 312 / 1000
+        expect(own.out.taux).toBe('1/1000');
+        const same = await capture({ methode: 'masuda', taux: rate({ game: 'sv', method: 'masuda' }) });
+        expect(same.actions[0].extra).not.toHaveProperty('customOdds');
+        await expect(capture({ taux: -5 })).rejects.toThrow(/« taux ».*positif/);
+      });
+
+      it('sexe : la fiche de la femelle quand elle existe, sinon noté sur l\'exemplaire', async () => {
+        for (const args of [{ pokemon: 'Pikachu', sexe: 'femelle' }, { pokemon: '25', sexe: 'femelle' }, { pokemon: 'Pikachu femelle' }]) {
+          const { out, actions } = await capture(args);
+          expect(actions[0].key).toBe('25-f');
+          expect(actions[0].extra).not.toHaveProperty('gender');
+          expect(out).toMatchObject({ pokemon: 'Pikachu ♀', sexe: 'femelle' });
+        }
+        for (const args of [{ pokemon: 'Gardevoir', sexe: 'femelle' }, { pokemon: 'Gardevoir femelle' }]) {
+          expect((await capture(args)).actions[0]).toMatchObject({ key: '282', extra: { gender: 'f' } });
+        }
+        expect((await capture({ pokemon: 'Pikachu', sexe: 'mâle' })).actions[0]).toMatchObject({ key: '25', extra: { gender: 'm' } });
+        expect((await capture({ pokemon: 'Nidoran', sexe: 'mâle' })).actions[0].key).toBe('32');
+        expect((await capture({})).actions[0].extra).not.toHaveProperty('gender');
+      });
+
+      it('réglage inconnu : refusé, avec ceux de la méthode', async () => {
+        await expect(capture({ methode: 'sandwich', reglages: ['Rencontre Nv. 2'] })).rejects.toThrow(/Réglage inconnu : « Rencontre Nv\. 2 ».*Brillance Nv\. 3.*Apparition massive/);
+        await expect(capture({ methode: 'masuda', reglages: ['Brillance Nv. 3'] })).rejects.toThrow(/Méthode Masuda.*aucun réglage/);
+      });
+    });
+
     it('sans méthode : la même que « Nouvelle chasse », possible pour ce Pokémon', async () => {
       const method = async (pokemon, jeu) => (await call('proposer_capture', { pokemon, jeu })).actions[0].extra.method;
       expect(await method('Évoli', 'Épée')).toBe('masuda');
@@ -443,6 +598,16 @@ describe('outils de l\'assistant', () => {
       const hunt = await call('proposer_capture', { pokemon: 'Ponchiot', jeu: 'bw' });
       expect(hunt.actions[0].warnings[0]).toMatch(/Shiny trouvé/);
       expect(hunt.out.alertes).toEqual(hunt.actions[0].warnings);
+    });
+
+    it('chasse en cours dans un autre jeu : l\'alerte nomme ce jeu, sans renvoyer vers son bouton', async () => {
+      const [hunt] = store().hunts;
+      const warnings = async (hunts, jeu) => (await call('proposer_capture', { pokemon: 'Ponchiot', jeu }, store({ hunts }))).actions[0].warnings;
+      expect(await warnings([hunt], 'xy')).toEqual([`Ta chasse en cours pour Ponchiot est dans ${GAME_BY_ID.bw.short} (40 rencontres) : vérifie le jeu.`]);
+      // Une chasse dans chaque jeu : c'est celle du jeu dit qui compte.
+      const both = [hunt, { ...hunt, id: 'h2', game: 'xy', count: 7 }];
+      expect(await warnings(both, 'xy')).toEqual([expect.stringMatching(/^Une chasse est en cours pour Ponchiot \(7 rencontres\).*Shiny trouvé/)]);
+      expect(await warnings([{ ...hunt, status: 'done' }], 'xy')).toEqual([]);
     });
 
     it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {

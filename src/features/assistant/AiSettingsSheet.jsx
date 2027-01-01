@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, Eye, EyeOff, ExternalLink, CheckCircle2, Trash2, ShieldCheck, Loader2 } from 'lucide-react';
-import { PROVIDERS } from '../../services/ai/config.js';
+import { PROVIDERS, readApiKey } from '../../services/ai/config.js';
 import { Sheet, Segmented, Field } from '../../ui/index.js';
 import ModelPicker from './ModelPicker.jsx';
 import { useAiKey } from './useAiKey.js';
@@ -28,7 +28,8 @@ export default function AiSettingsSheet({ open, onClose, cfg, onChange }) {
   const saveProfile = () => {
     if ((cfg.profile || '') !== profile) onChange({ profile });
   };
-  const verified = savedKey && savedKey === draft.trim();
+  const { key } = readApiKey(draft);
+  const verified = savedKey && savedKey === key;
 
   return (
     <Sheet open={open} onClose={() => { saveProfile(); onClose(); }} title="Réglages de l'assistant" icon={<KeyRound className="w-5 h-5" />}>
@@ -63,12 +64,13 @@ export default function AiSettingsSheet({ open, onClose, cfg, onChange }) {
             </button>
           </div>
         </Field>
-        <button className="btn-primary w-full" onClick={() => verify(draft)} disabled={!draft.trim() || checking}>
+        <button className="btn-primary w-full" onClick={() => verify(draft)} disabled={!key || checking}>
           {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : verified ? <CheckCircle2 className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
           {checking ? 'Vérification…' : verified ? 'Clé enregistrée · revérifier' : 'Vérifier et enregistrer'}
         </button>
 
         <ModelPicker cfg={cfg} onChange={onChange} />
+        <p className="text-xs text-slate-400 leading-relaxed -mt-2">Changer de fournisseur{cfg.provider === 'claude' ? ', de modèle ou de recherche web' : ' ou de modèle'} ouvre une nouvelle conversation à ta prochaine question.</p>
 
         <Field label="Ce que l'assistant doit savoir sur toi" hint="Pris en compte dès ta prochaine question.">
           <textarea className="input py-3 min-h-28 resize-y" value={profile} onChange={e => setProfile(e.target.value)} onBlur={saveProfile} maxLength={600}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { claudeChoices, CLAUDE_MODELS, modelName, PROVIDERS } from '../../src/services/ai/config.js';
+import { claudeChoices, CLAUDE_MODELS, modelName, PROVIDERS, readApiKey } from '../../src/services/ai/config.js';
 import { claudeUsage, describeUsage } from '../../src/services/ai/usage.js';
 
 const cfg = (patch = {}) => ({ provider: 'claude', keys: {}, models: {}, ...patch });
@@ -23,7 +23,6 @@ describe('assistant : modèles Claude proposés', () => {
     expect(modelName(cfg({ claudeModels: API, models: { claude: 'claude-opus-9' } }))).toBe('Claude Opus 9');
     // Modèle inconnu de la liste et de l'app : gardé, sous son identifiant.
     expect(claudeChoices(cfg({ claudeModels: API, models: { claude: 'claude-perso' } })).map(m => m.name)).toContain('claude-perso');
-    expect(modelName(cfg({ provider: 'gemini', models: { gemini: 'gemini-flash-lite-latest' } }))).toBe('gemini-flash-lite-latest');
   });
 
   it('le plus récent de chaque famille ; un ancien choix garde son nom et le dit, même inconnu de l\'app', () => {
@@ -35,8 +34,30 @@ describe('assistant : modèles Claude proposés', () => {
     expect(modelName(old)).toBe('Claude Opus 9');
   });
 
+  it('Gemini : un nom lisible, celui de l\'API dès que la liste est lue', () => {
+    const gemini = patch => modelName(cfg({ provider: 'gemini', ...patch }));
+    const { defaultModel } = PROVIDERS.gemini;
+    expect(gemini()).toBe('Gemini Flash-Lite');
+    expect(gemini({ models: { gemini: defaultModel }, geminiModels: [{ id: 'autre', name: 'Autre' }] })).toBe('Gemini Flash-Lite');
+    expect(gemini({ models: { gemini: 'autre' }, geminiModels: [{ id: 'autre', name: 'Autre' }] })).toBe('Autre');
+    // Inconnu de la liste et de l'app : sous son identifiant.
+    expect(gemini({ models: { gemini: 'ancien' } })).toBe('ancien');
+  });
+
   it('clés Gemini : les deux débuts possibles', () => {
     expect(PROVIDERS.gemini.keyHint).toMatch(/AIza.*AQ\./);
+  });
+});
+
+describe('assistant : clé collée', () => {
+  it('espaces et caractères invisibles retirés', () => {
+    for (const text of ['sk-ant-abc', ' sk-ant-abc\n', 'sk-ant-abc\u200b', '\ufeffsk-ant\u00a0-abc', 'sk-ant-\r\nabc\u2060']) expect(readApiKey(text)).toEqual({ key: 'sk-ant-abc', odd: undefined });
+    expect(readApiKey(' \u200b ').key).toBe('');
+  });
+
+  it('caractère qu\'une clé ne contient jamais : cité', () => {
+    for (const [text, odd] of [['sk-ant-api03-abc…xyz', '…'], ['’sk-ant-abc’', '’'], ['AIzaSyé', 'é'], ['sk-ant-🔑', '🔑']]) expect(readApiKey(text).odd).toBe(odd);
+    expect(readApiKey('AQ.Ab8_x-Y/+=').odd).toBeUndefined();
   });
 });
 

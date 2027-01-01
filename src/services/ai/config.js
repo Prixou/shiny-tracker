@@ -11,6 +11,7 @@ export const PROVIDERS = {
     keyHint: 'Commence par «\u00a0AIza\u00a0» ou «\u00a0AQ.\u00a0»',
     // Modèle choisi par défaut si la liste des modèles n'a pas pu être lue.
     defaultModel: 'gemini-flash-lite-latest',
+    defaultName: 'Gemini Flash-Lite',
     note: 'Clé gratuite créée sur Google AI Studio avec ton compte Google, sans carte bancaire. Quota limité par jour (environ 500 requêtes en Flash-Lite, une vingtaine en Flash). Sur l\'offre gratuite, Google peut utiliser tes questions pour améliorer ses produits, et la recherche web n\'est pas disponible.'
   },
   claude: {
@@ -66,6 +67,17 @@ export function saveAiConfig(cfg) {
   }
 }
 
+/**
+ * Clé collée, sans les espaces ni les caractères invisibles souvent copiés avec elle. `odd` : un caractère qu'une clé ne
+ * contient jamais (« … », apostrophe courbe) ; elle ne pourrait même pas être envoyée.
+ * @param {string} text
+ * @returns {{ key: string, odd?: string }}
+ */
+export function readApiKey(text) {
+  const key = text.replace(/[\s\p{Cc}\p{Cf}]/gu, '');
+  return { key, odd: key.match(/[^!-~]/u)?.[0] };
+}
+
 export const activeModel = cfg => cfg.models[cfg.provider] || PROVIDERS[cfg.provider].defaultModel;
 
 // Familles de modèles Claude, dans l'ordre d'affichage.
@@ -107,7 +119,9 @@ export function claudeChoices(cfg) {
  */
 export const modelName = cfg => {
   const id = activeModel(cfg);
-  return (cfg.provider === 'claude' && claudeChoices(cfg).find(m => m.id === id)?.name) || id;
+  const { defaultModel, defaultName } = PROVIDERS.gemini;
+  const known = cfg.provider === 'claude' ? claudeChoices(cfg) : [...(cfg.geminiModels || []), { id: defaultModel, name: defaultName }];
+  return known.find(m => m.id === id)?.name || id;
 };
 
 export const isConfigured = cfg => !!cfg.keys[cfg.provider];

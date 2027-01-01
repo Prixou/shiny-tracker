@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pokemonSearch, searchPokemon } from '../../src/domain/search.js';
+import { closestNames, pokemonSearch, searchPokemon } from '../../src/domain/search.js';
 import { filterPokedex, DEFAULT_FILTERS } from '../../src/domain/dexFilter.js';
 import { journalEntries, journalList } from '../../src/domain/journal.js';
 import { createCatch } from '../../src/domain/catch.js';
@@ -64,6 +64,23 @@ describe('résultats du choix d\'un Pokémon', () => {
     expect(first('charizard')[0]).toBe('Dracaufeu');
     expect(first('#25')[0]).toBe('Pikachu');
     expect(first('0025')[0]).toBe('Pikachu');
+  });
+});
+
+describe('nom mal écrit', () => {
+  const close = query => closestNames(POKEDEX, query).map(p => p.name);
+  it('les plus proches à deux lettres près, en français ou en anglais, une fois par espèce', () => {
+    expect(close('pikatchu')).toEqual(['Pikachu']);
+    expect(close('dracofeu')).toEqual(['Dracaufeu']);
+    expect(close('charizrd')).toEqual(['Dracaufeu']);
+    expect(close('Méga-Dracofeu X')).toEqual(['Méga-Dracaufeu X']);
+    expect(close('salamence')).toEqual(['Drattak', 'Salamèche']);
+    expect(close('nidorant')).toEqual(['Nidoran♀', 'Nidoran♂', 'Nidorina']);
+  });
+
+  it('nom court : une seule lettre ; rien ne ressemble : aucun', () => {
+    expect(close('meu')).toEqual(['Mew']);
+    for (const query of ['', 'ab', 'pika', 'digimon', '1200']) expect(close(query), query).toEqual([]);
   });
 });
 
