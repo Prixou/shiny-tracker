@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, TODAY } from './fixtures.js';
 
 test('Chasse : création, compteur et taux', async ({ page }) => {
   await page.goto('/?tab=hunts');
@@ -29,7 +29,8 @@ test('Probas : évènement shiny boosté d\'Écarlate / Violet', async ({ page }
 });
 
 test('Chasse : shiny trouvé, journal sans débordement et annulation', async ({ page, seed }) => {
-  const now = Date.now();
+  await page.clock.setFixedTime(TODAY);
+  const now = TODAY.getTime();
   await seed({
     hunts: [{ id: 'h1', targetId: '133', game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling: 3 }, charm: true, count: 250, step: 1, phases: [], elapsedMs: 600000, startedAt: null, status: 'active', createdAt: now, updatedAt: now }],
     ui: { activeHuntId: 'h1' }
@@ -45,8 +46,7 @@ test('Chasse : shiny trouvé, journal sans débordement et annulation', async ({
   // Libellé de méthode long : la carte doit rester dans l'écran (le test vérifie aussi l'absence de défilement horizontal).
   const entry = page.getByRole('button', { name: /Évoli/ });
   await expect(entry).toContainText('Sauvage / Apparition massive');
-  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' });
-  await expect(entry).toContainText(today);
+  await expect(entry).toContainText('8 oct. 2026');
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'défilement horizontal du journal').toBeLessThanOrEqual(412);
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeInViewport();
 
