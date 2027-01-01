@@ -107,18 +107,20 @@ test('Nouvelle version prête, app quittée un instant : fichier à choisir, ima
   await controlVisibility(page);
   await seed({ ...linked({ signedIn: false }), ui: { tab: 'tools', toolsSection: 'data' } });
   const restore = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Restaurer / importer' }) });
-  const chooseFile = () => Promise.all([page.waitForEvent('filechooser'), restore.getByRole('button', { name: 'Fichier' }).click()]);
+  const fileButton = restore.getByRole('button', { name: 'Fichier' });
   await page.goto('/');
   await publish(page);
   await expect(updateReady(page)).toBeVisible();
 
-  // Aucun fichier choisi : plus rien n'est en cours, l'app se recharge.
-  await chooseFile();
-  await restore.getByLabel('Fichier de sauvegarde').evaluate(field => field.dispatchEvent(new Event('cancel', { bubbles: true })));
+  // Choix du fichier abandonné : plus rien n'est en cours, l'app se recharge.
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('Page.setInterceptFileChooserDialog', { enabled: true, cancel: true });
+  await fileButton.click();
+  await browser.detach();
   await leaveAndReload(page);
   await expect(updateReady(page)).toBeVisible();
 
-  const [chooser] = await chooseFile();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fileButton.click()]);
   await leave(page);
   await chooser.setFiles({ name: 'sauvegarde.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ catches: sampleCatches([{ key: '25' }]) })) });
   const sheet = page.getByRole('dialog', { name: 'Importer une sauvegarde' });

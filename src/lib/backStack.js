@@ -45,7 +45,7 @@ export function createBackStack({ history, page, onPop }) {
       history.go(-1);
       return;
     }
-    // App installée : Android vide l'historique avant d'ouvrir un lien. Les étapes sont reposées par-dessus.
+    // App installée : Android peut vider l'historique en ouvrant un lien. Les étapes sont reposées par-dessus.
     history.replaceState(null, '', page.pathname + page.search);
     steps = 0;
     plan();
