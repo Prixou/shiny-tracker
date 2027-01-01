@@ -78,7 +78,7 @@ export function useWakeLock(enabled) {
 }
 
 const backStack = typeof window === 'undefined' ? null
-  : createBackStack({ history: window.history, onPop: listener => window.addEventListener('popstate', listener) });
+  : createBackStack({ history: window.history, page: window.location, onPop: listener => window.addEventListener('popstate', listener) });
 
 /**
  * Le bouton « retour » d'Android (ou le geste d'iOS) appelle `onClose` tant que `open` est vrai et que rien

@@ -1,19 +1,28 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createBackStack } from '../../src/lib/backStack.js';
 
-/** Historique de navigateur simulé : `go` est asynchrone, comme dans un vrai navigateur. */
+/** Historique de navigateur simulé : `go` est asynchrone, comme dans un vrai navigateur, et sans effet au-delà des bords. */
 function browser(initial = [null]) {
-  const entries = [...initial];
+  let entries = initial.map(state => ({ state, hash: '' }));
   let at = entries.length - 1;
   let pop = () => {};
+  const page = { pathname: '/app/', search: '', get hash() { return entries[at].hash; } };
   const history = {
-    get state() { return entries[at]; },
-    pushState(state) { entries.splice(++at, Infinity, state); },
-    go(n) { setTimeout(() => { at += n; pop(); }); }
+    get state() { return entries[at].state; },
+    get length() { return entries.length; },
+    pushState(state) { entries.splice(++at, Infinity, { ...entries[at - 1], state }); },
+    replaceState(state, _title, url) { entries[at] = { state, hash: url.split('#')[1] || '' }; },
+    go(n) { setTimeout(() => { if (entries[at + n]) { at += n; pop(); } }); }
   };
-  const { open, closePanels } = createBackStack({ history, onPop: fn => { pop = fn; } });
+  const { open, closePanels } = createBackStack({ history, page, onPop: fn => { pop = fn; } });
   return {
-    history, closePanels, back: () => { history.go(-1); return settle(); },
+    history, page, closePanels, back: () => { history.go(-1); return settle(); },
+    /** Lien vers l'app ouvert pendant qu'elle est là. Android (`only`) vide l'historique d'une app installée. */
+    link({ hash = '#import=abc', only = false } = {}) {
+      entries = [...(only ? [] : entries.slice(0, at + 1)), { state: null, hash }];
+      at = entries.length - 1;
+      pop();
+    },
     /** Panneau ouvert ; `refuses` : il ne se ferme pas quand on le lui demande ; `page` : un onglet, pas un panneau. */
     panel(refuses = false, page = false) {
       const p = { open: true, asked: 0, close: () => {} };
@@ -114,6 +123,36 @@ describe('bouton retour : une étape par panneau', () => {
     expect([selection.open, tab.open]).toEqual([false, true]);
     await b.back();
     expect(tab.open).toBe(false);
+  });
+
+  it.each([
+    ['dans le navigateur', false], ['dans l\'app installée, dont Android vide l\'historique', true]
+  ])('lien d\'import ouvert %s : il se pose par-dessus ce qui était ouvert, sans retour en trop', async (_where, only) => {
+    const b = browser();
+    const [tab, sheet] = [b.panel(false, true), b.panel()];
+    await settle();
+    b.link({ only });
+    const imported = b.panel();
+    await settle();
+    expect([tab.open, sheet.open, imported.open]).toEqual([true, true, true]);
+    expect(b.steps).toBe(3);
+    expect(b.page.hash).toBe('');
+    await b.back();
+    expect([tab.open, sheet.open, imported.open]).toEqual([true, true, false]);
+    await b.back();
+    expect([tab.open, sheet.open]).toEqual([true, false]);
+    await b.back();
+    expect(tab.open).toBe(false);
+    expect(b.steps).toBe(0);
+  });
+
+  it('lien de connexion reçu par e-mail : il garde son adresse, lue au prochain chargement', async () => {
+    const b = browser();
+    b.panel();
+    await settle();
+    b.link({ hash: '#access_token=abc' });
+    await settle();
+    expect(b.page.hash).toBe('#access_token=abc');
   });
 
   it('page rechargée avec des panneaux ouverts : les étapes restées dans l\'historique sont retirées', async () => {
