@@ -203,6 +203,18 @@ test('Panne qui dure : visible sur tous les écrans, puis rétablie', async ({ p
   await expect(row).toBeHidden();
 });
 
+test('Accès refusé par le cloud : le bouton cité par le message est écrit à l\'écran', async ({ page, seed, cloud }) => {
+  cloud.put({ catches });
+  // Table créée sans les droits que Supabase ne donne plus d'office.
+  await page.route(/fakeproj\.supabase\.co\/rest\//, route => (route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, json: { code: '42501', message: 'permission denied for table shiny_data' } })));
+  await seed({ catches, ...linked() });
+  await openData(page);
+  await expect(page.getByText(/relance le script \(Outils → Données → Configurer le serveur\)/)).toBeVisible();
+  await page.getByText('Configurer le serveur', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Serveur de synchronisation' }).getByRole('button', { name: 'Copier le script' })).toBeVisible();
+});
+
 /** Appareil relié hier, dont la session a expiré. */
 const cutOff = () => ({ ...linked({ signedIn: false }), 'cloud-meta': { userId: '11111111-1111-4111-8111-111111111111', remoteStamp: 5, pushedStamp: 0, lastSync: Date.now() - 86_400_000 } });
 const cutOffRow = page => page.getByRole('button', { name: 'Synchro arrêtée : reconnecte-toi' });
