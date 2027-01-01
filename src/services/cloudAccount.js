@@ -20,7 +20,8 @@ let clientPromise = null;
 export function getClient(cfg) {
   if (!cfg) return null;
   clientPromise ||= import('@supabase/supabase-js').then(({ createClient }) => createClient(cfg.url, cfg.key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    // Le lien de l'e-mail est lu par l'app : Supabase le laisserait dans l'historique, où « retour » le relirait.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     global: { fetch: fetchInTime }
   })).catch(e => { clientPromise = null; throw e; });
   return clientPromise;
@@ -38,6 +39,17 @@ export function storedUser(client) {
     const { user } = JSON.parse(localStorage.getItem(client.auth.storageKey) || '{}');
     return user?.id ? { id: user.id, email: user.email || '' } : null;
   } catch { return null; }
+}
+
+/**
+ * Ouvre la session apportée par le lien de l'e-mail. Vérifiée d'abord : un vieux lien ne déconnecte pas l'appareil.
+ * @param {any} client
+ * @param {{ access_token: string, refresh_token: string }} session
+ * @returns {Promise<boolean>} Faux si le lien ne marche plus.
+ */
+export async function signInByLink(client, session) {
+  const { error } = await client.auth.getUser(session.access_token);
+  return !error && !(await client.auth.setSession(session)).error;
 }
 
 /** Le serveur n'a pas répondu à la déconnexion : on n'attend pas plus longtemps. */

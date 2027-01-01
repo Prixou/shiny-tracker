@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Sparkles, MessageCircle } from 'lucide-react';
 import { NavContext } from '../state/nav.jsx';
+import { useLink } from '../lib/hooks.js';
 import { useTabs } from './useTabs.js';
 import { useUndo } from './useUndo.js';
 import { useUpdateToast } from './useUpdateToast.js';
@@ -34,15 +35,7 @@ export default function App({ start }) {
   // Panneaux chargés à la demande ; la Banque et l'assistant restent montés ensuite (conversation, onglet…).
   const [open, setOpen] = useState({ assistant: false, bank: false, tonight: start.panel === 'ce-soir' });
   const [mounted, setMounted] = useState({ assistant: false, bank: false });
-  const [importCode, setImportCode] = useState(() => importIn(window.location.href));
-  // Le lien quitte l'adresse dès qu'il est lu. App déjà ouverte : la page ne se recharge pas, l'adresse seule change, et
-  // lib/backStack.js l'en retire.
-  useEffect(() => {
-    if (importIn(window.location.href)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-    const readLink = e => setImportCode(code => importIn(e.newURL) || code);
-    window.addEventListener('hashchange', readLink);
-    return () => window.removeEventListener('hashchange', readLink);
-  }, []);
+  const [importCode, setImportCode] = useLink(importIn);
 
   const nav = useMemo(() => {
     const show = id => { setMounted(m => ({ ...m, [id]: true })); setOpen(o => ({ ...o, [id]: true })); };
