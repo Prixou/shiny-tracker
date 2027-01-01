@@ -73,6 +73,17 @@ export const formatDuration = (ms, { short = false } = {}) => {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 };
 
+/**
+ * Heure de la journée, à l'heure du téléphone : « 4 h », « 2 h 59 », « 16 h 41 ».
+ * @param {number | string | Date} at
+ * @returns {string}
+ */
+export const formatTime = at => {
+  const d = new Date(at);
+  const minutes = d.getMinutes();
+  return `${d.getHours()}${NBSP}h${minutes ? `${NBSP}${String(minutes).padStart(2, '0')}` : ''}`;
+};
+
 /** Date locale « AAAA-MM-JJ » d'un horodatage (et non la date UTC de toISOString). */
 export const isoFromTimestamp = ts => {
   const d = new Date(ts || Date.now());

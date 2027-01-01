@@ -122,3 +122,11 @@ test('Agenda : « Chasser » pendant un évènement boosté, au taux du Charme d
   await expect(sheet.getByRole('switch', { name: /Charme Chroma/ })).toHaveAttribute('aria-checked', 'true');
   await expect(sheet.getByRole('switch', { name: /Évènement shiny boosté/ })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('Fermeture de la Banque : la même heure, écrite pareil dans l\'Agenda et dans le plan', async ({ page }) => {
+  await openAgenda(page);
+  await expect(card(page, /Banque Pokémon/)).toContainText('Jusqu\'au 26 févr. 2027 à 4 h');
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Pokédex' }).click();
+  await page.getByRole('button', { name: /^Banque : J-/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('vendredi 26 février 2027 à 4 h (25 février, 19 h heure du Pacifique)');
+});

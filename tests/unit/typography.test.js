@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EVENTS } from '../../src/data/events.js';
 import { METHODS, unitOf } from '../../src/data/methods.js';
-import { fmtPercent, frSpaces, ofUnit, plural } from '../../src/lib/format.js';
+import { fmtPercent, formatTime, frSpaces, ofUnit, plural } from '../../src/lib/format.js';
 
 // Espace ordinaire devant « : ; ! ? % » » ou après « « » : le signe pourrait passer seul à la ligne.
 const BREAKABLE = /( [:;!?%»](?=[\s.,)…]|$))|(« )/;
@@ -22,6 +22,10 @@ describe('typographie française', () => {
     expect(fmtPercent(0.0004)).toBe('<\u00a00,1\u00a0%');
     expect(fmtPercent(0.9995)).toBe('>\u00a099,9\u00a0%');
     expect(frSpaces('Bravo ! « Shiny » : 50 %, vraiment ? oui ; https://a.fr/?b=1')).toBe('Bravo\u00a0! «\u00a0Shiny\u00a0»\u00a0: 50\u00a0%, vraiment\u00a0? oui\u00a0; https://a.fr/?b=1');
+  });
+
+  it('heure : « 4 h », « 2 h 59 », « 16 h 41 »', () => {
+    expect([[4, 0], [2, 59], [16, 41], [0, 5]].map(([h, m]) => formatTime(new Date(2027, 1, 26, h, m)))).toEqual(['4\u00a0h', '2\u00a0h\u00a059', '16\u00a0h\u00a041', '0\u00a0h\u00a005']);
   });
 
   it('textes de l\'Agenda', () => {

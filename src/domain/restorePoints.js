@@ -4,6 +4,7 @@
 import { dataOf, isEmptyData, normalizeData } from './appData.js';
 import { pauseHunt } from './hunt.js';
 import { knownSettings } from './importSettings.js';
+import { formatTime } from '../lib/format.js';
 import { isObject } from '../lib/json.js';
 
 /** Nombre de points gardés : au-delà, le plus ancien laisse sa place. */
@@ -90,12 +91,12 @@ export function placePoint(points, next) {
 }
 
 /**
- * Date d'un point ou d'une synchro : « 12 octobre à 08:42 », avec l'année si ce n'est pas la nôtre.
+ * Date d'un point ou d'une synchro : « 12 octobre à 8 h 42 », avec l'année si ce n'est pas la nôtre.
  * @param {number} at
  * @param {number} [now]
  * @returns {string}
  */
 export function pointDate(at, now = Date.now()) {
   const isThisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return new Date(at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `${new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric' })} à ${formatTime(at)}`;
 }
