@@ -4,7 +4,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
-import { IDLE_MS, createHunt, huntLuck, huntOdds, huntSegments, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
+import { IDLE_MS, createHunt, huntLuck, huntOdds, huntSegments, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle, withoutZeros } from '../domain/hunt.js';
 import { setKeys, withoutKey } from '../domain/lists.js';
 
 /**
@@ -18,7 +18,7 @@ export function createHuntActions(get, commit, now) {
     method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), odds: Math.round(huntOdds(h)), luck: huntLuck(h),
     ...(h.customOdds ? { customOdds: h.customOdds } : {})
   });
-  const mapHunt = (id, fn) => s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...h, ...fn(h), updatedAt: now() } : h)) });
+  const mapHunt = (id, fn) => s => ({ hunts: s.hunts.map(h => (h.id === id ? withoutZeros({ ...h, ...fn(h), updatedAt: now() }) : h)) });
   const actions = {
     /**
      * @param {Partial<Hunt> & { targetId: string | number }} fields

@@ -105,6 +105,14 @@ export const withoutIdle = h => {
   return rest;
 };
 
+/**
+ * Compteurs facultatifs à zéro retirés, comme à la lecture d'une sauvegarde : deux appareils à jour ont la même chasse,
+ * au lieu de se la renvoyer.
+ * @param {Hunt} h
+ * @returns {Hunt}
+ */
+export const withoutZeros = ({ offTimer, idleMs, ...h }) => ({ ...h, ...(offTimer ? { offTimer } : {}), ...(idleMs ? { idleMs } : {}) });
+
 /** Rien compté depuis ce temps, chrono en marche : il est sans doute oublié. */
 export const IDLE_MS = 60 * 60000;
 /** Une chasse à laquelle on n'a pas touché depuis ce temps, alors qu'on compte sur une autre, est finie pour ce soir. */

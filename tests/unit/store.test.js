@@ -290,6 +290,17 @@ describe('store : chasses', () => {
     expect(get().hunts[0]).toMatchObject({ count: 40, offTimer: 500, phases: [{ count: 500 }] });
   });
 
+  it('chasse modifiée : la même que relue d\'une sauvegarde, sans compteur à zéro en trop (deux appareils se la renverraient)', () => {
+    const { a, get } = setup();
+    const same = () => expect(get().hunts[0]).toStrictEqual(normalizeHunt(JSON.parse(JSON.stringify(get().hunts[0]))));
+    const id = a.createHunt({ targetId: '133', count: 500 });
+    a.addPhase(id);
+    a.removePhase(id, 0);
+    same();
+    a.updateHunt(id, { count: 0, phases: [], elapsedMs: 0, offTimer: 0, idleMs: 0 }, 'Chasse remise à zéro');
+    same();
+  });
+
   it('shiny trouvé après une phase : la capture compte toutes les rencontres de la chasse', () => {
     const { a } = setup();
     const id = a.createHunt({ targetId: '133', count: 700 });
