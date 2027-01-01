@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { cutTexts } from './measure.js';
 
 const openTool = async (page, name) => {
   await page.goto('/?tab=tools');
@@ -52,6 +53,16 @@ test('Tutos : méthode Masuda, taux calculés et chasse pré-réglée', async ({
   await expect(page.getByRole('dialog', { name: 'Méthode Masuda' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Tutos : le nom de chaque méthode se lit en entier, même sur un téléphone étroit', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openTool(page, 'Tutos');
+  await page.getByRole('button', { name: /Légendes Z-A/ }).click();
+  const links = page.getByRole('dialog').getByRole('button', { name: /^Voir les Pokémon/ });
+  await expect(links).toHaveCount(5);
+  await expect(links.filter({ hasText: 'Z-A · Escalier de la Zone sauvage nº 3' })).toHaveCount(1);
+  expect(await cutTexts(links.locator('span'))).toEqual([]);
 });
 
 test('Chasse : tuto de la méthode en cours, puis les recettes', async ({ page, seed }) => {
