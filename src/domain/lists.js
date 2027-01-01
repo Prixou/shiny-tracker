@@ -2,7 +2,11 @@
 /** @import { PokemonList } from './types.js' */
 import { uid } from '../lib/id.js';
 import { asText, asTime, isObject, unknownFields } from '../lib/json.js';
+import { clip } from '../lib/text.js';
 import { normalizeKeys } from './keys.js';
+
+/** Longueur d'un nom de liste, comme dans son champ. */
+const NAME_MAX = 40;
 
 export const LIST_EMOJIS = ['📌', '⭐', '❤️', '🔥', '💎', '🎯', '🏆', '🌙', '🌊', '🌿', '⚡', '👻', '🐉', '🍇', '🗼', '🎮'];
 
@@ -12,7 +16,7 @@ export const LIST_EMOJIS = ['📌', '⭐', '❤️', '🔥', '💎', '🎯', '�
  * @returns {PokemonList}
  */
 export const createList = ({ name, emoji = '📌', keys = {} }, now = Date.now()) => ({
-  id: uid(), name: String(name || '').trim().slice(0, 40) || 'Nouvelle liste', emoji, keys, updatedAt: now
+  id: uid(), name: clip(String(name || '').trim(), NAME_MAX) || 'Nouvelle liste', emoji, keys, updatedAt: now
 });
 
 /**
@@ -48,7 +52,7 @@ function normalizeList(l) {
   const emoji = asText(l.emoji);
   const out = {
     id: asText(l.id),
-    name: asText(l.name).slice(0, 40) || 'Nouvelle liste',
+    name: clip(asText(l.name), NAME_MAX) || 'Nouvelle liste',
     emoji: emoji && emoji.length <= EMOJI_MAX ? emoji : '📌',
     keys: normalizeKeys(l.keys),
     // Date inconnue : la plus ancienne possible, pour ne pas l'emporter à la fusion.

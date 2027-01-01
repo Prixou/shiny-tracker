@@ -3,9 +3,9 @@ import { filterPokedex, DEFAULT_FILTERS, countActive, singleGame, usableFilters 
 import { computeStats, monthlyCatches, totalEncounters } from '../../src/domain/stats.js';
 import { journalCsv } from '../../src/domain/journal.js';
 import { getLuckTier, catchRatio, LUCK_TIERS, NO_LUCK } from '../../src/domain/luck.js';
-import { createCatch, latestByKey, groupByKey } from '../../src/domain/catch.js';
+import { createCatch, latestByKey, groupByKey, normalizeCatch } from '../../src/domain/catch.js';
 import { changesOdds, createHunt, huntTotal, huntElapsed, pauseHunt, defaultMethodFor } from '../../src/domain/hunt.js';
-import { createList, setKeys, withoutKey } from '../../src/domain/lists.js';
+import { createList, normalizeLists, setKeys, withoutKey } from '../../src/domain/lists.js';
 import { homeTransfer, BANK_DEADLINE } from '../../src/domain/bank.js';
 import { isoFromTimestamp, timestampFromIso, fmtOdds, fmtPercent, formatDuration } from '../../src/lib/format.js';
 import { normalize } from '../../src/lib/text.js';
@@ -213,6 +213,25 @@ describe('chance, captures, chasses et listes', () => {
     const keys = { a: true };
     expect(withoutKey(keys, 'b')).toBe(keys);
     expect(withoutKey(keys, 'a')).toEqual({});
+  });
+});
+
+describe('textes que la base du cloud accepte', () => {
+  // Un seul demi-emoji ou caractère nul, et elle refuserait toute la sauvegarde.
+  const isSound = text => !/\p{Cs}|\0/u.test(text);
+
+  it('nom de liste trop long : coupé, jamais au milieu d\'un emoji', () => {
+    const name = `${'a'.repeat(39)}🔥`; // l'emoji tient sur les caractères 40 et 41
+    const typed = createList({ name });
+    const [read] = normalizeLists([{ id: 'l1', name, keys: {} }]);
+    for (const list of [typed, read]) expect(list.name).toBe('a'.repeat(39));
+    expect(createList({ name: '🔥'.repeat(20) }).name).toBe('🔥'.repeat(20)); // 40 caractères tout juste
+  });
+
+  it('sauvegarde lue avec des textes abîmés : ils sont réparés, les emojis entiers restent', () => {
+    const c = normalizeCatch({ id: 'c1', key: '25', nickname: 'Pika \ud83d', notes: 'Vu \0avec 🔥 et \udd25 !' });
+    expect(c).toMatchObject({ nickname: 'Pika ', notes: 'Vu avec 🔥 et  !' });
+    for (const text of [c.nickname, c.notes]) expect(isSound(text)).toBe(true);
   });
 });
 

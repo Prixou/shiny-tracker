@@ -11,11 +11,11 @@ import { huntTotal } from '../../../domain/hunt.js';
 import { canHuntWith, huntMethodIn, huntWarning } from '../../../domain/newHunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
 import { countOf, fmtOdds, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
+import { clip } from '../../../lib/text.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveWithSex, splitSex } from './lookup.js';
 import { resolveMethodOptions } from './methodOptions.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
-import { clip } from './validate.js';
 
 /** Impossible ainsi dans ce jeu, même en faisant évoluer ensuite une de ses pré-évolutions ? */
 const cannotHunt = (p, cfg, data) => [p, ...ancestorsOf(p)].every(q => canHuntWith(q, cfg, data) === false);

@@ -1,4 +1,5 @@
 // Validation légère des arguments envoyés par le modèle.
+import { clip } from '../../../lib/text.js';
 
 /** Vérifie les arguments d'un appel selon le schéma de l'outil (les modèles peuvent se tromper). */
 export function validate(def, args) {
@@ -21,7 +22,5 @@ export function validate(def, args) {
 /** Entier entre 1 et `max`, `def` par défaut. */
 export const clampInt = (v, def, max) => Math.min(max, Math.max(1, Math.round(Number(v) || def)));
 
-/** Début d'un texte écrit par le modèle, sans laisser la moitié d'un emoji : la synchro refuserait la fiche. */
-export const clip = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 /** Phrase affichée sur une carte : courte, comme demandé au modèle. @param {string} [text] */
 export const cardLabel = text => clip(text || '', 200) || null;

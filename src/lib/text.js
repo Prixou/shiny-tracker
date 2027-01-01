@@ -13,3 +13,11 @@ export const normalize = s => String(s || '')
 
 // Tri avec prise en compte des accents français.
 export const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+/**
+ * Début d'un texte, sans laisser la moitié d'un emoji : la base du cloud refuserait toute la sauvegarde.
+ * @param {string} text
+ * @param {number} max
+ * @returns {string}
+ */
+export const clip = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');

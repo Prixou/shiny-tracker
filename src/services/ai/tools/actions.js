@@ -1,10 +1,10 @@
 // Modifications proposées par l'assistant : une carte « Appliquer » s'affiche, l'utilisateur décide.
 /** @import { PokemonList } from '../../../domain/types.js' */
 /** @import { Tool } from './types.js' */
-import { normalize } from '../../../lib/text.js';
+import { clip, normalize } from '../../../lib/text.js';
 import { resolveOne } from './lookup.js';
 import { pick } from './resolve.js';
-import { cardLabel, clip } from './validate.js';
+import { cardLabel } from './validate.js';
 
 const MAX_POKEMON = 200;
 // Un emoji en entier : drapeau, ou symbole suivi de sa couleur ou d'autres symboles liés (❤️‍🔥, 👨‍👩‍👧). Coupé, il deviendrait

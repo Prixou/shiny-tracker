@@ -26,11 +26,12 @@ export function sameJson(a, b) {
 }
 
 /**
- * Texte lisible : un nombre est converti, tout autre contenu est écarté (l'afficher ferait planter l'écran).
+ * Texte lisible : un nombre est converti, tout autre contenu est écarté (l'afficher ferait planter l'écran). Moitiés d'emoji
+ * et caractères nuls sont retirés : pour un seul, la base du cloud refuserait toute la sauvegarde.
  * @param {unknown} v
  * @returns {string}
  */
-export const asText = v => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+export const asText = v => (typeof v === 'string' ? v.replace(/\p{Cs}/gu, '').replaceAll('\0', '') : typeof v === 'number' ? String(v) : '');
 
 /**
  * Nombre positif, 0 si illisible.
