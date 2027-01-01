@@ -18,8 +18,8 @@ export default function OddsTool() {
     return { game, method: defaultMethodFor(game), opts: {}, charm: hasCharm(settings, game), customOdds: null };
   });
   const [n, setN] = useState(1000);
-  const [initial] = useState(cfg);
-  useHoldReload(cfg !== initial || n !== 1000);
+  const [initial] = useState({ cfg, n });
+  useHoldReload(cfg !== initial.cfg || n !== initial.n);
   const update = patch => setCfg(c => ({ ...c, ...patch }));
 
   const p = cumulativeChance(cfg, [n]);
