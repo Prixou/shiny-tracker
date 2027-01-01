@@ -20,10 +20,11 @@ export const BASE_FORMS = {
 
 /**
  * Mot commun aux formes d'une espèce, quand ce n'est pas le premier du nom de sa forme de base : « Module Aqua », « Coupe Cœur »,
- * « Race Combative », « type Feu » pour Arceus. Charmilly n'en a pas : « Lait » la distingue déjà des « Mélanges ».
+ * « Race Combative », « type Feu » pour Arceus, « Forme Originelle » pour Dialga, que sa forme de base n'a pas. Charmilly n'en a
+ * pas : « Lait » la distingue déjà des « Mélanges ».
  * @type {Record<string, string>}
  */
-export const FORM_WORDS = { 128: 'race', 493: 'type', 649: 'module', 676: 'coupe', 869: '' };
+export const FORM_WORDS = { 128: 'race', 483: 'forme', 484: 'forme', 493: 'type', 649: 'module', 676: 'coupe', 869: '' };
 
 /**
  * Nom d'une fiche avec sa forme de base : « Salarsen Forme Aigüe » pour « Salarsen ». Les autres fiches disent déjà la leur.

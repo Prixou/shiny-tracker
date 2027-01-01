@@ -26,6 +26,9 @@ describe('part des shiny qui conviennent', () => {
     // Lettre d'un Zarbi, couleur d'un Météno : tirées au hasard à la rencontre.
     expect([notes('v-unown-b', 'pla', 'pla_wild'), notes('v-unown-c', 'frlg', 'wild'), notes('v-unown-d', 'frlg', 'wild'), notes('v-minior-blue', 'sm', 'wild')])
       .toEqual([['Un shiny sur 28 a cette forme.'], ['Un shiny sur 2 a cette forme.'], ['30\u00a0% des shiny ont cette forme.'], ['Un shiny sur 7 a cette forme.']]);
+    // Jamais shiny dans ce jeu (un shiny de 2G y est toujours mâle pour ces espèces) : rien à partager.
+    for (const key of ['133-f', '3-f', '154-f']) expect(notes(key, 'gsc', 'wild'), key).toEqual([]);
+    expect(notes('25-f', 'gsc', 'wild')).toEqual(['Un shiny sur 2 est une femelle.']);
     // Genre imposé, condition sans effet sur la chance, Pokémon ordinaire, capture d'un Pokémon inconnu.
     for (const args of [['876-f', 'swsh', 'wild'], ['v-toxtricity-low-key', 'swsh', 'masuda'], ['925', 'sv', 'masuda'], ['rien', 'sv', 'masuda']]) expect(notes(...args), args.join()).toEqual([]);
   });

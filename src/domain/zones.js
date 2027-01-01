@@ -10,7 +10,7 @@ import { OTHER_VERSION_FORM } from '../data/variantPlaces.js';
 import { collator, normalize } from '../lib/text.js';
 import { directOption } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';
-import { canShine, placesOf, versionsOf } from './places.js';
+import { canShine, placesOf, versionsOf, wildForm } from './places.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
 /**
@@ -76,8 +76,9 @@ export function zonesOf(data, gameId) {
 
   /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, when: string, shine: boolean, rows: Place[] }>>} */
   const places = new Map();
+  const here = key => wildForm(getPokemon(key), gameId);
   for (const key of Object.keys(data.encounters)) {
-    for (const row of placesOf(data, getPokemon(key))[gameId] || []) {
+    for (const row of placesOf(data, here(key))[gameId] || []) {
       const { name, mode, min, max, chance, when } = row;
       if (!places.has(name)) places.set(name, new Map());
       const zone = places.get(name);
@@ -95,7 +96,7 @@ export function zonesOf(data, gameId) {
   const zones = [...places].map(([name, entries]) => ({
     name,
     encounters: [...entries].map(([key, { methods, shine, rows, ...e }]) => {
-      const p = getPokemon(key);
+      const p = here(key);
       const versions = versionsOf(gameId, rows);
       return { ...e, p, methods: [...methods], huntable: shine && !isLockedIn(p, gameId), versions, other: versions && otherForm(data, gameId, name, key) };
     }).sort((x, y) => x.p.id - y.p.id || x.p.key.localeCompare(y.p.key))

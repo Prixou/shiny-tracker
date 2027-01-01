@@ -113,7 +113,9 @@ export function filterPokedex({ filters, query = '', shinies, catchesByKey, wish
 
   const out = POKEDEX.filter(p => {
     const rec = shinies[p.key];
-    if (p.isVariant && !withVariants && (!found || (found.has(p.baseId) && !isNamed(p)))) return false;
+    // Méthode choisie : la forme qu'un jeu a à la place de l'espèce (Bargantua Blanc) s'affiche, variantes masquées ou non.
+    const inHunt = hunt && huntKeys?.has(p.key);
+    if (p.isVariant && !withVariants && !inHunt && (!found || (found.has(p.baseId) && !isNamed(p)))) return false;
     if (filters.status === 'caught' && !rec) return false;
     if (filters.status === 'missing' && rec) return false;
     if (filters.status === 'wish' && !wishlist[p.key]) return false;
@@ -123,7 +125,7 @@ export function filterPokedex({ filters, query = '', shinies, catchesByKey, wish
     if (game && !isAvailableIn(p, game)) return false;
     if (platformGames && !platformGames.some(g => isAvailableIn(p, g) && (rec || !isLockedIn(p, g)))) return false;
     if (filters.method !== 'all' && !(catchesByKey[p.key] || []).some(c => c.method === filters.method)) return false;
-    if (hunt && !huntKeys?.has(p.key)) return false;
+    if (hunt && !inHunt) return false;
     if (filters.ball !== 'all' && !(catchesByKey[p.key] || []).some(c => c.ball === filters.ball)) return false;
     if (selectedLists.length && !inLists(p)) return false;
     if (cats.length && !cats.some(c => c.test(p))) return false;

@@ -149,6 +149,27 @@ test('Lien d\'import ouvert dans l\'app déjà ouverte, même avec un panneau de
   await expect(importSheet(page)).toBeHidden();
 });
 
+test('Lien d\'import ouvert par-dessus le lieu d\'une fiche : chaque panneau garde sa place', async ({ page, seed }) => {
+  await seed({ catches });
+  await page.goto('/');
+  await page.getByPlaceholder('Nom ou numéro…').fill('Évoli');
+  await page.getByRole('button', { name: /^Évoli(?! ♀)/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Évoli' });
+  await sheet.getByRole('button', { name: /X \/ Y.*lieu/ }).click();
+  await sheet.getByRole('button', { name: /^Route 10/ }).first().click();
+  const place = page.getByRole('dialog', { name: 'Route 10' });
+  await expect(place).toBeVisible();
+  await page.evaluate(hash => { location.hash = hash; }, link([file[0]]));
+  await expect(importSheet(page)).toBeVisible();
+  await goBack(page, 3);
+  await expect(importSheet(page)).toBeHidden();
+  await place.getByRole('button', { name: 'Fermer' }).click({ timeout: 5000 });
+  await expect(place).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await goBack(page, 1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('Scanner un QR code : l\'import s\'ouvre, sans vibrer quand les vibrations sont coupées', async ({ page, seed }) => {
   await page.addInitScript(rawValue => {
     window.BarcodeDetector = class { async detect() { return [{ rawValue }]; } };

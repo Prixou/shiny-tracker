@@ -33,7 +33,8 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
           <button onClick={onSettings} className="float-right -mt-1 ml-2 icon-btn bg-slate-950 border border-slate-800" aria-label="Paramètres de la chasse">
             <Settings2 className="w-5 h-5" />
           </button>
-          <h2 className="text-xl font-black text-white leading-tight">{p?.name || 'Pokémon inconnu'}</h2>
+          {/* Un nom long s'écrit plus petit : le compteur, dessous, garde sa place. */}
+          <h2 className={`${p?.name.length > 20 ? 'text-base' : 'text-xl'} font-black text-white leading-tight`}>{p?.name || 'Pokémon inconnu'}</h2>
           <div className="text-xs text-slate-400 leading-snug mt-0.5">{game?.icon} {game?.short} · {(METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other).icon} {shortMethodName(hunt.method)}</div>
           <div className="text-sm font-mono font-bold text-amber-400 leading-snug mt-0.5">
             {fmtOdds(huntOdds(hunt))}

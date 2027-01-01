@@ -2,10 +2,11 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { conditionName } from '../../scripts/data/conditions.mjs';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
+import { METHOD_BY_ID } from '../../src/data/methods.js';
 import { gamesFor, getPokemon, POKEDEX } from '../../src/data/pokedex.js';
-import { VARIANT_PLACES } from '../../src/data/variantPlaces.js';
+import { VARIANT_PLACES, WILD_FORM } from '../../src/data/variantPlaces.js';
 import { bestOptions, huntOptions } from '../../src/domain/bestOptions.js';
-import { placesOf, versionNames } from '../../src/domain/places.js';
+import { localForm, placesOf, versionNames } from '../../src/domain/places.js';
 import { whyNoHunt } from '../../src/domain/tips.js';
 
 let data;
@@ -48,8 +49,12 @@ describe('variantes dont le lieu dépend de la forme', () => {
   it('Flabébé, Floette, Pitrouille, Prismillon : chaque forme là où le jeu la met', () => {
     expect(names('v-flabebe-blue', 'xy')).toEqual(['Route 7']); // pas sur la Route 4
     expect(names('v-flabebe-orange', 'xy')).toEqual(['Route 4', 'Route 7']);
-    expect(at('v-flabebe-orange', 'usum', 'walk')).toEqual([]); // en renfort seulement
-    expect(at('v-flabebe-orange', 'usum').length).toBeGreaterThan(0);
+    // En renfort seulement : à l'appel d'un autre, jamais la rencontre de départ.
+    for (const key of ['v-flabebe-orange', 'v-flabebe-white', 'v-floette-orange', 'v-floette-white']) {
+      expect([...new Set(at(key, 'usum').map(x => x.mode))], key).toEqual(['sos-ally']);
+      expect(options(key, 'usum').filter(o => o.cfg.method === 'sos'), key).toEqual([expect.objectContaining({ aside: true, note: expect.stringMatching(/à l'appel d'un autre Pokémon/) })]);
+      expect(bestOptions(getPokemon(key), data).main.find(o => o.game === 'usum')?.cfg.method, key).toBe('masuda');
+    }
     expect(names('v-pumpkaboo-super', 'xy')).toEqual(['Route 16']); // jamais au Safari des Amis
     expect(names('v-pumpkaboo-small', 'za')).toEqual(['Zone sauvage nº 15']);
     expect(names('v-vivillon-garden', 'za')).toEqual(['Extra Illumis']); // Verdure
@@ -98,8 +103,24 @@ describe('variantes dont le lieu dépend de la forme', () => {
     expect(gamesFor(getPokemon(white)).map(g => g.id).sort()).toEqual(['pla', 'sv']);
     expect(gamesFor(getPokemon('v-basculin-blue-striped')).map(g => g.id)).not.toContain('pla');
     expect(names(white, 'sv')).toEqual(['Forêt Ternelle', 'Terres Vierges de Septentria']);
-    expect(names(white, 'pla')).toEqual(names('550', 'pla'));
+    expect(names(white, 'pla')).toContain('Côte Lazuli');
     for (const game of ['bw', 'b2w2', 'xy', 'usum', 'swsh']) expect(options(white, game), game).toEqual([]);
+  });
+
+  it('jeu qui n\'a pas la forme de base : sa fiche n\'y donne ni lieu ni chasse, et dit laquelle on y rencontre', () => {
+    for (const [key, games] of Object.entries(WILD_FORM)) for (const [game, local] of Object.entries(games)) {
+      const label = `${getPokemon(key).name} ${game}`;
+      expect(at(key, game), label).toEqual([]);
+      expect(options(key, game).filter(o => !METHOD_BY_ID[o.cfg.method].eggs), label).toEqual([]);
+      expect(localForm(getPokemon(key), game)?.key, label).toBe(local);
+      expect(at(local, game).length, label).toBeGreaterThan(0);
+      expect(gamesFor(getPokemon(key)).map(g => g.id), label).toContain(game); // elle reste dans le Pokédex de ce jeu
+    }
+    // L'œuf y donne la forme de sa mère.
+    expect(options('423', 'sm')).toEqual([expect.objectContaining({ note: expect.stringContaining('Prends un parent de cette forme.') })]);
+    // De même là où seule la forme régionale existe ; ailleurs, et pour une autre forme, rien à dire.
+    expect([['58', 'pla'], ['37', 'usum'], ['58', 'sv'], ['550', 'sv'], ['999', 'pla'], ['v-basculin-blue-striped', 'pla'], ['58-hisui', 'pla']]
+      .map(([key, game]) => localForm(getPokemon(key), game)?.key ?? null)).toEqual(['58-hisui', '37-alola', null, null, null, null, null]);
   });
 
   it('Plumeline : un jardin par style', () => {

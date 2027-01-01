@@ -1,3 +1,4 @@
+import { goBack } from './back.js';
 import { test, expect, sampleCatches } from './fixtures.js';
 
 test('Carte : zones d\'un jeu, shiny manquants et chasse pré-réglée', async ({ page, seed }) => {
@@ -85,6 +86,33 @@ test('Fiche : un lieu de « Où le trouver » ouvre la zone', async ({ page }) =
   await page.goBack(); // le bouton retour ferme la zone, la fiche reste ouverte
   await expect(page.getByRole('dialog', { name: 'Route 1' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('Fiche, lieu, « Chasser » puis Retour : le lieu répond encore, et chaque Retour ferme seulement le panneau du dessus', async ({ page }) => {
+  await page.goto('/');
+  await page.getByPlaceholder('Nom ou numéro…').fill('Évoli');
+  await page.getByRole('button', { name: /^Évoli(?! ♀)/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Évoli' });
+  await sheet.getByRole('button', { name: /X \/ Y.*lieu/ }).click();
+  await sheet.getByRole('button', { name: /^Route 10/ }).first().click();
+  const place = page.getByRole('dialog', { name: 'Route 10' });
+  // « Nouvelle chasse » s'ouvre ici pour la première fois : son fichier se charge, sans toucher aux panneaux déjà ouverts.
+  await place.getByRole('button', { name: 'Chasser Snubbull' }).click();
+  const newHunt = page.getByRole('dialog', { name: 'Nouvelle chasse' });
+  await expect(newHunt).toBeVisible();
+  await goBack(page, 3);
+  await expect(newHunt).toBeHidden();
+  await expect(place).toBeVisible();
+  // Deuxième ouverture, puis la croix du lieu : c'est bien lui qui répond, pas la fiche cachée dessous.
+  await place.getByRole('button', { name: 'Chasser Snubbull' }).click({ timeout: 5000 });
+  await expect(newHunt).toBeVisible();
+  await goBack(page, 3);
+  await expect(newHunt).toBeHidden();
+  await goBack(page, 2);
+  await expect(place).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await goBack(page, 1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Fiche : noms de jeu et de lieu entiers dans « Où le trouver », à 360 px', async ({ page }) => {

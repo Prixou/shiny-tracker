@@ -42,6 +42,10 @@ describe('lignées', () => {
     expect(path('147', '149', 'sv')).toEqual({ trade: false, wild: true, share: 1, notes: [], rare: [] });
     expect(path('93', '94', 'swsh').trade).toBe(true);
     expect(path('93', '94', 'pla').trade).toBe(false); // Fil de Liaison
+    expect(path('93', '94', 'za').trade).toBe(true); // que Légendes Z-A n'a pas
+    // Milobellus : par échange avec une Bel'Écaille, sauf dans les jeux où l'on monte sa Beauté.
+    for (const game of ['bw', 'b2w2', 'usum', 'swsh', 'sv', 'za']) expect(path('349', '350', game).trade, game).toBe(true);
+    for (const game of ['rse', 'dpp', 'oras', 'bdsp']) expect(path('349', '350', game).trade, game).toBe(false);
     expect(path('415', '416', 'sv')).toMatchObject({ share: 8, rare: [expect.stringMatching(/femelle/)] }); // Apitrini : femelles seulement
     expect(path('848', 'v-toxtricity-low-key', 'swsh')).toMatchObject({ share: 1, notes: [expect.stringMatching(/nature/)], rare: [] });
     expect(path('550', '902', 'pla').wild).toBe(true);

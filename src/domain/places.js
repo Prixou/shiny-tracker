@@ -4,8 +4,10 @@
 /** @import { VariantRule } from '../data/variantPlaces.js' */
 import { NO_SHINY_MODES } from '../data/encounterMethods.js';
 import { neverShiny } from '../data/fixed.js';
+import { REGIONAL_FORMS } from '../data/forms.js';
 import { GAME_BY_ID } from '../data/games.js';
-import { CHANGES_FORM, VARIANT_PLACES } from '../data/variantPlaces.js';
+import { getPokemon, isAvailableIn } from '../data/pokedex.js';
+import { CHANGES_FORM, VARIANT_PLACES, WILD_FORM } from '../data/variantPlaces.js';
 
 /**
  * @typedef {object} Place
@@ -31,6 +33,28 @@ export const placeKey = p => (p.isForm ? p.key : String(p.baseId));
 export const knowsPlaces = (data, p, gameId) => !!data?.forms?.[p.key]?.[gameId] || gameId in (VARIANT_PLACES[p.key] || {});
 
 /**
+ * Ce Pokémon tel qu'il vit dans ce jeu : lui-même, ou l'autre forme que le jeu a à la place de la sienne (Bargantua Blanc dans Légendes Arceus).
+ * @param {Pokemon} p
+ * @param {string} gameId
+ * @returns {Pokemon}
+ */
+export const wildForm = (p, gameId) => getPokemon(WILD_FORM[p.key]?.[gameId]) || p;
+
+/**
+ * La forme qu'on rencontre dans ce jeu à la place de celle de cette fiche, forme régionale comprise : Caninos de Hisui dans Légendes
+ * Arceus (null : aucune).
+ * @param {Pokemon} p
+ * @param {string} gameId
+ * @returns {Pokemon | null}
+ */
+export function localForm(p, gameId) {
+  const wild = wildForm(p, gameId);
+  if (wild !== p) return wild;
+  if (p.isForm || p.isVariant || isAvailableIn(p, gameId)) return null;
+  return REGIONAL_FORMS.filter(f => f.baseId === p.baseId).map(f => getPokemon(f.id)).find(q => isAvailableIn(q, gameId)) || null;
+}
+
+/**
  * La chance d'une forme dans un lieu de son espèce : la sienne, si elle en a une. Une chance inconnue le reste.
  * @param {Place} place
  * @param {VariantRule} rule
@@ -52,6 +76,7 @@ function ownChance(place, { chance = place.chance, when = place.when }) {
 function ownPlace(gameId, place, rule) {
   const never = Array.isArray(rule?.exceptModes) ? rule.exceptModes : rule?.exceptModes?.[place.name];
   if (!rule || rule.except?.includes(place.name) || never?.includes(place.mode) || (rule.only && !rule.only.includes(place.name))) return null;
+  if (rule.ally && place.mode === 'sos') return { ...ownChance(place, rule), mode: 'sos-ally' };
   const rank = typeof rule.version === 'object' ? rule.version[place.mode] : rule.version;
   if (rank === undefined || rule.both?.includes(place.name)) return ownChance(place, rule);
   const versions = (place.versions || allVersions(gameId)) & (1 << rank);

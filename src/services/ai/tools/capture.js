@@ -9,6 +9,7 @@ import { countedOdds, sameOdds } from '../../../domain/catchOrigin.js';
 import { ancestorsOf } from '../../../domain/family.js';
 import { huntTotal } from '../../../domain/hunt.js';
 import { canHuntWith, huntMethodIn, huntWarning } from '../../../domain/newHunt.js';
+import { localForm } from '../../../domain/places.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
 import { countOf, fmtOdds, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
 import { clip } from '../../../lib/text.js';
@@ -90,9 +91,12 @@ export const proposerCapture = {
     const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === p.key);
     const hunt = hunts.find(h => h.game === g.id) || hunts[0];
     const warnings = [];
+    const local = canHuntWith(p, { game: g.id, method }, data) ? null : localForm(p, g.id);
+    const impossible = !gift && cannotHunt(p, { game: g.id, method }, data);
     if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
+    else if (local) warnings.push(`Dans ${g.short}, on rencontre ${local.name}, pas cette forme : vérifie la forme ou le jeu.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
-    else if (!gift && cannotHunt(p, { game: g.id, method }, data)) warnings.push(`${huntWarning(p, { game: g.id, method }, data)} Vérifie la méthode.`);
+    else if (impossible) warnings.push(`${huntWarning(p, { game: g.id, method }, data)} Vérifie la méthode.`);
     if (extra.date && s.catches.some(c => c.key === p.key && c.game === g.id && c.date === extra.date)) {
       warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
     }

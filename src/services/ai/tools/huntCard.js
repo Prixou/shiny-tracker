@@ -9,8 +9,9 @@ import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
 import { canHuntWith, huntWarning, whyNoReset } from '../../../domain/newHunt.js';
+import { localForm } from '../../../domain/places.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
-import { capitalize } from '../../../lib/format.js';
+import { capitalize, withPoint } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
 import { aboutForm, charmCounts, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
@@ -20,6 +21,12 @@ import { cardLabel } from './validate.js';
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
 const NO_OPTIONS = { advised: [], known: [], elsewhere: [] };
 const optionText = o => `${o.game} · ${o.cfg.method} (${optionLabel(o)}, ${rateText(o)})`;
+
+/** Le jeu a une autre forme à la place de celle-ci, et sa clé ('' : non). @param {Pokemon} p @param {Game} g */
+function otherForm(p, g) {
+  const local = localForm(p, g.id);
+  return local ? `Dans ${g.short}, on rencontre ${local.name} (${local.key}), pas cette forme.` : '';
+}
 
 /**
  * Pourquoi l'app ne conseille aucune méthode dans ce jeu.
@@ -31,11 +38,13 @@ const optionText = o => `${o.game} · ${o.cfg.method} (${optionLabel(o)}, ${rate
  */
 function whyNone(p, g, known, hidden, data) {
   if (known.some(o => hidden.has(o.cfg.method))) return `Pour ${p.name} dans ${g.short}, l'app ne connaît que des méthodes masquées par l'utilisateur.`;
+  const local = otherForm(p, g);
+  if (local) return local;
   if (known.length) return `Dans ${g.short}, ${p.name} ne se rencontre qu'au hasard, sans pouvoir le viser : ${known[0].label}.`;
   const blocked = whyNoReset(p, g.id, data);
   if (blocked) return capitalize(blocked);
   const list = methodsText(g);
-  return `L'app ne connaît pas de méthode pour ${p.name} dans ${g.short}.${list ? ` Précise « methode » : ${list}.` : ''}`;
+  return `${withPoint(`L'app ne connaît pas de méthode pour ${p.name} dans ${g.short}`)}${list ? ` Précise « methode » : ${list}.` : ''}`;
 }
 
 /** @type {Tool} */
@@ -62,10 +71,11 @@ export const proposerChasse = {
     const species = huntedSpecies(p);
     const { advised, known, elsewhere } = data ? optionsIn(species, g.id, data, prefs) : NO_OPTIONS;
 
-    if (isLockedIn(species, g.id)) throw new Error(`${p.name} est Shiny Lock dans ${g.short}.`);
+    if (isLockedIn(species, g.id)) throw new Error(withPoint(`${p.name} est Shiny Lock dans ${g.short}`));
     // Ce que l'app sait chasser y est forcément ; sinon, elle se fie aux Pokédex du jeu.
     if (g.dexes && !isAvailableIn(p, g.id) && !(species === p && known.length)) {
-      throw new Error(`${p.name} n'est pas disponible dans ${g.short} d'après les données de l'app. Jeux possibles : ${gamesFor(p).map(x => `${x.id} (${x.short})`).join(', ') || 'aucun'}.`);
+      const absent = otherForm(p, g) || `${p.name} n'est pas disponible dans ${g.short} d'après les données de l'app.`;
+      throw new Error(`${absent} Jeux possibles : ${gamesFor(p).map(x => `${x.id} (${x.short})`).join(', ') || 'aucun'}.`);
     }
 
     const possible = advised.length ? advised : elsewhere;
@@ -82,9 +92,9 @@ export const proposerChasse = {
     // Même règle que « Nouvelle chasse » ; null : l'app ne connaît pas tous les Pokémon de cette méthode (cadeaux, évènements…).
     const possibleHere = option ? true : canHuntWith(p, { game: g.id, method: method.id }, data);
     if (possibleHere === false) {
-      const why = method.id === 'reset' ? huntWarning(p, { game: g.id, method: method.id }, data)
-        : method.eggs && !species.canBreed ? `${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}.`
-          : `${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.`;
+      const why = (!method.eggs && otherForm(p, g)) || (method.id === 'reset' ? huntWarning(p, { game: g.id, method: method.id }, data)
+        : method.eggs && !species.canBreed ? withPoint(`${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}`)
+          : `${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.`);
       throw new Error(why + others);
     }
 

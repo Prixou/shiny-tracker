@@ -23,14 +23,17 @@ const nameOf = condition => NAMES[condition.replace(/-\d+-of-\d+$/, '')];
 const ORDER = Object.values(NAMES);
 // Trop de valeurs pour les citer toutes.
 const MANY = { weather: 'selon la météo', slot2: 'cartouche GBA' };
+/** Une saison absente de la table compte : l'hiver, les herbes de Flocombe disparaissent sous la neige. */
+const SEASONS = ['season-spring', 'season-summer', 'season-autumn', 'season-winter'];
 
 /**
  * Nom d'une condition remplie par n'importe laquelle de ces valeurs ; vide s'il n'y a rien à préciser.
  * @param {string[]} values
- * @param {string[]} all Toutes les valeurs possibles, celles-ci comprises.
+ * @param {string[]} known Toutes les valeurs de la table, celles-ci comprises.
  * @returns {string}
  */
-export function conditionName(values, all) {
+export function conditionName(values, known) {
+  const all = values.length && kindOf(values[0]) === 'season' ? SEASONS : known;
   if (values.length === all.length || !values.every(nameOf)) return '';
   const others = all.filter(v => !values.includes(v));
   if (values.length > 1 && others.length === 1 && nameOf(others[0])) return `sauf ${nameOf(others[0])}`;

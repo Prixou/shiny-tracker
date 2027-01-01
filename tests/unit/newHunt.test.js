@@ -95,6 +95,11 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
     for (const key of ['491', '492']) expect(reset(key, 'dpp'), key).toEqual(why(`dans DPPt, ${p(key).name} demande un objet qui n'est plus distribué.`));
     expect(reset('143', 'xy')).toEqual(why('dans XY, Ronflex n\'est jamais shiny en cadeau ou en rencontre unique.'));
     expect(reset('1', 'swsh')).toEqual(why('dans EB, Bulbizarre n\'est jamais shiny en cadeau ou en rencontre unique.'));
+    // Piafabec et Caratroc offerts : au hasard en 2G, mais à un autre Dresseur ; déterminés d'avance dans HeartGold / SoulSilver.
+    for (const key of ['21', '213']) {
+      expect(reset(key, 'gsc'), key).toEqual(why(`dans OAC, ${p(key).name} est offert par un autre Dresseur\u00a0: même shiny, il porterait son ID, pas le tien.`));
+      expect(reset(key, 'hgss'), key).toEqual(why(`dans HGSS, ${p(key).name} n'est jamais shiny en cadeau ou en rencontre unique.`));
+    }
     // Un autre lieu convient (Latias errante), le ticket est donné (RFVF), ou l'app ne connaît aucun cadeau : rien à redire.
     expect([reset('380', 'rse'), reset('386', 'frlg'), reset('491', 'bdsp'), reset('147', 'sv')]).toEqual([[true, ''], [true, ''], [true, ''], [null, '']]);
     // La chasse préparée repart sur la vraie : Deoxys dans Rouge Feu / Vert Feuille.
@@ -116,6 +121,21 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
       .filter(cfg => canHuntWith(p('132'), cfg, data) !== false);
     expect(possible).toEqual([]);
     expect(huntWarning(p('132'), { game: 'sv', method: 'masuda' }, data)).toBe('Métamorph ne se reproduit pas\u00a0: pas d\'œufs possibles.');
+  });
+
+  it('jeu qui n\'a pas cette forme : l\'avertissement dit laquelle on y rencontre', () => {
+    const wild = (key, game, method) => huntWarning(p(key), { game, method }, data);
+    expect(wild('550', 'pla', 'pla_wild')).toBe('Dans LPA, on rencontre Bargantua Blanc, pas cette forme.');
+    expect(wild('550', 'pla', 'other')).toBe('Dans LPA, on rencontre Bargantua Blanc, pas cette forme.');
+    expect(wild('58', 'pla', 'pla_wild')).toBe('Dans LPA, on rencontre Caninos de Hisui, pas cette forme.');
+    expect(wild('669', 'usum', 'sos')).toBe('Dans USUL, on rencontre Flabébé Jaune, pas cette forme.');
+    expect(wild('423', 'sm', 'masuda')).toBe(''); // l'œuf, lui, donne la forme de sa mère
+    // Absent du jeu, sans autre forme : le nom du jeu s'accorde, et la phrase finit par un seul point.
+    expect(wild('10', 'sv', 'sv_wild')).toBe('Chenipan n\'apparaît pas dans le Pokédex d\'ÉV.');
+    const all = MAIN_DEX.flatMap(mon => GAMES.map(g => huntWarning(mon, { game: g.id, method: g.methods[0] }, data))).filter(Boolean);
+    expect([...new Set(all.filter(text => !/[^.]\.$/.test(text)))]).toEqual([]);
+    // La chasse préparée part dans un jeu où cette forme existe.
+    expect(newHuntConfig(p('550'), context({ defaultGame: 'pla' })).game).not.toBe('pla');
   });
 
   it('œufs : possibles pour un bébé ou pour Nidorina, impossibles quand aucun œuf ne donne ce Pokémon', () => {

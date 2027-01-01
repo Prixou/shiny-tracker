@@ -83,8 +83,11 @@ describe('textes des chasses', () => {
     expect(shown({})).toMatch(/Chance cumulée .* Un shiny sur 28 a cette forme\. /);
     expect(shown({ targetId: 'v-unown-d', game: 'frlg', method: 'wild' })).toContain('30 % des shiny ont cette forme.');
     expect(shown({ targetId: 'v-minior-blue', game: 'sv', method: 'sv_wild' })).toContain('Un shiny sur 7 a cette forme.');
-    // Toute lettre convient, l'œuf suit son parent, et cette lettre est seule dans sa salle.
-    for (const extra of [{ targetId: '201' }, { targetId: 'v-minior-blue', game: 'sv', method: 'masuda' }, { targetId: 'v-unown-f', game: 'bdsp', method: 'wild' }]) {
+    // Toute lettre convient, l'œuf suit son parent, une apparition massive n'a qu'une couleur, et cette lettre est seule dans sa salle.
+    for (const extra of [
+      { targetId: '201' }, { targetId: 'v-minior-blue', game: 'sv', method: 'masuda' }, { targetId: 'v-minior-blue', game: 'sv', method: 'sv_wild', opts: { outbreak: true } },
+      { targetId: 'v-unown-f', game: 'bdsp', method: 'wild' }
+    ]) {
       expect(shown(extra)).not.toContain('cette forme');
     }
   });

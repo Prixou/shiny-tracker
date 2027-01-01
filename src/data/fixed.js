@@ -1,4 +1,4 @@
-// Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), shiny à coup sûr, ou réservés à un objet.
+// Rencontres uniques et cadeaux à part : jamais shiny, à l'ID d'un autre Dresseur, shiny à coup sûr, ou réservés à un objet.
 // D'après les tables de PKHeX. Les espèces toujours bloquées dans un jeu sont dans games.js (GAME_LOCKS).
 
 /**
@@ -24,13 +24,25 @@ const OLD_GIFTS = {
 export const oldGift = (gameId, mode, key) => (mode === 'static' && OLD_GIFTS[gameId]?.keys.includes(key) ? OLD_GIFTS[gameId].gift : null);
 
 /**
- * Lignes à ne jamais chasser, alors que l'espèce se trouve autrement dans le jeu : jeu → mode de rencontre → clés
+ * Piafabec et Caratroc : leurs valeurs sont tirées au hasard en 2G, mais ils portent le nom et l'ID d'un autre Dresseur.
+ * @type {Record<string, string[]>}
+ */
+const OTHERS_GIFTS = { gsc: ['21', '213'] };
+/**
+ * Ce cadeau vient-il d'un autre Dresseur ? Même shiny, il porterait son ID, pas celui du joueur.
+ * @param {string} gameId
+ * @param {string} mode
+ * @param {string} key
+ * @returns {boolean}
+ */
+export const isOthersGift = (gameId, mode, key) => mode === 'gift' && !!OTHERS_GIFTS[gameId]?.includes(key);
+
+/**
+ * Lignes jamais shiny, alors que l'espèce se trouve autrement dans le jeu : jeu → mode de rencontre → clés
  * (« * » : toutes celles de ce mode).
  * @type {Record<string, Record<string, string[] | '*'>>}
  */
 const NEVER_SHINY = {
-  // Piafabec et Caratroc : offerts par un autre Dresseur, à son nom et à son ID.
-  gsc: { gift: ['21', '213'] },
   hgss: { gift: ['21', '213'] },
   bw: { gift: ['570'], static: ['571'] },
   b2w2: { gift: ['133', '570', '585'] },
@@ -46,7 +58,7 @@ const NEVER_SHINY = {
 };
 
 /**
- * Cette rencontre est-elle à ne jamais chasser : toujours non shiny, ou hors d'atteinte aujourd'hui (`oldGift`) ?
+ * Cette rencontre est-elle à ne jamais chasser : toujours non shiny, à un autre Dresseur, ou hors d'atteinte (`oldGift`) ?
  * @param {string} gameId
  * @param {string} mode
  * @param {string} key
@@ -54,7 +66,7 @@ const NEVER_SHINY = {
  */
 export const neverShiny = (gameId, mode, key) => {
   const keys = NEVER_SHINY[gameId]?.[mode];
-  return keys === '*' || !!keys?.includes(key) || !!oldGift(gameId, mode, key);
+  return keys === '*' || !!keys?.includes(key) || isOthersGift(gameId, mode, key) || !!oldGift(gameId, mode, key);
 };
 
 /**

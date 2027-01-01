@@ -2,6 +2,7 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { femaleOdds, femaleShare } from '../data/females.js';
 import { drawOdds, formDraw } from '../data/formDraws.js';
+import { isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { frSpaces } from '../lib/format.js';
 import { eggOf, evolutionPath } from './family.js';
@@ -24,11 +25,11 @@ export function shareText(share = 1) {
  * Pourquoi un shiny de cette chasse n'est pas toujours celui qu'on cherche, une phrase par raison : la chance annoncée est
  * celle d'un shiny, quel qu'il soit.
  * @param {Pokemon | null | undefined} p
- * @param {{ game: string, method: string }} cfg
+ * @param {{ game: string, method: string, opts?: Record<string, any> }} cfg
  * @returns {string[]}
  */
 export function shareNotes(p, cfg) {
-  if (!p) return [];
+  if (!p || isLockedIn(p, cfg.game)) return []; // jamais shiny dans ce jeu : rien à partager (Évoli ♀ en 2G)
   const egg = METHOD_BY_ID[cfg.method]?.eggs ? eggOf(p, cfg.game) : null;
   const females = femaleShare(p, cfg);
   const drawn = formDraw(p, cfg)?.share || 1;

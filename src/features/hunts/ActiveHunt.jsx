@@ -25,10 +25,18 @@ import IdleNotice from './IdleNotice.jsx';
 export const EGGS_PER_BOX = 30;
 
 /**
- * « Shiny trouvé ! » et ses voisins, accrochés au-dessus de la barre du bas quand même un petit compteur ne leur laisse pas
- * la place (texte agrandi, police large). Jamais en paysage, où ils cacheraient la fiche.
+ * Place qui reste au gros bouton : l'écran, sans la rangée des chasses (`--chips`), la fiche (`--above`) ni la barre du bas, et sans
+ * le reste, de hauteur fixe (en-tête, « Shiny trouvé ! », espaces).
  */
-const DOCKED = 'max-md:[@media(min-height:560px)]:sticky z-10 bottom-[calc(var(--nav-h)+var(--safe-bottom)+0.25rem)]';
+const ROOM = '[--room:calc(100dvh-var(--safe-top)-var(--safe-bottom)-var(--nav-h)-var(--chips)-var(--above)-11.75rem)]';
+/** Hauteur de « Shiny trouvé ! » : un peu moindre quand le gros bouton, chiffre déjà réduit, manque encore de place. */
+const ROW_HEIGHT = 'min-h-[clamp(3rem,var(--room)-2.5rem,4rem)]';
+
+/**
+ * « Shiny trouvé ! » et ses voisins, accrochés au-dessus de la barre du bas. Ils restent sous le compteur s'ils devaient le couvrir,
+ * quand même le plus petit ne tient pas (petit écran et texte très agrandi), et en paysage, où ils cacheraient la fiche.
+ */
+const DOCKED = 'max-md:[@media(min-height:560px)]:sticky z-10 bottom-[calc(var(--nav-h)+var(--safe-bottom)+0.25rem+min(0px,(var(--room)-4rem)*999))]';
 
 /** « 2 boîtes + 14 œufs » */
 const boxesText = n => {
@@ -53,6 +61,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
   const quickSteps = method.eggs ? [5, EGGS_PER_BOX] : [5, 10];
   const tier = nextTier(hunt, hunt.count);
   const count = fmtNumber(hunt.count);
+  const boxes = method.eggs && hunt.count >= EGGS_PER_BOX ? boxesText(hunt.count) : '';
 
   const add = useCallback((n, label = null) => {
     increment(hunt.id, n, label);
@@ -85,7 +94,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
   }, [plus, minus, sheet]);
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${ROOM}`}>
       <div ref={above} className="space-y-3">
         <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
         <IdleNotice hunt={hunt} />
@@ -95,22 +104,27 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
         {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">{dynamic ? 'Chaîne n°' : 'Phase'} {hunt.phases.length + 1}</span>}
         {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, avec les lignes qui l'entourent. */}
         <span key={bump} style={{ '--chars': count.length }}
-          className="text-[min(9rem,24vw,11dvh,130vw/var(--chars),max(3.25rem,var(--room)-5.5rem))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
+          className="text-[min(9rem,24vw,11dvh,130vw/var(--chars),max(2.25rem,var(--room)-4.25rem))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
         <span className="text-sm font-black uppercase tracking-wider">{dynamic ? method.chainName : unit} · toucher pour +{hunt.step}</span>
-        {method.eggs && hunt.count >= EGGS_PER_BOX && <span className="text-xs font-bold">{boxesText(hunt.count)}</span>}
-        {hunt.phases.length > 0 && <span className="text-xs font-bold">Total&nbsp;: {fmtNumber(total)}</span>}
+        {/* Sur une même ligne : le compteur tient sur un petit écran, même avec un nom long. */}
+        {(boxes || hunt.phases.length > 0) && (
+          <span className="flex flex-wrap justify-center gap-x-3 text-xs font-bold">
+            {boxes && <span>{boxes}</span>}
+            {hunt.phases.length > 0 && <span>Total&nbsp;: {fmtNumber(total)}</span>}
+          </span>
+        )}
       </CountButton>
 
       {/* Question sur le chrono affichée : ils cacheraient le compteur, ils restent dessous. */}
       <div className={`${hunt.idleMs ? '' : DOCKED} grid grid-cols-4 gap-2`}>
-        <button onClick={minus} disabled={hunt.count <= 0} className="btn-secondary flex-col gap-0.5 min-h-16 px-1" aria-label={`Retirer ${hunt.step}`}>
+        <button onClick={minus} disabled={hunt.count <= 0} className={`btn-secondary flex-col gap-0.5 px-1 ${ROW_HEIGHT}`} aria-label={`Retirer ${hunt.step}`}>
           <Minus className="w-5 h-5" /><span className="text-[11px]">−{hunt.step}</span>
         </button>
-        <button onClick={() => setSheet('phase')} className="btn-secondary flex-col gap-0.5 min-h-16 px-1">
+        <button onClick={() => setSheet('phase')} className={`btn-secondary flex-col gap-0.5 px-1 ${ROW_HEIGHT}`}>
           {dynamic ? <Link2 className="w-5 h-5" /> : <GitBranch className="w-5 h-5" />}
           <span className="text-[11px]">{dynamic ? 'Chaîne' : 'Phase'}</span>
         </button>
-        <button onClick={() => setSheet('found')} className="col-span-2 btn-primary bg-emerald-500 active:bg-emerald-400 shadow-emerald-500/20 min-h-16">
+        <button onClick={() => setSheet('found')} className={`col-span-2 btn-primary bg-emerald-500 active:bg-emerald-400 shadow-emerald-500/20 ${ROW_HEIGHT}`}>
           <Sparkles className="w-5 h-5" /> Shiny trouvé&nbsp;!
         </button>
       </div>

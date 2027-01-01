@@ -28,6 +28,7 @@ const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
  * @property {string} text Noms, numéro et mots équivalents, entre deux espaces.
  * @property {string} look Mots de sa forme que sa fiche n'affiche pas (« rouge » pour Flabébé), entre deux espaces.
  * @property {string[]} kinds Mots qui ne disent pas laquelle des formes : « forme », « motif », « fleur »…
+ * @property {string[]} begun Ceux de ses noms officiels, reconnus dès leur première lettre (« deoxys f » : Deoxys Forme Normale).
  * @property {string[]} names Noms entiers : anglais, français, puis français avec la forme de base (« Salarsen Forme Aigüe »).
  */
 /** @type {WeakMap<Pokemon, Wording>} */
@@ -41,8 +42,9 @@ function wordingOf(p) {
   let known = wordings.get(p);
   if (!known) {
     // « Motif Rouge » : chaque forme de l'espèce a un motif, mais seule celle de base est rouge.
-    const [first, ...rest] = normalize(BASE_FORMS[p.baseId]).split(' ');
-    const kinds = ['forme', FORM_WORDS[p.baseId] ?? (rest.length ? first : '')];
+    const base = normalize(BASE_FORMS[p.baseId]).split(' ');
+    const common = FORM_WORDS[p.baseId] ?? (base.length > 1 ? base[0] : '');
+    const kinds = ['forme', common];
     const look = normalize(BASE_FORMS[p.key]).split(' ').filter(w => !kinds.includes(w)).join(' ');
     const words = OTHER_WORDS.filter(([when]) => when.test(`${p.search} ${look}`)).map(([, w]) => w);
     // Quand la femelle a sa fiche, celle de l'espèce est la fiche du mâle.
@@ -51,6 +53,7 @@ function wordingOf(p) {
       text: ` ${[p.search, ...words].join(' ')} `,
       look: ` ${look} `,
       kinds,
+      begun: [base.includes('forme') ? 'forme' : '', common],
       names: [p.enName, p.name, fullName(p)].map(normalize)
     };
     wordings.set(p, known);
@@ -85,12 +88,12 @@ export function pokemonSearch(query = '') {
   const parts = words.map(w => ({ w, part: (several && w.length < 3) || w === 'male' ? ` ${w}` : w }));
   return (p, ...extra) => {
     const own = extra.map(normalize).join(' ');
-    const { text, look, kinds } = wordingOf(p);
+    const { text, look, kinds, begun } = wordingOf(p);
     // Un mot que la fiche n'affiche pas se tape depuis son début : « trèf » n'est pas « contrefaçon ».
     const missing = parts.filter(({ w, part }) => !`${text}${own}`.includes(part) && !look.includes(` ${w}`));
     // « Flabébé fleur bleue » : « fleur » ne compte que si un autre mot, en entier, désigne déjà ce Pokémon.
     return numbers.every(n => p.id === n.id || (!!n.text && own.includes(n.text)))
-      && missing.every(({ w }) => w.length > 2 && kinds.some(k => k.startsWith(w)))
+      && missing.every(({ w }) => (w.length > 2 ? kinds : begun).some(k => k.startsWith(w)))
       && (!missing.length || words.some(w => w.length > 2 && `${text}${look}`.includes(` ${w} `)));
   };
 }

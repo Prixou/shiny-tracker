@@ -78,7 +78,7 @@ describe('chance d\'apparition', () => {
       { key: '16', chance: 100, conditions: ['season-spring'] },
       { key: '19', chance: 40, conditions: ['season-winter'] }
     ];
-    expect(Object.fromEntries(chancesOf(slots))).toEqual({ 16: { chance: 100, when: '' } });
+    expect(Object.fromEntries(chancesOf(slots))).toEqual({ 16: { chance: 100, when: 'au printemps' } });
   });
 });
 
@@ -92,5 +92,13 @@ describe('conditions en français', () => {
     expect(conditionName(['time-morning', 'time-day'], times)).toBe('sauf la nuit');
     expect(conditionName(['weather-thunderstorm', 'weather-raining'], weather)).toBe('pluie ou orage');
     expect(conditionName(['weather-thunderstorm', 'weather-raining', 'weather-fog'], weather)).toBe('selon la météo');
+  });
+
+  it('une saison absente de la table compte : l\'hiver, des hautes herbes disparaissent sous la neige', () => {
+    const seasons = ['season-spring', 'season-summer', 'season-autumn', 'season-winter'];
+    const warm = seasons.slice(0, 3);
+    expect(conditionName(warm, warm)).toBe('sauf en hiver');
+    expect(conditionName(['season-winter'], ['season-winter'])).toBe('en hiver');
+    expect(conditionName(seasons, seasons)).toBe('');
   });
 });

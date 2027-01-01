@@ -6,8 +6,8 @@ import { encounterMethodName, GIFT_MODES, isWildMode, RESET_MODES } from '../../
 import { INCENSE_BABIES } from '../../data/evolutions.js';
 import { GUARANTEED, KEY_ITEMS, ODD_EGG } from '../../data/fixed.js';
 import { GAMES, GAME_BY_ID } from '../../data/games.js';
-import { CHANGES_FORM, formNoteIn } from '../../data/variantPlaces.js';
-import { ancestorsOf, eggOf, evolutionPath, needsEverstone } from '../family.js';
+import { CHANGES_FORM, formNoteIn, WILD_FORM } from '../../data/variantPlaces.js';
+import { ancestorsOf, eggOf, evolutionPath, evolutionsOf, needsEverstone } from '../family.js';
 import { placeKey, placesOf } from '../places.js';
 import { modes, optionContext } from './context.js';
 import { isWormhole } from './classic.js';
@@ -32,7 +32,9 @@ function eggInfo(egg, { p, key, data }, gameId) {
     const found = Object.keys(placesOf(data, egg)).includes(gameId);
     notes.push(`${found ? 'Donne' : 'Fais venir un parent de cette forme par Pokémon HOME et donne-lui'} ${found ? 'une Pierre Stase au parent' : 'une Pierre Stase'} pour garder cette forme.`);
   }
-  if (same && !formNoteIn(p, gameId)) notes.push('Prends un parent de cette forme.');
+  // Une espèce dont ce jeu n'a que l'autre forme à l'état sauvage (Tritosor Orient) : son œuf la donnerait aussi.
+  const foreign = [p, ...ancestorsOf(p), ...evolutionsOf(p)].some(q => WILD_FORM[q.key]?.[gameId]);
+  if ((same || foreign) && !formNoteIn(p, gameId)) notes.push('Prends un parent de cette forme.');
   return { note: notes.join(' ') || null, ...(path?.share > 1 ? { share: path.share } : {}) };
 }
 

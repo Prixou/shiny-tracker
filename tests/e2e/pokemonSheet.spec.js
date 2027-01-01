@@ -55,6 +55,32 @@ test('Fiche défilée : le nom reste en haut avec la croix, dans une barre qui n
   await expect(names).toHaveCount(1);
 });
 
+test.describe('Densité d\'écran qui ne tombe pas juste', () => {
+  test.use({ deviceScaleFactor: 2.625 });
+  test('Fiche défilée : pas un fil de ce qui défile au-dessus de la barre', async ({ page, seed }) => {
+    await seed({ catches: [quick('1')] });
+    const sheet = await openSheet(page, 'Bulbizarre');
+    await sheet.getByLabel('Surnom').scrollIntoViewIfNeeded();
+    await expect(sheet.getByText('Bulbizarre', { exact: true })).toHaveCount(2);
+    const body = sheet.locator('.overflow-y-auto').first();
+    const leaks = [];
+    for (let scroll = 400; scroll < 720; scroll += 27) {
+      const top = await body.evaluate((el, y) => { el.scrollTop = y; return el.getBoundingClientRect().top; }, scroll);
+      const strip = await page.screenshot({ clip: { x: 24, y: top - 4, width: 364, height: 8 } });
+      // Entre la poignée et la barre, la bande est d'une seule couleur, à un arrondi près (2 sur 255).
+      const gap = await page.evaluate(async png => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const cx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        cx.drawImage(image, 0, 0);
+        const { data } = cx.getImageData(0, 0, image.width, image.height);
+        return data.reduce((most, value, i) => Math.max(most, Math.abs(value - data[i % 4])), 0);
+      }, strip.toString('base64'));
+      if (gap > 2) leaks.push(`à ${scroll} px : écart de ${gap}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+});
+
 test('Fiche : une forme touchée s\'ouvre par le haut, avec sa région et sa génération', async ({ page, seed }) => {
   await seed({ catches: sampleCatches([{ key: '26' }, { key: '26' }]) });
   const sheet = await openSheet(page, 'Raichu');
@@ -192,6 +218,12 @@ test('Fiche : une forme montre ses propres lieux, et prévient quand on ne les c
   const dialga = (await openSheet(page, 'Dialga')).locator('section', { hasText: 'Où le trouver' });
   await dialga.getByRole('button', { name: /HeartGold \/ SoulSilver/ }).click();
   await expect(dialga.getByRole('button', { name: /^Ruines Sinjoh .*Arceus d'évènement plus distribué/ })).toBeVisible();
+  // Offert par un autre Dresseur : il peut être shiny, mais pas à l'ID du joueur.
+  await page.keyboard.press('Escape');
+  const shuckle = (await openSheet(page, 'Caratroc')).locator('section', { hasText: 'Où le trouver' });
+  await shuckle.getByRole('button', { name: /Or \/ Argent \/ Cristal/ }).click();
+  await expect(shuckle.getByRole('button', { name: /^Irisia .*à l'ID d'un autre Dresseur/ })).toBeVisible();
+  await expect(shuckle).not.toContainText('jamais shiny');
 });
 
 test('Fiche d\'une forme sans option dans « Mes jeux » : la mise en garde vient avec les options des autres jeux', async ({ page, seed }) => {

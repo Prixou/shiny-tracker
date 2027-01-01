@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { EVENTS } from '../../src/data/events.js';
 import { METHODS, unitOf } from '../../src/data/methods.js';
-import { dateText, fmtPercent, formatDate, formatTime, frSpaces, joinNames, ofUnit, plural } from '../../src/lib/format.js';
+import { GAMES } from '../../src/data/games.js';
+import { dateText, fmtPercent, formatDate, formatTime, frSpaces, joinNames, ofUnit, plural, withPoint } from '../../src/lib/format.js';
 
 // Espace ordinaire devant « : ; ! ? % » » ou après « « » : le signe pourrait passer seul à la ligne.
 const BREAKABLE = /( [:;!?%»](?=[\s.,)…]|$))|(« )/;
@@ -19,6 +20,11 @@ describe('typographie française', () => {
     const units = new Set(METHODS.map(m => ofUnit(unitOf({ method: m.id }))));
     expect(units).toEqual(new Set(['de rencontres', 'd\'œufs', 'de resets', 'd\'appels', 'de prises', 'd\'expéditions', 'de captures', 'de raids',
       'de téléportations', 'de bancs', 'de passages', 'de fossiles', 'de tentatives']));
+  });
+
+  it('point final : un seul, même après un jeu abrégé (« Champ. »)', () => {
+    expect(GAMES.map(g => withPoint(`Dans ${g.short}`)).filter(text => !/[^.]\.$/.test(text))).toEqual([]);
+    expect([withPoint('Dans ÉV'), withPoint('Dans Champ.')]).toEqual(['Dans ÉV.', 'Dans Champ.']);
   });
 
   it('espaces insécables : pourcentages et textes', () => {

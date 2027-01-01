@@ -40,6 +40,28 @@ describe('recherche d\'un Pokémon', () => {
     expect(filterPokedex({ filters: DEFAULT_FILTERS, query: 'zarbi a', shinies: {}, catchesByKey: {}, wishlist: {}, lists: [] }).map(p => p.name)).toEqual(['Zarbi']);
   });
 
+  it('nom officiel tapé lettre par lettre : la fiche ne disparaît jamais en route', () => {
+    const lost = [];
+    /** @type {Array<[string, string]>} */
+    const typed = [
+      ...Object.keys(BASE_FORMS).map(key => /** @type {[string, string]} */ ([fullName(getPokemon(key)), key])),
+      ['Dialga Forme Originelle', 'v-dialga-origin'], ['Palkia Forme Originelle', 'v-palkia-origin'], ['Giratina Forme Originelle', 'v-giratina-origin'],
+      ['Genesect Module Aqua', 'v-genesect-douse'], ['Arceus Type : Feu', 'v-arceus-fire'], ['Couafarel Coupe Cœur', 'v-furfrou-heart'],
+      ['Deoxys Forme Attaque', 'v-deoxys-attack'], ['Bargantua Motif Bleu', 'v-basculin-blue-striped'], ['Sancoki Mer Orient', 'v-gastrodon-east'],
+      ['Pitrouille Taille Maxi', 'v-pumpkaboo-large'], ['Keldeo Aspect Décidé', 'v-keldeo-resolute']
+    ];
+    for (const [official, key] of typed) {
+      const p = getPokemon(key), species = getPokemon(String(p.baseId)).name;
+      if (p.id === 201 || !official.startsWith(species)) continue; // Zarbi : une lettre dit laquelle ; « Forme de Motisma » commence autrement
+      for (let n = species.length; n <= official.length; n++) if (!names(official.slice(0, n)).includes(p.name)) lost.push(official.slice(0, n));
+    }
+    expect(lost).toEqual([]);
+    expect(names('deoxys fo')).toEqual(['Deoxys', 'Deoxys Attaque', 'Deoxys Défense', 'Deoxys Vitesse']);
+    // « f » ne veut dire « forme » que si l'espèce a un nom officiel qui commence ainsi : ni Évoli, ni Zarbi, ni Charmilly.
+    expect(['évoli f', 'pikachu f', 'zarbi f'].map(q => names(q))).toEqual([['Évoli ♀'], ['Pikachu ♀'], ['Zarbi F']]);
+    expect(names('charmilly f').filter(n => !/Charmilly$|Fleur|Fraise/.test(n))).toEqual([]);
+  });
+
   it('nom officiel d\'une forme, tel que le jeu l\'écrit : la bonne fiche, et elle seule', () => {
     for (const [query, name] of [
       ['Flabébé Fleur Bleue', 'Flabébé Bleu'], ['flabebe fleur rouge', 'Flabébé'], ['Lougaroc Forme Diurne', 'Lougaroc'], ['lougaroc forme nocturne', 'Lougaroc Forme Nocturne'],

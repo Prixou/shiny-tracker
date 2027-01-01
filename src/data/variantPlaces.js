@@ -1,7 +1,8 @@
 // Formes et genres que le jeu ne met pas partout : leurs lieux et leurs versions, d'après les numéros de forme des tables de PKHeX, et
 // leur chance d'apparition, d'après les mêmes tables et les chances par emplacement de PokéAPI.
 // Écarlate / Violet, Légendes Z-A, Légendes Arceus et DEPS n'ont pas besoin de règle : encounters.json y donne les lieux de chaque
-// forme (scripts/data/variants.mjs). La fiche de l'espèce vaut pour toutes ses formes et garde tous ses lieux.
+// forme (scripts/data/variants.mjs). La fiche de l'espèce vaut pour toutes ses formes et garde tous ses lieux, sauf là où le jeu n'a
+// pas du tout la sienne (WILD_FORM).
 
 /**
  * Ce qui distingue une forme de son espèce dans un jeu (rien : elle a tous ses lieux).
@@ -10,6 +11,7 @@
  * @property {string[]} [except] Les lieux de l'espèce où elle n'apparaît pas.
  * @property {string[] | Record<string, string[]>} [exceptModes] Les modes de rencontre qui ne la donnent jamais (genre imposé, forme vue
  *   seulement à l'appel), partout ou lieu par lieu.
+ * @property {boolean} [ally] Elle ne vient qu'à l'appel d'un autre Pokémon : ses appels à l'aide sont ceux d'un allié (`sos-ally`).
  * @property {number | Record<string, number>} [version] La seule version qui l'a (son rang dans `versions`), ou une par mode de rencontre.
  * @property {string[]} [both] Les lieux où elle est quand même dans les deux versions.
  * @property {number | Record<string, number>} [chance] Sa propre chance d'apparition (%), partout ou lieu par lieu, là où celle de
@@ -26,7 +28,7 @@ const EVERYWHERE = {};
 /** Seulement par l'œuf ou l'évolution. @type {VariantRule} */
 const NOWHERE = { only: [] };
 /** Alliés appelés à l'aide, jamais la rencontre de départ. @type {VariantRule} */
-const CALLED = { exceptModes: ['walk'] };
+const CALLED = { exceptModes: ['walk'], ally: true };
 
 /** Unys : dans l'eau d'une version, dans les remous de l'autre. @param {number} water @returns {VariantRule} */
 const unova = water => ({ version: { surf: water, 'super-rod': water, 'npc-trade': water, 'surf-spots': 1 - water, 'super-rod-spots': 1 - water } });
@@ -86,6 +88,7 @@ export const VARIANT_PLACES = {
   'v-shellos-east': {
     dpp: { only: ['Route 212 (est, vers Verchamps)', 'Route 213', 'Route 224', 'Verchamps'] }, oras: { version: 1 }, usum: NOWHERE, swsh: EVERYWHERE
   },
+  423: { sm: NOWHERE, usum: NOWHERE },
   'v-gastrodon-east': {
     dpp: { only: ['Route 212 (est, vers Verchamps)', 'Route 213', 'Route 222', 'Route 224', 'Chenal 230', 'Verchamps'] }, xy: NOWHERE,
     sm: EVERYWHERE, usum: EVERYWHERE, swsh: EVERYWHERE
@@ -93,7 +96,7 @@ export const VARIANT_PLACES = {
   // Bargantua : la fiche de l'espèce a les versions du motif rouge, celui de son image.
   550: {
     bw: unova(0), b2w2: unova(0), xy: { version: { 'super-rod': 0, 'good-rod': 1 }, both: ['Route 21'] }, usum: { version: 0 },
-    swsh: { version: 0, both: LAIR }
+    swsh: { version: 0, both: LAIR }, pla: NOWHERE
   },
   'v-basculin-blue-striped': {
     bw: unova(1), b2w2: unova(1), xy: { version: { 'super-rod': 1, 'good-rod': 0 }, except: ['Route 21'] }, usum: { version: 1 },
@@ -111,6 +114,7 @@ export const VARIANT_PLACES = {
   'v-vivillon-garden': { xy: EVERYWHERE },
   'v-vivillon-fancy': { xy: null, usum: null, za: null },
   // Flabébé : dans les fleurs de sa couleur ; les rares Orange et Blanc partout.
+  669: { usum: NOWHERE },
   'v-flabebe-orange': { xy: { chance: 4 }, usum: CALLED }, 'v-flabebe-white': { xy: { chance: 1 }, usum: CALLED },
   'v-flabebe-yellow': { xy: { exceptModes: ['walk', 'red-flowers', 'purple-flowers'], chance: 30 }, usum: EVERYWHERE },
   'v-flabebe-blue': { xy: { exceptModes: ['walk', 'red-flowers', 'yellow-flowers'], chance: 30 }, usum: NOWHERE },
@@ -140,6 +144,14 @@ export const VARIANT_PLACES = {
   'v-greninja-battle-bond': { za: NOWHERE, usum: NOWHERE, xy: null }, 'v-vivillon-poke-ball': { xy: NOWHERE },
   'v-floette-eternal': { sv: null, usum: null, xy: null }, 'v-magearna-original': { usum: null, sm: null }, 'v-ursaluna-bloodmoon': { pla: null },
   'v-gimmighoul-roaming': { za: null }
+};
+
+/**
+ * Espèce dont la forme de la fiche ne vit pas dans un jeu → celle qu'on y rencontre à sa place. D'après PKHeX.
+ * @type {Record<string, Record<string, string>>}
+ */
+export const WILD_FORM = {
+  423: { sm: 'v-gastrodon-east', usum: 'v-gastrodon-east' }, 550: { pla: 'v-basculin-white-striped' }, 669: { usum: 'v-flabebe-yellow' }
 };
 
 /** Espèce dont la fiche n'a que les lieux d'une version (VARIANT_PLACES) → la forme que l'autre version a à sa place. */

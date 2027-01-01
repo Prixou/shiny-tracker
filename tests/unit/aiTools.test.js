@@ -312,6 +312,7 @@ describe('outils de l\'assistant', () => {
       ['Métamorph', 'Violet', 'masuda', /Métamorph ne se reproduit pas/],
       // Cadeau jamais shiny, ticket de l'époque : la raison de « Nouvelle chasse », puis la vraie chasse.
       ['Pikachu', 'swsh', 'Soft Reset', /dans EB, Pikachu n'est jamais shiny en cadeau.*Possible : swsh · masuda/],
+      ['Caratroc', 'Cristal', 'reset', /dans OAC, Caratroc est offert par un autre Dresseur.*pas le tien\. Possible : gsc · wild/],
       ['Deoxys', 'rse', 'reset', /dans RSE, Deoxys demande un ticket qui n'est plus distribué\. Possible : frlg · reset/],
       ['Darkrai', 'dpp', '', /^Dans DPPt, Darkrai demande un objet qui n'est plus distribué\. Possible : bdsp · reset/]
     ])('%s en %s, « %s » : refusé', async (pokemon, jeu, methode, message) => {
@@ -378,6 +379,21 @@ describe('outils de l\'assistant', () => {
       expect((await call('proposer_chasse', { pokemon: 'Goupix d\'Alola', jeu: 'usum' })).actions[0].key).toBe('37-alola');
     });
 
+    it('jeu qui n\'a pas cette forme : le refus nomme celle qu\'on y rencontre, et sa clé', async () => {
+      for (const methode of ['', 'pla_wild']) {
+        await expect(call('proposer_chasse', { pokemon: '550', jeu: 'pla', methode }), methode).rejects.toThrow('Dans LPA, on rencontre Bargantua Blanc (v-basculin-white-striped), pas cette forme.');
+      }
+      expect((await call('proposer_chasse', { pokemon: 'v-basculin-white-striped', jeu: 'pla' })).actions[0].key).toBe('v-basculin-white-striped');
+      await expect(call('proposer_chasse', { pokemon: 'Caninos', jeu: 'pla' })).rejects.toThrow(/^Dans LPA, on rencontre Caninos de Hisui \(58-hisui\), pas cette forme\. Jeux possibles : /);
+      await expect(call('proposer_chasse', { pokemon: '423', jeu: 'sm', methode: 'wild' })).rejects.toThrow(/^Dans SL, on rencontre Tritosor Orient \(v-gastrodon-east\), pas cette forme\. Possible : sm · masuda/);
+      // L'œuf, lui, donne la forme de sa mère : la carte s'affiche.
+      expect((await call('proposer_chasse', { pokemon: '423', jeu: 'sm', methode: 'masuda' })).out).toMatchObject({ methode_id: 'masuda', remarque: expect.stringContaining('Prends un parent de cette forme.') });
+      const caught = async (pokemon, jeu, methode = '') => (await call('proposer_capture', { pokemon, jeu, methode })).actions[0].warnings;
+      expect(await caught('550', 'pla')).toEqual(['Dans LPA, on rencontre Bargantua Blanc, pas cette forme : vérifie la forme ou le jeu.']);
+      expect(await caught('Caninos', 'pla')).toEqual(['Dans LPA, on rencontre Caninos de Hisui, pas cette forme : vérifie la forme ou le jeu.']);
+      expect(await caught('423', 'sm', 'masuda')).toEqual([]);
+    });
+
     it('Méga-Évolution : la chasse de son espèce, dans les jeux où elle existe', async () => {
       const base = await call('proposer_chasse', { pokemon: 'Lucario', jeu: 'xy' });
       const mega = await call('proposer_chasse', { pokemon: 'Méga-Lucario', jeu: 'xy' });
@@ -405,10 +421,13 @@ describe('outils de l\'assistant', () => {
       expect(letter[0]).toMatchObject({ jeu_id: 'pla', methode_id: 'pla_mmo', remarque: expect.stringContaining('parmi les 28') });
       expect(letter.map(o => o.remarque).every(x => /lettre/.test(x))).toBe(true);
       expect((await call('proposer_chasse', { pokemon: 'v-unown-b', jeu: 'pla' })).out.remarque).toBe(letter[0].remarque);
-      // Météno d'une couleur : l'œuf du bon parent d'abord ; la rencontre sauvage, citée en une ligne, dit sa part.
+      // Une autre méthode du même jeu, citée en une ligne, dit sa part elle aussi.
+      expect(letter[0].autres_methodes).toEqual([expect.stringMatching(/ \(1\/\d+, un shiny sur 28 convient\)$/)]);
+      // Météno d'une couleur : une apparition massive n'en a qu'une, puis l'œuf du bon parent.
       const [core] = (await call('meilleures_options', { pokemon: 'v-minior-blue' })).out.options;
-      expect(core).toMatchObject({ jeu_id: 'sv', methode_id: 'masuda', remarque: 'Prends un parent de cette forme.' });
-      expect(core.autres_methodes).toEqual([expect.stringMatching(/ \(1\/\d+, un shiny sur 7 convient\)$/)]);
+      expect(core).toMatchObject({ jeu_id: 'sv', methode_id: 'sv_wild', remarque: 'Une apparition massive n\'a qu\'une couleur\u00a0: attends-en une de la bonne.' });
+      expect(core.autres_methodes).toEqual([expect.stringMatching(/^Méthode Masuda .*\(1\/\d+\)$/)]);
+      expect((await call('proposer_chasse', { pokemon: 'v-minior-blue', jeu: 'sv' })).out.remarque).toBe(core.remarque);
     });
 
     it('œufs sans Masuda : possibles pour tout Pokémon qui se reproduit', async () => {

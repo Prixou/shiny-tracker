@@ -13,7 +13,7 @@ import { runSteps } from '../lib/steps.js';
 import { bestOptions } from './bestOptions.js';
 import { bankOpen, isBankOnly, viaBank } from './bank.js';
 import { paceFor } from './pace.js';
-import { placesOf } from './places.js';
+import { placesOf, wildForm } from './places.js';
 
 /** Consoles proposées (Pokémon GO ne compte pas dans le living dex). */
 export const TONIGHT_PLATFORMS = /** @type {const} */ (['switch', '3ds', 'ds', 'gba']);
@@ -93,7 +93,7 @@ function usefulShare(data, shinies) {
   const share = keys => Math.max(1, keys.filter(k => !shinies[k]).length) / (keys.length || 1);
   /** @type {Record<string, number>} */
   const outbreaks = {};
-  const inOutbreaks = mode => MAIN_DEX.filter(p => !p.isShinyLocked && placesOf(data, p).pla?.some(x => x.mode === mode)).map(p => p.key);
+  const inOutbreaks = mode => MAIN_DEX.map(p => wildForm(p, 'pla')).filter(p => !p.isShinyLocked && placesOf(data, p).pla?.some(x => x.mode === mode)).map(p => p.key);
   return (o, p) => {
     if (o.cfg.method === 'wormhole') return share(WORMHOLES[wormholeColor(o.via || p.key)] || []);
     const mode = OUTBREAKS[o.cfg.method];

@@ -208,6 +208,22 @@ test('« Shiny trouvé ! » reste au-dessus de la barre du bas : petit écran, t
   expect((await measure(412, 915, 100)).room, 'question affichée').toBeGreaterThan(0);
 });
 
+/** Haut des boutons, bas du dernier texte du compteur et de la fiche, haut de la barre du bas, une fois l'écran remis en page. */
+const layout = async (page, [width, height, size, wide]) => {
+  await page.setViewportSize({ width, height });
+  return page.evaluate(async ([percent, spacing]) => {
+    Object.assign(document.documentElement.style, { fontSize: `${percent}%`, letterSpacing: spacing });
+    await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    const counter = document.querySelector('[data-counter]');
+    const found = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Shiny trouvé'));
+    const box = el => el.getBoundingClientRect();
+    return {
+      buttons: box(found).top, buttonsEnd: box(found).bottom, bar: box(document.querySelector('nav[aria-label="Navigation principale"]')).top,
+      text: box(counter.lastElementChild).bottom, counter: box(counter).top, card: box(counter.previousElementSibling).bottom
+    };
+  }, [size, wide ? '0.08em' : '']);
+};
+
 test('Compteur : il prend la place qui reste, et aucun bouton ne couvre ses textes ni la fiche', async ({ page, seed }) => {
   const phases = [{ count: 212, at: 1 }];
   const bonus = { method: 'sv_wild', count: 247, opts: { outbreak: true, sparkling: 3 } };
@@ -216,22 +232,10 @@ test('Compteur : il prend la place qui reste, et aucun bouton ne couvre ses text
     ui: { activeHuntId: 'h1' }
   });
   await page.goto('/?tab=hunts');
-  /** Haut des boutons, bas du dernier texte du compteur et de la fiche, une fois l'écran remis en page. */
-  const layout = async ([width, height, size, wide]) => {
-    await page.setViewportSize({ width, height });
-    return page.evaluate(async ([percent, spacing]) => {
-      Object.assign(document.documentElement.style, { fontSize: `${percent}%`, letterSpacing: spacing });
-      await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-      const counter = document.querySelector('[data-counter]');
-      const found = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Shiny trouvé'));
-      const box = el => el.getBoundingClientRect();
-      return { buttons: box(found).top, text: box(counter.lastElementChild).bottom, counter: box(counter).top, card: box(counter.previousElementSibling).bottom };
-    }, [size, wide ? '0.08em' : '']);
-  };
   // `wide` : police large, comme certains téléphones en proposent ; les textes de la fiche passent sur plus de lignes.
   const phones = [[360, 740, 100, true], [412, 732, 100, true], [412, 850, 130], [412, 915, 130], [360, 640, 100]];
   const check = async screen => {
-    const { buttons, text, counter, card } = await layout(screen);
+    const { buttons, text, counter, card } = await layout(page, screen);
     expect(buttons, `textes du compteur, ${screen}`).toBeGreaterThanOrEqual(text);
     expect(counter, `fiche, ${screen}`).toBeGreaterThanOrEqual(card);
   };
@@ -245,4 +249,31 @@ test('Compteur : il prend la place qui reste, et aucun bouton ne couvre ses text
   await chips(page).filter({ hasText: 'Évoli' }).click();
   await expect(page.getByText('Chrono arrêté')).toBeVisible();
   for (const screen of phones) await check(screen);
+});
+
+test('Nom très long : le compteur se lit en entier, et « Shiny trouvé ! » reste au-dessus de la barre du bas tant qu\'il tient', async ({ page, seed }) => {
+  const phases = [{ count: 1234, at: 1 }, { count: 2468, at: 2 }];
+  await seed({
+    hunts: [
+      hunt('h1', 'v-alcremie-caramel-swirl-strawberry-sweet', { game: 'swsh', method: 'masuda', count: 12345, step: 5, phases }),
+      hunt('h2', 'v-lycanroc-midnight', { game: 'usum', method: 'sos', count: 31, phases })
+    ],
+    ui: { activeHuntId: 'h1' }
+  });
+  await page.goto('/?tab=hunts');
+  for (const name of ['Charmilly', 'Lougaroc']) {
+    await chips(page).filter({ hasText: name }).click();
+    await expect(page.getByRole('heading', { name: new RegExp(name) })).toBeVisible();
+    for (const screen of [[360, 740, 100], [412, 732, 100], [393, 851, 115], [412, 915, 100], [412, 915, 130]]) {
+      const { buttons, buttonsEnd, bar, text } = await layout(page, screen);
+      expect(buttons, `${name}, textes du compteur, ${screen}`).toBeGreaterThanOrEqual(text);
+      expect(buttonsEnd, `${name}, barre du bas, ${screen}`).toBeLessThanOrEqual(bar);
+    }
+    // Petit écran et texte très agrandi : plus rien ne tient, les boutons restent sous le compteur au lieu de le couvrir.
+    for (const screen of [[360, 640, 130], [360, 740, 130], [412, 732, 130]]) {
+      const { buttons, text, counter, card } = await layout(page, screen);
+      expect(buttons, `${name}, textes du compteur, ${screen}`).toBeGreaterThanOrEqual(text);
+      expect(counter, `${name}, fiche, ${screen}`).toBeGreaterThanOrEqual(card);
+    }
+  }
 });

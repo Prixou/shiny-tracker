@@ -2,9 +2,9 @@
 // et ce que l'app ne peut pas garantir d'une forme.
 /** @import { BestOption, EncounterData } from './types.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
-import { GAMES } from '../data/games.js';
+import { GAME_BY_ID, GAMES } from '../data/games.js';
 import { getPokemon } from '../data/pokedex.js';
-import { CHANGES_FORM } from '../data/variantPlaces.js';
+import { CHANGES_FORM, WILD_FORM } from '../data/variantPlaces.js';
 import { frSpaces, joinNames } from '../lib/format.js';
 import { knowsPlaces } from './places.js';
 
@@ -48,14 +48,16 @@ export function whyNoHunt(p) {
 }
 
 /**
- * À savoir avant de chasser une forme : elle se change après la capture, ou l'app ne connaît que les lieux de son espèce
- * (null : rien à signaler).
+ * À savoir avant de chasser une forme : un jeu n'a que l'une de ses sœurs, elle se change après la capture, ou l'app ne connaît que
+ * les lieux de son espèce (null : rien à signaler).
  * @param {Pokemon} p
  * @param {EncounterData | null} data
  * @param {Array<BestOption & { more?: BestOption[] }>} options Les options montrées.
  * @returns {string | null}
  */
 export function formCaution(p, data, options) {
+  const wild = WILD_FORM[p.key];
+  if (wild) return `Dans ${joinNames(Object.keys(wild).map(g => GAME_BY_ID[g].short))}, on rencontre ${getPokemon(Object.values(wild)[0]).name}, pas cette forme.`;
   if (p.variantKind !== 'form') return null;
   if (CHANGES_FORM.has(p.baseId)) return frSpaces('Sa forme se change après la capture : chasse l\'espèce, puis change-la.');
   /** @param {BestOption} o */

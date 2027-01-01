@@ -57,7 +57,8 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
           Ton exemplaire est provisoire&nbsp;: chasse-le avec l'une de ces options pour avoir le tien, à ton ID.
         </p>
       )}
-      {caution && (main.length > 0 || showOthers) && <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">{caution}</p>}
+      {/* Une forme : seulement avec une chasse à lancer. Une espèce : la forme que ses jeux ont à la place, toujours utile. */}
+      {caution && (main.length > 0 || showOthers || !pokemon.isVariant) && <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">{caution}</p>}
 
       {sure.map(o => <SureShiny key={o.game} option={o} />)}
 

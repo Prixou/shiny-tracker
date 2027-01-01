@@ -17,9 +17,10 @@ export default function SheetBar({ p, body, title, onClose }) {
     return () => io.disconnect();
   }, [body, title]);
   return (
-    // Marges négatives : la barre va jusqu'aux bords du panneau, par-dessus ses marges intérieures.
+    // Marges négatives : la barre va jusqu'aux bords du panneau, par-dessus ses marges intérieures. Son ombre la prolonge
+    // d'un pixel vers le haut : aux densités qui ne tombent pas juste (2,625), un fil de ce qui défile y passait.
     <div className="sticky -top-4 z-20 h-0 -mx-5">
-      <div className={`flex items-center gap-2 h-14 pl-5 pr-7 ${scrolled ? 'bg-slate-900 border-b border-slate-800' : 'pointer-events-none -mt-1'}`}>
+      <div className={`flex items-center gap-2 h-14 pl-5 pr-7 ${scrolled ? 'bg-slate-900 border-b border-slate-800 shadow-[0_-1px_0_var(--color-slate-900)]' : 'pointer-events-none -mt-1'}`}>
         {scrolled && (
           <span className="flex flex-1 min-w-0 items-center gap-2 animate-fade-in" aria-hidden="true">
             <Sprite pokemon={p} alt="" className="w-10 h-10 shrink-0" />

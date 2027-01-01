@@ -53,17 +53,21 @@ export function evolvesIn(key, gameId) {
   return !REPLACED.some(r => r.id === Number(key) && r.games.includes(gameId));
 }
 
-const TRADES = new Set(['65', '68', '76', '76-alola', '94', '186', '199', '208', '212', '230', '233', '367', '368', '464', '466', '467', '474', '477',
-  '526', '534', '589', '617', '683', '685', '709', '711']);
-// Un objet y remplace l'échange (Fil de Liaison).
-const NO_TRADE_NEEDED = new Set(['pla', 'za']);
+const TRADES = new Set(['65', '68', '76', '76-alola', '94', '186', '199', '208', '212', '230', '233', '350', '367', '368', '464', '466', '467', '474',
+  '477', '526', '534', '589', '617', '683', '685', '709', '711']);
+/**
+ * Jeux où l'échange n'est pas nécessaire : Légendes Arceus (Fil de Liaison, pour tous ; Légendes Z-A ne l'a pas), et pour Milobellus
+ * ceux où l'on monte sa Beauté. D'après les tables d'évolution de PKHeX.
+ */
+const NO_TRADE_NEEDED = new Set(['pla']);
+const BEAUTY_GAMES = new Set(['rse', 'dpp', 'hgss', 'oras', 'bdsp']);
 /**
  * Cette évolution demande-t-elle un échange dans ce jeu ?
  * @param {string} key
  * @param {string} gameId
  * @returns {boolean}
  */
-export const evolvesByTrade = (key, gameId) => TRADES.has(key) && !NO_TRADE_NEEDED.has(gameId);
+export const evolvesByTrade = (key, gameId) => TRADES.has(key) && !NO_TRADE_NEEDED.has(gameId) && !(key === '350' && BEAUTY_GAMES.has(gameId));
 
 const CLOAK = { share: 2, gender: 'f', note: 'Seule une femelle évolue ainsi (1 sur 2). Cheniti prend la cape du lieu de son dernier combat, et Cheniselle la garde.' };
 /**

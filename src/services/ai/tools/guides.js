@@ -5,7 +5,7 @@ import { GAME_BY_ID } from '../../../data/games.js';
 import { GUIDES } from '../../../data/guides.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
-import { fmtOdds } from '../../../lib/format.js';
+import { fmtOdds, withPoint } from '../../../lib/format.js';
 import { matching, resolveGame } from './resolve.js';
 
 const gameNames = guide => guide.games.map(id => GAME_BY_ID[id]?.short || id);
@@ -36,7 +36,7 @@ export const tutoriel = {
   async run(args) {
     const game = args.jeu ? resolveGame(args.jeu) : null;
     const guides = game ? GUIDES.filter(g => g.games.includes(game.id)) : GUIDES;
-    if (!guides.length) throw new Error(`Aucun tuto pour ${game.short}. Jeux couverts : ${[...new Set(GUIDES.flatMap(gameNames))].join(', ')}.`);
+    if (!guides.length) throw new Error(`${withPoint(`Aucun tuto pour ${game.short}`)} Jeux couverts : ${[...new Set(GUIDES.flatMap(gameNames))].join(', ')}.`);
     if (!args.methode) return guides.length === 1 ? full(guides[0]) : { tutoriels: guides.map(summary) };
     const found = matching(args.methode, guides.map(g => ({
       item: g, id: g.id, label: g.title, names: [g.id, g.title, ...g.methods.flatMap(id => [id, METHOD_BY_ID[id]?.name || id])]

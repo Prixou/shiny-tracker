@@ -3,12 +3,14 @@ import { Plus } from 'lucide-react';
 import { getPokemon } from '../../data/pokedex.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { fmtNumber } from '../../lib/format.js';
+import { useHeightVar } from '../../lib/hooks.js';
 import { Sprite } from '../../ui/index.js';
 
 /** Chasses en cours : une rangée qui défile, la chasse choisie toujours visible, et « Nouvelle » toujours à portée. */
 export default function HuntChips({ hunts, selectedId, onSelect, onNew }) {
   const rowRef = useRef(null);
   const selectedRef = useRef(null);
+  const chips = useHeightVar('--chips');
   // Amène la chasse choisie au milieu de la rangée, sans faire défiler la page.
   useEffect(() => {
     const row = rowRef.current;
@@ -16,7 +18,7 @@ export default function HuntChips({ hunts, selectedId, onSelect, onNew }) {
     if (row && chip) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
   }, [selectedId]);
   return (
-    <div className="flex items-center gap-2">
+    <div ref={chips} className="flex items-center gap-2">
       {hunts.length > 0 && (
         <div ref={rowRef} role="group" aria-label="Chasses en cours"
           className="relative min-w-0 -ml-4 pl-4 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth">

@@ -16,7 +16,7 @@ function alola({ key, at, add }) {
     if (calls.length) add(g, { method: 'sos' }, { label: 'Appels à l\'aide (chaîne 31+)', places: calls });
     else if (allies.length) {
       add(g, { method: 'sos' }, {
-        label: 'Allié appelé par une autre espèce (chaîne 31+)', places: allies, aside: true,
+        label: 'Allié appelé par un autre Pokémon (chaîne 31+)', places: allies, aside: true,
         note: 'Il ne vient qu\'à l\'appel d\'un autre Pokémon, souvent rarement ou seulement par un certain temps.'
       });
     }

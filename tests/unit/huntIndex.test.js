@@ -62,6 +62,21 @@ describe('Pokémon disponibles par méthode', () => {
     expect(huntOptions(eevee, data, {}, { all: true }).length).toBeGreaterThan(huntOptions(eevee, data).length);
   });
 
+  it('jeu qui n\'a pas la forme de base : celle qu\'on y rencontre, même variantes masquées', () => {
+    for (const method of ['pla_wild', 'pla_mo', 'pla_mmo']) {
+      const keys = keysOf(`pla|${method}`);
+      expect([keys.has('v-basculin-white-striped'), keys.has('550')], method).toEqual([true, false]);
+      const filter = { filters: { ...DEFAULT_FILTERS, hunt: `pla|${method}` }, shinies: {}, catchesByKey: {}, wishlist: {}, lists: [], showVariants: false, huntKeys: keys };
+      expect(filterPokedex(filter), method).toHaveLength(keys.size);
+      expect(filterPokedex({ ...filter, query: 'bargantua' }).map(p => p.name), method).toEqual(['Bargantua Blanc']);
+    }
+    expect([...['423', '669'], ...['v-gastrodon-east', 'v-flabebe-yellow']].map(key => keysOf('usum|sos').has(key))).toEqual([false, false, true, true]);
+    // L'œuf donne la forme de sa mère : l'espèce seule, sans doublon.
+    expect(['423', '669', 'v-gastrodon-east', 'v-flabebe-yellow'].map(key => keysOf('usum|masuda').has(key))).toEqual([true, true, false, false]);
+    // Ailleurs, une variante n'a pas d'entrée à elle.
+    expect(new Set(index().entries.flatMap(e => [...e.keys]).filter(key => getPokemon(key).isVariant))).toEqual(new Set(['v-basculin-white-striped', 'v-gastrodon-east', 'v-flabebe-yellow']));
+  });
+
   it('libellé, et tes shiny déjà obtenus parmi les Pokémon d\'une méthode', () => {
     expect(huntMethodLabel('xy|radar')).toBe('📡 Poké Radar · XY');
     const entry = index().byId.get('xy|chain_fishing');

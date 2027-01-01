@@ -3,15 +3,16 @@
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GIFT_MODES, RESET_MODES } from '../data/encounterMethods.js';
-import { oldGift } from '../data/fixed.js';
+import { isOthersGift, oldGift } from '../data/fixed.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { charmAvailable } from '../data/odds.js';
 import { getPokemon, isAvailableIn } from '../data/pokedex.js';
+import { ofUnit, withPoint } from '../lib/format.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
 import { eggOf } from './family.js';
 import { defaultMethodFor } from './hunt.js';
-import { canShine, placeKey, placesOf } from './places.js';
+import { canShine, localForm, placeKey, placesOf } from './places.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
 /** Nombre d'options proposées d'un appui. */
@@ -44,7 +45,7 @@ function knownMethods(p, game, data) {
 
 /**
  * Pourquoi le Soft Reset est exclu, alors que l'app connaît les cadeaux et les rencontres fixes de ce Pokémon dans ce
- * jeu : aucun ne peut être shiny aujourd'hui. ('' : elle n'en connaît pas, ou l'un d'eux convient.)
+ * jeu : aucun ne donnerait aujourd'hui un shiny à soi. ('' : elle n'en connaît pas, ou l'un d'eux convient.)
  * @param {Pokemon} p
  * @param {string} game
  * @param {EncounterData | null} data
@@ -56,8 +57,10 @@ export function whyNoReset(p, game, data) {
   const fixed = (placesOf(data, species)[game] || []).filter(x => RESET_MODES.has(x.mode) || GIFT_MODES.has(x.mode));
   if (!fixed.length || fixed.some(x => canShine(game, x.mode, key))) return '';
   const gift = fixed.map(x => oldGift(game, x.mode, key)).find(Boolean);
-  const { short } = GAME_BY_ID[game];
-  return `dans ${short}, ${species.name} ${gift ? `demande un ${gift} qui n'est plus distribué` : 'n\'est jamais shiny en cadeau ou en rencontre unique'}.`;
+  const why = gift ? `demande un ${gift} qui n'est plus distribué`
+    : fixed.some(x => isOthersGift(game, x.mode, key)) ? 'est offert par un autre Dresseur\u00a0: même shiny, il porterait son ID, pas le tien'
+      : 'n\'est jamais shiny en cadeau ou en rencontre unique';
+  return `dans ${GAME_BY_ID[game].short}, ${species.name} ${why}.`;
 }
 
 /**
@@ -88,11 +91,13 @@ export function huntWarning(p, cfg, data) {
   if (can) return '';
   const blocked = cfg.method === 'reset' && whyNoReset(p, cfg.game, data);
   if (blocked) return `«\u00a0${METHOD_BY_ID.reset.name}\u00a0»\u00a0: ${blocked}`;
-  if (!isAvailableIn(p, cfg.game)) return `${p.name} n'apparaît pas dans le Pokédex de ${game}.`;
+  const local = localForm(p, cfg.game);
+  if (local) return `Dans ${game}, on rencontre ${local.name}, pas cette forme.`;
+  if (!isAvailableIn(p, cfg.game)) return withPoint(`${p.name} n'apparaît pas dans le Pokédex ${ofUnit(game)}`);
   if (can === null) return '';
   const method = METHOD_BY_ID[cfg.method];
   if (!method?.eggs) return `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
-  return hunted(p).canBreed ? `Aucun œuf ne donne ${p.name} dans ${game}.` : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
+  return hunted(p).canBreed ? withPoint(`Aucun œuf ne donne ${p.name} dans ${game}`) : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
 }
 
 /**

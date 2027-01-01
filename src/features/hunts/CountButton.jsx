@@ -1,14 +1,8 @@
 import { useRef } from 'react';
 
 /**
- * Place qui reste au bouton : l'écran, sans ce qui précède (`--above`, mesuré par ActiveHunt), sans la barre du bas et sans
- * le reste, de hauteur fixe (en-tête, puces, « Shiny trouvé ! », espaces).
- */
-const ROOM = '[--room:calc(100dvh-var(--safe-top)-var(--safe-bottom)-var(--nav-h)-var(--above)-14.75rem)]';
-
-/**
  * Gros bouton +1 : 36 % de l'écran, ou moins pour que « Shiny trouvé ! », juste dessous, ne passe pas sous la barre du
- * bas.
+ * bas (`--room`, calculé par ActiveHunt).
  *
  * Chaque doigt qui se pose compte, tout de suite : un `click` se perdrait quand le deuxième pouce se
  * pose avant que le premier soit levé, ou quand le doigt glisse un peu. Un geste repris par le système (retour,
@@ -35,7 +29,7 @@ export default function CountButton({ onCount, onTakeBack, label, children }) {
   const click = e => { if (e.detail === 0 || e.timeStamp - last.current > 700) onCount(); };
   return (
     <button type="button" data-counter aria-label={label} onPointerDown={down} onPointerUp={up} onPointerCancel={cancel} onClick={click} onContextMenu={e => e.preventDefault()}
-      className={`relative w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-2xl shadow-amber-500/25 active:scale-[0.985] transition-transform select-none touch-none! ${ROOM} min-h-[clamp(7.5rem,var(--room),36dvh)] flex flex-col items-center justify-center gap-1`}>
+      className={`relative w-full overflow-hidden rounded-[2rem] bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-2xl shadow-amber-500/25 active:scale-[0.985] transition-transform select-none touch-none! min-h-[clamp(6.5rem,var(--room),36dvh)] flex flex-col items-center justify-center gap-1`}>
       {children}
     </button>
   );

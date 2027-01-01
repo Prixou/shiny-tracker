@@ -78,20 +78,20 @@ export default function App({ start }) {
             <Sparkles className="w-3.5 h-3.5 absolute top-2.5 right-2.5" />
           </button>
         )}
+        {/* Une attente par panneau. Dans une attente commune, le premier chargement de l'un masque un instant ceux qui sont déjà
+            ouverts, et React les relance dans le désordre : panneau du dessus figé, Retour qui en ferme deux. */}
         <ErrorBoundary onClose={() => { setOpen({ assistant: false, bank: false, tonight: false }); setMounted({ assistant: false, bank: false }); }}>
-          <Suspense fallback={null}>
-            {open.tonight && <TonightSheet onClose={() => hide('tonight')} />}
-            {mounted.bank && <BankPlanSheet open={open.bank} onClose={() => hide('bank')} />}
-            {mounted.assistant && <AssistantSheet open={open.assistant} onClose={() => hide('assistant')} />}
-          </Suspense>
+          <Suspense fallback={null}>{open.tonight && <TonightSheet onClose={() => hide('tonight')} />}</Suspense>
+          <Suspense fallback={null}>{mounted.bank && <BankPlanSheet open={open.bank} onClose={() => hide('bank')} />}</Suspense>
+          <Suspense fallback={null}>{mounted.assistant && <AssistantSheet open={open.assistant} onClose={() => hide('assistant')} />}</Suspense>
         </ErrorBoundary>
 
         <ErrorBoundary onClose={() => { setPokemonKey(null); setNewHunt(null); setImportCode(null); }}>
+          <Suspense fallback={null}>{pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}</Suspense>
           <Suspense fallback={null}>
-            {pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}
             {newHunt && <NewHuntSheet initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
-            {importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}
           </Suspense>
+          <Suspense fallback={null}>{importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}</Suspense>
         </ErrorBoundary>
       </div>
     </NavContext.Provider>

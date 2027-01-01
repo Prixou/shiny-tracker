@@ -165,6 +165,12 @@ describe('formCaution : ce que l\'app ne garantit pas', () => {
     expect(caution('v-unown-b')).toMatch(/^Lieux de l'espèce dans HGSS et DPPt.: cette forme n'y apparaît pas forcément\.$/);
   });
 
+  it('espèce absente d\'un jeu qui n\'a que son autre forme : la fiche dit laquelle', () => {
+    expect(caution('550')).toBe('Dans LPA, on rencontre Bargantua Blanc, pas cette forme.');
+    expect(caution('423')).toBe('Dans SL et USUL, on rencontre Tritosor Orient, pas cette forme.');
+    expect(caution('669')).toBe('Dans USUL, on rencontre Flabébé Jaune, pas cette forme.');
+  });
+
   it('rien à dire quand les lieux sont ceux de la forme, ni pour une espèce ou une femelle', () => {
     for (const key of ['v-deerling-winter', 'v-florges-blue', 'v-basculin-blue-striped', 'v-lycanroc-dusk', 'v-pumpkaboo-super', 'v-wormadam-sandy', '585', '201', '678-f']) expect(caution(key), key).toBeNull();
   });

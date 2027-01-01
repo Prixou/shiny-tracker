@@ -72,6 +72,14 @@ describe('explorateur par zones', () => {
     for (const key of ['128-paldea-combat', '128-paldea-blaze', '128-paldea-aqua']) expect(svKeys).toContain(key);
   });
 
+  it('affiche la forme que le jeu a vraiment quand il n\'a pas celle de base', () => {
+    const shown = (game, key) => zonesOf(data, game).filter(z => keys(z).includes(key)).map(z => z.name);
+    for (const [game, base, local, name] of [['pla', '550', 'v-basculin-white-striped', 'Côte Lazuli'], ['sm', '423', 'v-gastrodon-east', 'Île Noadkoko'], ['usum', '669', 'v-flabebe-yellow', 'Jardin de Mele-Mele']]) {
+      expect(shown(game, base), `${base} ${game}`).toEqual([]);
+      expect(shown(game, local), `${local} ${game}`).toContain(name);
+    }
+  });
+
   it('donne la même version que la fiche, et dit quelle forme l\'autre version a à la place', () => {
     const at = (game, name, key) => zone(game, name).encounters.find(e => e.p.key === key);
     expect(at('swsh', 'Forêt de Lumirinth', '876')).toMatchObject({ versions: ['Épée'], other: { name: 'Wimessir ♀', versions: ['Bouclier'] } });

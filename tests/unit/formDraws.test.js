@@ -53,17 +53,25 @@ describe('forme tirée au hasard à la rencontre', () => {
     for (const key of ['v-unown-i', 'v-unown-v']) expect(only(key, 'gsc', 'wild')).toMatchObject({ share: 2, note: only('201', 'gsc', 'wild').note });
   });
 
-  it('Météno : une couleur sur 7 à l\'état sauvage ; l\'œuf du bon parent, lui, est sûr, donc la meilleure option', () => {
+  it('Météno : une couleur sur 7 à l\'état sauvage, une seule par apparition massive ; l\'œuf, lui, suit son parent', () => {
     expect(colours).toHaveLength(13);
     for (const key of colours) {
-      for (const [game, method] of [['sv', 'sv_wild'], ['usum', 'wild'], ['sm', 'wild']]) {
-        expect(only(key, game, method), `${key} ${game}`).toMatchObject({ share: 7, note: expect.stringMatching(/La couleur est tirée au hasard parmi les 7\.$/), odds: only('774', game, method).odds });
+      for (const game of ['usum', 'sm']) {
+        expect(only(key, game, 'wild'), `${key} ${game}`).toMatchObject({ share: 7, note: expect.stringMatching(/La couleur est tirée au hasard parmi les 7\.$/), odds: only('774', game, 'wild').odds });
+      }
+      for (const game of ['sv', 'usum', 'sm']) {
         expect(only(key, game, 'masuda').share, key).toBeUndefined();
         expect(only(key, game, 'masuda').note, key).toBe('Prends un parent de cette forme.');
       }
-      const [best] = bestOptions(getPokemon(key), data).main;
-      expect(best, key).toMatchObject({ game: 'sv', cfg: { method: 'masuda' } });
-      expect(best.more.map(o => o.cfg.method), key).toEqual(['sv_wild']);
+      // Écarlate / Violet : au même taux, une apparition massive de la bonne couleur va plus vite que les œufs, sûrs eux aussi.
+      const { main } = bestOptions(getPokemon(key), data);
+      expect(main[0], key).toMatchObject({
+        game: 'sv', cfg: { method: 'sv_wild', opts: { outbreak: true } }, odds: only('774', 'sv', 'sv_wild').odds,
+        note: 'Une apparition massive n\'a qu\'une couleur\u00a0: attends-en une de la bonne.'
+      });
+      expect(main[0].share, key).toBeUndefined();
+      expect(main[0].more.map(o => o.cfg.method), key).toEqual(['masuda']);
+      expect(main.slice(1).map(o => [o.game, o.cfg.method]), key).toEqual([['usum', 'masuda'], ['sm', 'masuda']]);
     }
     // Raids d'Écarlate / Violet : toujours le Noyau Rouge.
     expect(only('v-minior-red', 'sv', 'raid')).toBeTruthy();
@@ -103,7 +111,8 @@ describe('forme tirée au hasard à la rencontre', () => {
     expect(new Set(drawn.map(p => p.baseId))).toEqual(new Set([201, 774]));
     const blue = getPokemon('v-minior-blue');
     for (const method of ['masuda', 'egg', 'raid', 'reset', 'event', 'other']) expect(formDraw(blue, { game: 'sv', method }), method).toBeNull();
-    expect(formDraw(blue, { game: 'sv', method: 'sv_wild' })?.share).toBe(7);
+    expect(formDraw(blue, { game: 'sv', method: 'sv_wild', opts: { sparkling: 3 } })?.share).toBe(7);
+    expect(formDraw(blue, { game: 'sv', method: 'sv_wild', opts: { outbreak: true } })?.share).toBe(1);
     expect(formDraw(null, { game: 'sv', method: 'sv_wild' })).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { loadEncounters } from '../../src/services/encounters.js';
 import { getPokemon } from '../../src/data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
-import { alwaysShiny, GUARANTEED, neverShiny, oldGift } from '../../src/data/fixed.js';
+import { alwaysShiny, GUARANTEED, isOthersGift, neverShiny, oldGift } from '../../src/data/fixed.js';
 import { huntOptions } from '../../src/domain/bestOptions.js';
 import { optionPlaces } from '../../src/domain/options/places.js';
 import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
@@ -102,10 +102,21 @@ describe('lieux de rencontre', () => {
     }
   });
 
+  it('Unys : la saison est dite quand les hautes herbes ne sont pas là toute l\'année', () => {
+    const when = (key, game, mode) => Object.fromEntries((placesOf(data, getPokemon(key))[game] || []).filter(x => x.mode === mode).map(x => [x.name, x.when]));
+    // Marais gelés l'hiver.
+    for (const game of ['bw', 'b2w2']) expect(when('616', game, 'walk'), game).toMatchObject({ 'Flocombe': 'sauf en hiver', 'Tourbière Flocombe': 'sauf en hiver', 'Route 8': 'sauf en hiver' });
+    expect(when('586', 'bw', 'dark-grass')['Tour Dragospire (entrée)']).toBe('en hiver');
+    // Ailleurs, les quatre saisons sont dans la table : rien de changé.
+    expect(when('585', 'bw', 'walk')['Route 6'] ?? '').toBe('');
+  });
+
   it('jamais shiny : échanges, Pokémon d\'un autre Dresseur, rencontres bloquées', () => {
     expect(canShine('gsc', 'npc-trade', '95')).toBe(false);
     expect(canShine('b2w2', 'hidden-grotto', '133')).toBe(false);
     expect(neverShiny('gsc', 'gift', '21')).toBe(true); // Piafabec de Kenya
+    expect(['gsc', 'hgss'].map(game => ['21', '213', '133'].map(key => isOthersGift(game, 'gift', key)))).toEqual([[true, true, false], [false, false, false]]);
+    expect(isOthersGift('gsc', 'walk', '21')).toBe(false); // sauvage : à soi
     expect(neverShiny('hgss', 'static', '483')).toBe(true);
     expect(canShine('hgss', 'static', '249')).toBe(true);
     expect(neverShiny('swsh', 'gift', '810')).toBe(true); // tous les cadeaux de Galar

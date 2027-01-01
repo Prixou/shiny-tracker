@@ -49,8 +49,10 @@ export const unitFor = (n, unit = 'rencontres') => (n > 1 ? unit : unit.replace(
 export const countOf = (n, unit = 'rencontres') => `${fmtNumber(n)} ${unitFor(n, unit)}`;
 /** Première lettre en majuscule : « œufs » → « Œufs ». */
 export const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
-/** « de » devant une unité, élidé s'il le faut : « de resets », « d'œufs ». */
+/** « de » devant une unité ou un jeu, élidé s'il le faut : « de resets », « d'œufs », « d'ÉV ». */
 export const ofUnit = unit => (/^[aàâæeéèêiîoôœu]/i.test(unit) ? `d'${unit}` : `de ${unit}`);
+/** La phrase et son point final, que l'abréviation d'un jeu donne parfois déjà : « dans Champ. ». */
+export const withPoint = text => (text.endsWith('.') ? text : `${text}.`);
 
 /** Taux « 1/512 » ; avec une décimale quand il est très élevé (« 1/2,8 »). */
 export const fmtOdds = odds => `1/${odds > 1 && odds < 10 ? (Math.round(odds * 10) / 10).toLocaleString('fr-FR') : Math.round(odds || 0)}`;

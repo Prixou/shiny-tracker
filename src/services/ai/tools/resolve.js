@@ -6,6 +6,7 @@ import { GAMES } from '../../../data/games.js';
 import { METHODS, gameMethods } from '../../../data/methods.js';
 import { POKE_BALLS, POKEMON_TYPES, REGIONS } from '../../../data/constants.js';
 import { captureMethods } from '../../../domain/catchOrigin.js';
+import { withPoint } from '../../../lib/format.js';
 import { normalize } from '../../../lib/text.js';
 
 /**
@@ -163,10 +164,10 @@ export const methodsText = game => listed(huntable(gameMethods(game.id)));
  */
 export function resolveMethod(query, game, { other: withOther = false } = {}) {
   const choices = withOther ? captureMethods(game.id).map(methodChoice) : huntable(gameMethods(game.id));
-  if (!choices.length) throw new Error(`L'app ne connaît aucune méthode de chasse dans ${game.short}.`);
+  if (!choices.length) throw new Error(withPoint(`L'app ne connaît aucune méthode de chasse dans ${game.short}`));
   if (!matching(String(query ?? ''), choices).length) {
     const [other] = matching(String(query ?? ''), ALL_METHODS);
-    if (other) throw new Error(`« ${other.label} » n'existe pas dans ${game.short}. Méthodes de ce jeu : ${listed(choices)}.`);
+    if (other) throw new Error(`${withPoint(`« ${other.label} » n'existe pas dans ${game.short}`)} Méthodes de ce jeu : ${listed(choices)}.`);
   }
   return pick(query, choices, { unknown: 'Méthode inconnue', vague: 'Méthode à préciser' });
 }
