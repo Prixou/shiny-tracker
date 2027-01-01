@@ -12,7 +12,7 @@ export default function OfflineSection() {
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return (
     <section className="card p-4 space-y-3">
-      <h3 className="label-caps flex items-center gap-2"><CloudOff className="w-4 h-4" /> Application & hors ligne</h3>
+      <h3 className="label-caps flex items-center gap-2"><CloudOff className="w-4 h-4" /> Application et mode hors ligne</h3>
       {!installed && (canInstall ? (
         <button className="btn-primary w-full" onClick={prompt}><Smartphone className="w-4 h-4" /> Installer l'application</button>
       ) : (

@@ -17,6 +17,8 @@ const source = file => readFileSync(new URL(`../../${file}`, import.meta.url), '
 const LOOSE = / [:;!?%»](?=[\s.,)…]|$)|« /;
 /** Verbe au « vous » : l'app tutoie. */
 const POLITE = /(?<!\p{L})(?!assez|chez|nez|rez)\p{L}+ez(?!\p{L})/iu;
+/** « & » à la place de « et ». */
+const AND = / & /;
 
 /** Textes du code (affichés, ou lus par le lecteur d'écran) qui correspondent à `pattern`. */
 const texts = (code, pattern) => new Linter().verify(code, [{
@@ -42,6 +44,7 @@ describe('textes des écrans', () => {
     expect(texts('const A = n => (n ? <p className="px-2 !p-2">Prêt&nbsp;? {n}&nbsp;%</p> : null);', LOOSE)).toEqual([]);
     expect(texts('const A = () => <p>Touchez pour continuer</p>;', POLITE)).toHaveLength(1);
     expect(texts('// Touchez\nconst A = () => <p>Assez de place chez toi</p>;', POLITE)).toEqual([]);
+    expect(texts('const A = (a, b) => <p className="[&_p]:mt-2">{a & b}Données & réglages</p>;', AND)).toHaveLength(1);
   });
 
   it('tous les écrans sont contrôlés', () => {
@@ -53,6 +56,7 @@ describe('textes des écrans', () => {
     const code = source(file);
     if (!ELSEWHERE.some(path => path.test(file))) expect(texts(code, LOOSE), 'signe qui peut passer seul à la ligne').toEqual([]);
     expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
+    expect(texts(code, AND), '« & » au lieu de « et »').toEqual([]);
     expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
   });
 });
