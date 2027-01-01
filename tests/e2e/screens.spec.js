@@ -28,6 +28,8 @@ const collection = {
 };
 
 const FILTERS = { regions: ['kanto'], types: ['electric'], game: 'mine' };
+/** Appareil déjà synchronisé avec le faux cloud. */
+const SYNCED = { userId: '11111111-1111-4111-8111-111111111111', remoteStamp: 5, pushedStamp: 0 };
 
 const openSheet = async (page, name) => {
   await page.getByLabel('Rechercher un Pokémon').fill(name);
@@ -187,6 +189,16 @@ const SCREENS = {
     await page.getByRole('button', { name: 'Décider', exact: true }).click();
     await expect(dialog(page)).toContainText('Que veux-tu garder');
   } },
+  'synchro arrêtée': { tab: 'dex', storage: { ...linked({ signedIn: false }), 'cloud-meta': SYNCED }, open: page => button(page, 'Synchro arrêtée').click() },
+  'synchro en panne': {
+    tab: 'dex', storage: { ...linked(), 'cloud-meta': { ...SYNCED, failingSince: TODAY.getTime() - 1_200_000 } },
+    before: (page, cloud) => { cloud.down = true; },
+    open: page => button(page, 'Synchro en panne').click({ timeout: 25_000 }) // Supabase insiste 7 s avant de renoncer
+  },
+  'données illisibles': {
+    tab: 'dex', panel: false, before: page => page.addInitScript(() => localStorage.setItem('ill:catches', '[{')),
+    open: page => expect(page.getByRole('alert')).toContainText('tes shiny')
+  },
   'importer un fichier': { tool: 'data', open: page => choose(page, JSON.stringify({ catches: [...collection.catches, 'illisible'], settings: { myGames: ['za'] } })) },
   'importer un fichier illisible': { tool: 'data', open: page => choose(page, 'pas une sauvegarde') },
   'coller une sauvegarde': { tool: 'data', open: page => page.getByRole('button', { name: 'Coller', exact: true }).click() },
@@ -208,7 +220,7 @@ for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, stora
   test(`Zones de 44 px et textes lisibles : ${name}`, async ({ page, seed, cloud }) => {
     await page.clock.setFixedTime(TODAY);
     if (inCloud) cloud.put(inCloud);
-    await before?.(page);
+    await before?.(page, cloud);
     await seed({ ...collection, catches, ui: { ...collection.ui, toolsSection: tool, ...ui }, ...storage });
     await page.goto(`/?tab=${tab}`);
     await open(page);
