@@ -95,6 +95,16 @@ test('Fiche : corriger le jeu et la méthode recalcule le taux et la chance ; un
   await expect.poll(async () => (await saved(page, 'q1')).odds).toBe(1639);
 });
 
+test('Fiche : avec une chaîne, le taux et la chance suivent les rencontres, comme pour une chasse', async ({ page, seed }) => {
+  await seed({ catches: [quick('1')] });
+  const sheet = await openSheet(page, 'Bulbizarre');
+  await choice(sheet, 'Jeu').selectOption('xy');
+  await choice(sheet, 'Méthode').selectOption('radar');
+  await sheet.getByLabel('Rencontres').fill('300');
+  await expect(sheet.getByLabel('Taux (1/x)')).toHaveValue('100'); // et non le taux de départ
+  await expect(sheet).toContainText('Suffer Squad');
+});
+
 test('Fiche : « Disponible dans » explique les jeux barrés, seulement quand il y en a', async ({ page }) => {
   const mew = await openSheet(page, 'Mew');
   const legend = sheet => sheet.getByText('Barré : Shiny Lock probable');

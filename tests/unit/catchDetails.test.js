@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createCatch, hasDetails, normalizeCatch, quickAddFields } from '../../src/domain/catch.js';
 import { captureMethods, changeOrigin, detailsPatch, methodFor, suggestedOdds } from '../../src/domain/catchOrigin.js';
 import { editCatch, needsReview } from '../../src/domain/bulkEdit.js';
+import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
 import { catchRatio, getLuckTier } from '../../src/domain/luck.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { GAMES } from '../../src/data/games.js';
@@ -80,6 +81,28 @@ describe('jeu ou méthode corrigés dans la fiche', () => {
       const c = quick({ count: 40 }, settings);
       expect(edit(c, patch, settings)).toEqual(editCatch(c, patch, settings));
     }
+  });
+
+  it.each([['xy', 'radar', 300], ['bdsp', 'radar', 150], ['usum', 'sos', 200], ['letsgo', 'catch_combo', 200]])('chaîne (%s, %s) : le taux et la chance d\'une chasse au même compteur', (game, method, count) => {
+    const hunt = createHunt({ targetId: '403', game, method, count });
+    const same = { odds: Math.round(huntOdds(hunt)), luck: huntLuck(hunt) };
+    // Méthode puis rencontres, rencontres puis méthode, modification groupée, taux vidé.
+    expect(edit(edit(quick(), { game, method }), { count, luck: null })).toMatchObject(same);
+    expect(edit(quick({ count }), { game, method })).toMatchObject(same);
+    expect(editCatch(quick({ count }), { game, method }, DEFAULT_SETTINGS)).toMatchObject(same);
+    expect(edit(quick({ game, method, count, odds: 4096 }), { odds: 0, luck: null })).toMatchObject({ ...same, customOdds: null });
+    // Compteur effacé : retour au taux de départ.
+    expect(edit({ ...quick({ game, method, count }), ...same }, { count: 0, luck: null })).toMatchObject({ odds: quick({ game, method }).odds, luck: null });
+  });
+
+  it('chaîne : compteur corrigé, un taux qui ne vient pas de ce calcul est gardé', () => {
+    const chain = { game: 'sv', method: 'sv_wild', opts: { outbreak: true }, count: 75 };
+    const before = quick({ ...chain, odds: 1366, huntId: 'h1' }); // chasse d'avant le Charme Chroma
+    const charm = { ...DEFAULT_SETTINGS, charm: true };
+    expect(edit(before, { count: 76, luck: null }, charm)).toMatchObject({ count: 76, odds: 1366 });
+    expect(edit(before, { count: 76, luck: null })).toMatchObject({ odds: 1366, luck: huntLuck(createHunt({ targetId: '1', ...chain, count: 76 })) });
+    const typed = quick({ game: 'xy', method: 'radar', odds: 700, customOdds: 700 });
+    expect(edit(typed, { count: 150, luck: null })).toMatchObject({ odds: 700, customOdds: 700, luck: null });
   });
 
   it('propose le taux calculé quand celui d\'une ancienne capture ne correspond à rien', () => {

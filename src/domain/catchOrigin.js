@@ -57,11 +57,32 @@ export const computedOdds = (c, settings) => Math.round(oddsAt(config(c, hasChar
  * le taux au fil des rencontres.
  * @param {CatchDetails} c
  * @param {Partial<Settings>} [settings]
+ * @param {number[]} [chains] Rencontres de chaque chaîne (une seule si on n'en sait pas plus).
  * @returns {{ odds: number, luck: number | null }}
  */
-export function countedOdds(c, settings) {
+export function countedOdds(c, settings, chains = [c.count || 0]) {
   const cfg = config(c, hasCharm(settings, c.game));
-  return { odds: Math.round(oddsAt(cfg, c.count)), luck: c.count ? luckRatio(cfg, [c.count]) : null };
+  return { odds: Math.round(oddsAt(cfg, chains.at(-1))), luck: c.count ? luckRatio(cfg, chains) : null };
+}
+
+/**
+ * Le taux suit-il les rencontres (chaîne, KO) ?
+ * @param {CatchDetails} c
+ */
+const isChained = c => isDynamic(oddsContext(config(c)));
+
+/**
+ * Taux et chance recalculés d'une capture corrigée. Un taux saisi à la main est gardé ; constant, il suffit à déduire la
+ * chance des rencontres.
+ * @param {CatchDetails} c
+ * @param {Partial<Settings>} [settings]
+ * @param {number[]} [chains]
+ * @returns {{ odds: number, luck: number | null }}
+ */
+function newOdds(c, settings, chains) {
+  if (c.customOdds) return { odds: c.customOdds, luck: null };
+  const { odds, luck } = countedOdds(c, settings, chains);
+  return { odds, luck: isChained(c) ? luck : null };
 }
 
 /**
@@ -73,27 +94,27 @@ export const sameOdds = (a, b) => Math.abs(a - b) <= 1;
 
 /**
  * Champs à changer quand on corrige le jeu ou la méthode d'une capture (aucun si rien ne change) : méthode du jeu,
- * options d'une autre méthode oubliées, taux recalculé, chance déduite à nouveau des rencontres. Un taux saisi à la
- * main est gardé.
+ * options d'une autre méthode oubliées, taux et chance recalculés. Un taux saisi à la main est gardé.
  * @param {CatchDetails} c
  * @param {{ game?: string, method?: string }} change
  * @param {Partial<Settings>} [settings]
+ * @param {number[]} [chains] Rencontres de chaque phase, quand on les connaît.
  * @returns {CatchDetails}
  */
-export function changeOrigin(c, change, settings) {
+export function changeOrigin(c, change, settings, chains) {
   const game = change.game ?? c.game;
   // Rien de corrigé : une méthode que l'app ne propose plus reste celle de ce shiny.
   if (game === c.game && (change.method ?? c.method) === c.method) return {};
   const method = methodFor(game, c.method, change.method);
   if (game === c.game && method === c.method) return {};
-  const opts = method === c.method ? c.opts : {};
-  return { game, method, opts, odds: c.customOdds || computedOdds({ game, method, opts }, settings), luck: null };
+  const origin = { game, method, opts: method === c.method ? c.opts : {} };
+  return { ...origin, ...newOdds({ ...c, ...origin }, settings, chains) };
 }
 
 /**
  * Correction faite dans la fiche, complétée par ce qu'elle entraîne : taux et chance suivent le jeu et la méthode (sauf
- * si la correction les donne aussi), un taux saisi seul l'est à la main (champ vidé : retour au taux calculé), et les
- * détails sont confirmés.
+ * si la correction les donne aussi), ainsi que les rencontres d'une chaîne ; un taux saisi seul l'est à la main (champ
+ * vidé : retour au taux calculé) ; et les détails sont confirmés.
  * @param {CatchDetails} c
  * @param {CatchDetails} patch
  * @param {Partial<Settings>} [settings]
@@ -101,10 +122,14 @@ export function changeOrigin(c, change, settings) {
  */
 export function detailsPatch(c, patch, settings) {
   if (patch.game !== undefined || patch.method !== undefined) return { ...changeOrigin(c, patch, settings), ...patch, verified: true };
-  if (patch.odds === undefined) return { ...patch, verified: true };
-  const auto = computedOdds(c, settings);
-  const odds = patch.odds || auto;
-  return { ...patch, odds, customOdds: sameOdds(odds, auto) ? null : odds, luck: null, verified: true };
+  if (patch.odds === undefined) {
+    // Un taux qui ne vient pas de ce calcul (chasse d'avant le Charme Chroma, ancienne saisie) ne bouge pas.
+    const follows = patch.count !== undefined && isChained(c) && sameOdds(countedOdds(c, settings).odds, c.odds);
+    return { ...patch, ...(follows ? newOdds({ ...c, ...patch }, settings) : {}), verified: true };
+  }
+  const auto = newOdds({ ...c, customOdds: null }, settings);
+  const odds = patch.odds || auto.odds;
+  return { ...patch, odds, ...(sameOdds(odds, auto.odds) ? { customOdds: null, luck: auto.luck } : { customOdds: odds, luck: null }), verified: true };
 }
 
 /**
