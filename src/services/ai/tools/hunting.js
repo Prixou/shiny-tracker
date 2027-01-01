@@ -3,6 +3,7 @@
 /** @import { Method } from '../../../data/methods.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
 /** @import { BankPriority } from '../../../domain/bank.js' */
+/** @import { EncounterData } from '../../../domain/types.js' */
 /** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
 import { GAME_BY_ID } from '../../../data/games.js';
@@ -18,26 +19,27 @@ import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, charmCounts, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, huntedSpecies, optionLabel, placesText, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 // Jeux, puis lieux de chaque jeu, détaillés au plus : la réponse dit toujours ce qu'elle laisse de côté.
 const GAMES_SHOWN = 8;
 const PLACES_SHOWN = 8;
 
-/** @param {HuntOption} o */
-function describeOption(o) {
+/** @param {HuntOption} o @param {Pokemon} species @param {EncounterData} data */
+function describeOption(o, species, data) {
   const g = GAME_BY_ID[o.game];
+  const from = preEvolution(o);
   return {
     jeu: g?.name || o.game,
     jeu_id: o.game,
     plateforme: g?.platform,
     versions: o.versions || undefined,
-    pokemon_a_chasser: preEvolution(o)?.name,
+    pokemon_a_chasser: from?.name,
     methode: o.label,
     methode_id: o.cfg.method,
     ...ratesOf(o),
-    lieux: o.locations.slice(0, PLACES_SHOWN),
+    lieux: placesText(o, from || species, data).slice(0, PLACES_SHOWN),
     autres_lieux: Math.max(0, o.locations.length - PLACES_SHOWN) || undefined,
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
@@ -66,7 +68,7 @@ function aboutOptions(p, species, { mine, others }) {
 /** @type {Tool} */
 export const meilleuresOptions = {
   name: 'meilleures_options',
-  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. « pokemon_a_chasser » : sa pré-évolution, plus simple à trouver, à faire évoluer ensuite. « autres_jeux », « autres_lieux » : ce que la réponse ne détaille pas (la fiche du Pokémon montre tout). Ce sont les données de référence de l\'app : base tes conseils dessus.',
+  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. « pokemon_a_chasser » : sa pré-évolution, plus simple à trouver, à faire évoluer ensuite. Un lieu suivi de « 30 % (la nuit) » ou « 4 % (cartouche Rouge Feu) » : sa chance d\'apparition dans la meilleure condition, et cette condition, à toujours préciser (sinon il y est plus rare, ou absent). « autres_jeux », « autres_lieux » : ce que la réponse ne détaille pas (la fiche du Pokémon montre tout). Ce sont les données de référence de l\'app : base tes conseils dessus.',
   schema: {
     type: 'object',
     properties: { pokemon: { type: 'string', description: 'Clé interne (de chercher_pokemon) ou nom' } },
@@ -82,6 +84,7 @@ export const meilleuresOptions = {
     const fits = o => species === p || isAvailableIn(p, o.game);
     const mine = main.filter(fits);
     const others = elsewhere.filter(fits);
+    const describe = o => describeOption(o, species, data);
     return {
       pokemon: p.name,
       cle: p.key,
@@ -89,10 +92,10 @@ export const meilleuresOptions = {
       shiny_assure: sure?.length ? sure.map(o => ({
         jeu: GAME_BY_ID[o.game]?.name || o.game, jeu_id: o.game, versions: o.versions || undefined, lieux: o.locations, comment: o.note || undefined
       })) : undefined,
-      options: mine.slice(0, GAMES_SHOWN).map(describeOption),
+      options: mine.slice(0, GAMES_SHOWN).map(describe),
       autres_jeux: mine.length > GAMES_SHOWN ? mine.slice(GAMES_SHOWN).map(o => `${GAME_BY_ID[o.game].short} (${rateText(o)})`) : undefined,
-      options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(describeOption) : undefined,
-      pokemon_go: extra.map(describeOption),
+      options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(describe) : undefined,
+      pokemon_go: extra.map(describe),
       a_savoir: aboutOptions(p, species, { mine, others })
     };
   }
