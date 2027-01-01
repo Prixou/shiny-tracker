@@ -85,10 +85,11 @@ export const VARIANT_PLACES = {
   ]))),
   // Deoxys : sa forme dépend de la version.
   'v-deoxys-attack': { frlg: { version: 0 }, rse: null }, 'v-deoxys-defense': { frlg: { version: 1 }, rse: null }, 'v-deoxys-speed': { frlg: null },
+  422: { swsh: NOWHERE },
   'v-shellos-east': {
     dpp: { only: ['Route 212 (est, vers Verchamps)', 'Route 213', 'Route 224', 'Verchamps'] }, oras: { version: 1 }, usum: NOWHERE, swsh: EVERYWHERE
   },
-  423: { sm: NOWHERE, usum: NOWHERE },
+  423: { sm: NOWHERE, usum: NOWHERE, swsh: NOWHERE },
   'v-gastrodon-east': {
     dpp: { only: ['Route 212 (est, vers Verchamps)', 'Route 213', 'Route 222', 'Route 224', 'Chenal 230', 'Verchamps'] }, xy: NOWHERE,
     sm: EVERYWHERE, usum: EVERYWHERE, swsh: EVERYWHERE
@@ -151,7 +152,8 @@ export const VARIANT_PLACES = {
  * @type {Record<string, Record<string, string>>}
  */
 export const WILD_FORM = {
-  423: { sm: 'v-gastrodon-east', usum: 'v-gastrodon-east' }, 550: { pla: 'v-basculin-white-striped' }, 669: { usum: 'v-flabebe-yellow' }
+  422: { swsh: 'v-shellos-east' }, 423: { sm: 'v-gastrodon-east', usum: 'v-gastrodon-east', swsh: 'v-gastrodon-east' },
+  550: { pla: 'v-basculin-white-striped' }, 669: { usum: 'v-flabebe-yellow' }
 };
 
 /** Espèce dont la fiche n'a que les lieux d'une version (VARIANT_PLACES) → la forme que l'autre version a à sa place. */

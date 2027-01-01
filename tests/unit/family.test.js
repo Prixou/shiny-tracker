@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { evolvesByTrade } from '../../src/data/evolutions.js';
 import { getPokemon } from '../../src/data/pokedex.js';
 import { ancestorsOf, eggOf, evolutionPath, needsEverstone } from '../../src/domain/family.js';
 
@@ -46,6 +47,7 @@ describe('lignées', () => {
     // Milobellus : par échange avec une Bel'Écaille, sauf dans les jeux où l'on monte sa Beauté.
     for (const game of ['bw', 'b2w2', 'usum', 'swsh', 'sv', 'za']) expect(path('349', '350', game).trade, game).toBe(true);
     for (const game of ['rse', 'dpp', 'oras', 'bdsp']) expect(path('349', '350', game).trade, game).toBe(false);
+    expect(evolvesByTrade('350', 'hgss')).toBe(false); // Barpau n'y vit pas, mais un Barpau transféré peut y évoluer
     expect(path('415', '416', 'sv')).toMatchObject({ share: 8, rare: [expect.stringMatching(/femelle/)] }); // Apitrini : femelles seulement
     expect(path('848', 'v-toxtricity-low-key', 'swsh')).toMatchObject({ share: 1, notes: [expect.stringMatching(/nature/)], rare: [] });
     expect(path('550', '902', 'pla').wild).toBe(true);
@@ -53,5 +55,9 @@ describe('lignées', () => {
     expect(path('133', '196', 'frlg')).toBeNull(); // pas de jour / nuit
     expect(path('25', '26', 'sm')).toBeNull(); // devient Raichu d'Alola
     expect(path('25', '26-alola', 'sm')).not.toBeNull();
+    // Ultra-Soleil / Ultra-Lune : les deux, selon l'endroit.
+    expect(path('25', '26', 'usum').notes).toEqual(['Fais évoluer Pikachu dans l\'Ultra-Dimension : ailleurs dans ce jeu, il devient Raichu d\'Alola.']);
+    expect(path('25', '26-alola', 'usum').notes).toEqual([]);
+    expect([egg('26', 'sm'), egg('26', 'usum')]).toEqual([null, '172']);
   });
 });

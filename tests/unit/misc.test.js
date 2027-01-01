@@ -3,7 +3,7 @@ import { forecast } from '../../src/domain/forecast.js';
 import { EVENTS, eventEnd, eventStatus } from '../../src/data/events.js';
 import { formatDuration, fmtOdds } from '../../src/lib/format.js';
 import { getLuckTier, catchRatio } from '../../src/domain/luck.js';
-import { normalize } from '../../src/lib/text.js';
+import { longestWord, normalize } from '../../src/lib/text.js';
 import { MAIN_DEX } from '../../src/data/pokedex.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
 
@@ -64,6 +64,10 @@ describe('utilitaires', () => {
     expect(fmtOdds(512.4)).toBe('1/512');
     expect(normalize('Évoli')).toBe(normalize('evoli'));
   });
+  it('mot le plus long d\'un nom : espaces et traits d\'union séparent les mots', () => {
+    expect(['Fantominus', 'Famignol Famille de Trois', 'Ho-Oh', 'M. Mime'].map(longestWord)).toEqual([10, 8, 2, 4]);
+  });
+
   it('paliers de chance', () => {
     expect(getLuckTier(0.2).id).toBe('king');
     expect(getLuckTier(1).id).toBe('fair');

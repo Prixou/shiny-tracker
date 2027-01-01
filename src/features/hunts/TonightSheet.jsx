@@ -48,7 +48,7 @@ export default function TonightSheet({ onClose }) {
           <Segmented value={String(hours)} onChange={v => save({ hours: Number(v) })} options={TONIGHT_HOURS.map(h => ({ id: String(h), label: HOUR_LABELS[h] }))} />
         </Field>
         <Field group label="Consoles à portée de main">
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] gap-1.5">
             {TONIGHT_PLATFORMS.map(pl => (
               <button key={pl} onClick={() => togglePlatform(pl)} aria-pressed={platforms.includes(pl)}
                 className={`min-h-11 rounded-xl border text-sm font-bold ${platforms.includes(pl) ? 'bg-amber-500/20 border-amber-500 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>

@@ -83,6 +83,20 @@ function ownPlace(gameId, place, rule) {
   return versions ? { ...ownChance(place, rule), versions } : null;
 }
 
+/**
+ * Les lieux de l'espèce, vus par une forme qui n'est pas partout.
+ * @param {string} gameId
+ * @param {Place[]} places
+ * @param {VariantRule | null} rule
+ * @returns {Place[]}
+ */
+function ownPlaces(gameId, places, rule) {
+  const found = places.map(x => ownPlace(gameId, x, rule)).filter(x => x !== null);
+  // L'appel à l'aide, devenu celui d'un allié, était peut-être déjà dans la liste.
+  const same = (/** @type {Place} */ a, /** @type {Place} */ b) => a.name === b.name && a.mode === b.mode && a.min === b.min && a.max === b.max;
+  return rule?.ally ? found.filter((x, i) => found.findIndex(y => same(x, y)) === i) : found;
+}
+
 /** @param {EncounterData} data @param {PlaceRow} row @returns {Place} */
 const readRow = (data, [, loc, m, min, max, chance, versions, when]) => ({
   name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, when: data.conditions?.[when] || '', versions: versions || 0
@@ -118,7 +132,7 @@ export function placesOf(data, p) {
     const byGame = {};
     for (const [game, places] of Object.entries(cache.get(key))) {
       const found = own[game] ? own[game].map(row => readRow(data, row))
-        : game in rules ? places.map(x => ownPlace(game, x, rules[game])).filter(Boolean)
+        : game in rules ? ownPlaces(game, places, rules[game])
           : unsure ? places.map(x => ownChance(x, { chance: 0 })) : places;
       if (found.length) byGame[game] = found;
     }

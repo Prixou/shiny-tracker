@@ -11,6 +11,7 @@ import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions } f
 import { shareNotes } from '../../domain/shares.js';
 import { capitalize, countOf } from '../../lib/format.js';
 import { useBackClose } from '../../lib/hooks.js';
+import { longestWord } from '../../lib/text.js';
 import PokemonPicker from '../pokemon/PokemonPicker.jsx';
 import OddsConfig from './OddsConfig.jsx';
 import QuickOptions from './QuickOptions.jsx';
@@ -88,8 +89,9 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
         <div className="space-y-5">
           <div className="flex items-center gap-3 p-3 rounded-3xl bg-gradient-to-r from-amber-500/10 to-slate-950 border border-amber-500/30">
             <Sprite pokemon={target} className="w-20 h-20" />
-            <div className="flex-1 min-w-0">
-              <div ref={name} tabIndex={-1} className="text-lg font-black text-white leading-tight break-words outline-none">{target.name}</div>
+            <div className="flex-1 min-w-0 @container">
+              <div ref={name} tabIndex={-1} style={{ '--letters': longestWord(target.name) }}
+                className="text-[min(1.125rem,139cqw/var(--letters))] font-black text-white leading-tight break-words outline-none">{target.name}</div>
               <div className="flex flex-wrap gap-1 mt-1">{target.types.map(t => <TypeBadge key={t} type={t} small />)}</div>
             </div>
             <button onClick={() => setPicking(true)} className="icon-btn bg-slate-900 border border-slate-800" aria-label="Changer de Pokémon">

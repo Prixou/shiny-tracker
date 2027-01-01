@@ -38,8 +38,10 @@ export const EVOLVES_ONLY_IN = {
 /** Évolutions impossibles dans un jeu qui connaît pourtant l'espèce : lieu ou système absent (roche mousse, champ magnétique, horloge…). */
 export const NO_EVOLUTION = { frlg: [196, 197, 350], hgss: [462, 470, 471, 476] };
 
-// Formes classiques remplacées par l'évolution régionale dans les jeux de sa région : [espèce, jeux].
-const REPLACED = Object.entries(EVOLVES_ONLY_IN).filter(([key]) => key.includes('-')).map(([key, games]) => ({ id: Number(key.split('-')[0]), games }));
+// Formes classiques remplacées par l'évolution régionale dans les jeux de sa région : [espèce, jeux]. Pas dans Ultra-Soleil / Ultra-Lune,
+// où l'on évolue aussi dans l'Ultra-Dimension : la forme classique y reste possible (IN_GAME).
+const REPLACED = Object.entries(EVOLVES_ONLY_IN).filter(([key]) => key.includes('-'))
+  .map(([key, games]) => ({ id: Number(key.split('-')[0]), games: games.filter(g => g !== 'usum') }));
 
 /**
  * Peut-on obtenir ce Pokémon par évolution dans ce jeu ? (Il doit aussi y exister : isAvailableIn.)
@@ -94,12 +96,15 @@ const SOME_ONLY = {
 };
 const SUN = 'Rocabot ne devient Diurne que le jour, dans Soleil ou Ultra-Soleil.';
 const MOON = 'Rocabot ne devient Nocturne que la nuit, dans Lune ou Ultra-Lune.';
+/** @param {string} from @param {string} species */
+const ultraSpace = (from, species) => ({ usum: `Fais évoluer ${from} dans l'Ultra-Dimension : ailleurs dans ce jeu, il devient ${species} d'Alola.` });
 /**
  * Condition propre à un jeu, à la place de la précédente. Écarlate / Violet : les Bargantua de Paldea (Motif Rouge ou Bleu)
  * n'évoluent pas en Paragruel.
  * @type {Record<string, Record<string, string>>}
  */
 const IN_GAME = {
+  26: ultraSpace('Pikachu', 'Raichu'), 103: ultraSpace('Noeunoeuf', 'Noadkoko'), 105: ultraSpace('Osselait', 'Ossatueur'),
   902: { sv: 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, il vient de Septentria.' },
   745: { sm: SUN, usum: SUN }, 'v-lycanroc-midnight': { sm: MOON, usum: MOON }
 };

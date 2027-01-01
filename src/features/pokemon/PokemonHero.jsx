@@ -15,13 +15,14 @@ export default function PokemonHero({ p, startAnimated }) {
   const illustration = `w-52 h-52 sm:w-60 sm:h-60 animate-float ${shiny ? 'drop-shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''}`;
   return (
     <div className="relative rounded-3xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-slate-800 overflow-hidden">
-      {/* À droite, la place de la croix de la fiche. */}
-      <div className="absolute top-2 left-3 right-14 flex items-start justify-between z-10 gap-1.5">
-        <div className="pt-1.5">
+      {/* À droite, la place de la croix de la fiche. Les boutons passent sous le numéro quand le texte agrandi ne leur en laisse plus. */}
+      <div className="relative z-10 flex flex-wrap items-start gap-x-1.5 gap-y-4 min-h-14 pt-2 pl-3 pr-14">
+        {/* `-mb-4` : une deuxième ligne de texte ne fait pas descendre l'illustration. */}
+        <div className="flex-1 min-w-min pt-1.5 -mb-4">
           <div className="text-xs font-mono font-black text-amber-400">{padId(p.id)}</div>
-          <div className="text-[11px] text-slate-400">{region?.name} · Gen {region?.gen ?? p.gen}</div>
+          <div className="text-[11px] text-slate-400">{region?.name} · Gen&nbsp;{region?.gen ?? p.gen}</div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
           <button onClick={() => setAnimated(a => !a)} aria-pressed={animated} aria-label="Sprite animé"
             className={`w-11 h-11 flex items-center justify-center rounded-xl border ${animated ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-900/90 border-slate-800 text-slate-300'}`}>
             <Film className="w-4 h-4" />
@@ -33,7 +34,7 @@ export default function PokemonHero({ p, startAnimated }) {
         </div>
       </div>
       {/* Hauteur de l'illustration, même pour un sprite : la fiche ne bouge pas quand l'un remplace l'autre. */}
-      <div className="flex items-center justify-center h-70 sm:h-78 pt-14 pb-4">
+      <div className="flex items-center justify-center h-70 sm:h-78 -mt-14 pt-14 pb-4">
         {animation ? (
           // Quelques Pokémon n'ont pas d'animation : leur illustration la remplace, à sa taille habituelle.
           <Sprite key={`a${shiny}`} src={animation} pixel alt={p.name} loading="eager" className={small => (small ? 'w-40 h-40 sm:w-48 sm:h-48' : illustration)} />

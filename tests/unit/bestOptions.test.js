@@ -309,7 +309,12 @@ describe('chasser une pré-évolution', () => {
   });
 
   it('jamais là où l\'évolution donne une autre forme', () => {
-    expect(bestOptions(getPokemon('26'), data).main.some(o => ['sm', 'usum'].includes(o.game))).toBe(false); // Raichu classique
+    // Raichu, Noadkoko et Ossatueur classiques : impossibles dans Soleil / Lune ; ensuite, seulement dans l'Ultra-Dimension.
+    for (const key of ['26', '103', '105']) {
+      expect(bestOptions(getPokemon(key), data).main.some(o => o.game === 'sm'), key).toBe(false);
+      expect(option(key, 'usum'), key).toMatchObject({ via: expect.any(String), note: expect.stringMatching(/dans l'Ultra-Dimension/) });
+      for (const game of ['sm', 'usum']) expect(option(`${key}-alola`, game)?.note ?? '', `${key} ${game}`).not.toMatch(/Ultra-Dimension/);
+    }
     expect(option('26-alola', 'usum')).toBeTruthy();
   });
 });

@@ -32,10 +32,10 @@ function Places({ names }) {
   return <button onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full min-h-11 flex items-center gap-1.5 text-left text-xs text-slate-400">{text}</button>;
 }
 
-/** Taux d'une option ; pour une horde, la chance par horde. */
+/** Taux d'une option ; pour une horde, la chance par horde. Il passe sous le texte (`min-w-min`) quand le mot le plus long ne lui laisse plus de place. */
 export function OptionOdds({ option, className = '' }) {
   return (
-    <span className="shrink-0 text-right">
+    <span className="shrink-0 ml-auto text-right">
       <span className={`block font-black font-mono ${className}`}>{fmtOdds(actionOdds(option))}</span>
       {perAction(option) > 1 && <span className="block text-[11px] text-slate-400">par horde</span>}
     </span>
@@ -48,8 +48,8 @@ export const describeInLine = o => [describeOption(o), shareText(o.share)].filte
 /** Option sur une ligne (autre méthode, jeu non possédé, Pokémon GO) : un appui prépare la chasse. */
 export function OptionRow({ option, onHunt, title = null }) {
   return (
-    <button onClick={() => onHunt(option)} className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-11 rounded-2xl bg-slate-900 border border-slate-800 text-left active:bg-slate-800">
-      <span className="text-xs text-slate-300 min-w-0">{title && <strong className="text-slate-100">{title} · </strong>}{describeInLine(option)}</span>
+    <button onClick={() => onHunt(option)} className="w-full flex flex-wrap items-center gap-x-3 px-3 py-2 min-h-11 rounded-2xl bg-slate-900 border border-slate-800 text-left active:bg-slate-800">
+      <span className="flex-1 min-w-min text-xs text-slate-300">{title && <strong className="text-slate-100">{title} · </strong>}{describeInLine(option)}</span>
       <OptionOdds option={option} className="text-sm text-slate-200" />
     </button>
   );
@@ -63,9 +63,9 @@ export default function OptionCard({ option, places, rank, onHunt }) {
   const more = option.more || [];
   return (
     <div className={`rounded-2xl border p-3 space-y-2 ${first ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-900 border-slate-800'}`}>
-      <div className="flex items-start gap-3">
-        <span className="text-lg leading-none mt-0.5 w-6 text-center shrink-0">{MEDALS[rank] || <span className="text-sm font-black text-slate-400">{rank + 1}.</span>}</span>
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-wrap items-start gap-x-3">
+        <span className="text-lg leading-none mt-0.5 w-[1.5rem] text-center shrink-0">{MEDALS[rank] || <span className="text-sm font-black text-slate-400">{rank + 1}.</span>}</span>
+        <div className="flex-1 min-w-min">
           <div className="text-sm font-black text-slate-100">{game?.icon} {game?.name}</div>
           <div className="text-xs text-slate-300">{describeOption(option)}</div>
         </div>

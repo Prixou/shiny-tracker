@@ -15,6 +15,13 @@ export const normalize = s => String(s || '')
 export const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 /**
+ * Lettres du mot le plus long d'un nom : elles disent jusqu'où l'écrire plus petit pour qu'aucun mot ne soit coupé en deux.
+ * @param {string} name
+ * @returns {number}
+ */
+export const longestWord = name => Math.max(...name.split(/[\s-]+/).map(word => word.length));
+
+/**
  * Début d'un texte, sans laisser la moitié d'un emoji : la base du cloud refuserait toute la sauvegarde.
  * @param {string} text
  * @param {number} max

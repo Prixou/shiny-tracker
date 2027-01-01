@@ -46,9 +46,9 @@ export default function OddsTool() {
         />
       </div>
 
-      <div className="card p-5 text-center space-y-1">
+      <div className="card p-5 text-center space-y-1 @container">
         <div className="label-caps">Chance d'avoir au moins 1 shiny</div>
-        <div className="text-5xl font-black font-mono text-amber-400">{fmtPercent(p, 2)}</div>
+        <div style={{ '--chars': fmtPercent(p, 2).length }} className="text-[min(3rem,160cqw/var(--chars))] leading-none font-black font-mono text-amber-400">{fmtPercent(p, 2)}</div>
         <div className="text-sm text-slate-400 text-balance">après {countOf(n, unit)} · taux actuel {fmtOdds(odds)} · {fmtRatio(-Math.log(1 - Math.min(p, 0.999999)))} le taux</div>
       </div>
 

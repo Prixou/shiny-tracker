@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { getPokemon } from '../../src/data/pokedex.js';
+import { getPokemon, POKEDEX } from '../../src/data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
 import { alwaysShiny, GUARANTEED, isOthersGift, neverShiny, oldGift } from '../../src/data/fixed.js';
@@ -189,6 +189,19 @@ describe('lieux faux à la source', () => {
     expect(names('270', 'swsh', 'walk')).toContain('Plaine Verdoyante');
     expect(at('765', 'swsh').find(x => x.name === 'Forêt Flexion').versions).toBe(2);
     expect(at('766', 'swsh').find(x => x.name === 'Forêt Flexion').versions).toBe(1);
+  });
+
+  it('Épée / Bouclier : pas de raid à 1 ou 2 étoiles dans un antre qu\'on n\'atteint que sur l\'eau', () => {
+    const raids = key => (placesOf(data, getPokemon(key)).swsh || []).filter(x => x.mode === 'max-raid');
+    // Hypotrempe, Babimanta, Sancoki : tous leurs raids étaient dans ces antres.
+    for (const key of ['116', '458', 'v-shellos-east']) expect(raids(key), key).toEqual([]);
+    expect(raids('129').map(x => x.name)).toEqual(['Lac Coupenotte Ouest', 'Coiffe du Géant']); // Magicarpe : les antres à pied
+    // Les raids à 3, 4 et 5 étoiles de ces antres restent.
+    for (const name of ['Lac Poké Ball', 'Mer Calméole']) {
+      const levels = POKEDEX.flatMap(p => raids(p.key)).filter(x => x.name === name).map(x => x.min);
+      expect(levels.length, name).toBeGreaterThan(20);
+      expect(Math.min(...levels), name).toBe(35);
+    }
   });
 
   it('aucune table recopiée d\'une zone voisine', () => {

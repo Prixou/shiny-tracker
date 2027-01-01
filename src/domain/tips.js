@@ -53,11 +53,12 @@ export function whyNoHunt(p) {
  * @param {Pokemon} p
  * @param {EncounterData | null} data
  * @param {Array<BestOption & { more?: BestOption[] }>} options Les options montrées.
+ * @param {string} [gameId] Le seul jeu dont il est question (une chasse) ; absent : tous (la fiche).
  * @returns {string | null}
  */
-export function formCaution(p, data, options) {
-  const wild = WILD_FORM[p.key];
-  if (wild) return `Dans ${joinNames(Object.keys(wild).map(g => GAME_BY_ID[g].short))}, on rencontre ${getPokemon(Object.values(wild)[0]).name}, pas cette forme.`;
+export function formCaution(p, data, options, gameId) {
+  const wild = Object.entries(WILD_FORM[p.key] || {}).filter(([g]) => !gameId || g === gameId);
+  if (wild.length) return `Dans ${joinNames(wild.map(([g]) => GAME_BY_ID[g].short))}, on rencontre ${getPokemon(wild[0][1]).name}, pas cette forme.`;
   if (p.variantKind !== 'form') return null;
   if (CHANGES_FORM.has(p.baseId)) return frSpaces('Sa forme se change après la capture : chasse l\'espèce, puis change-la.');
   /** @param {BestOption} o */

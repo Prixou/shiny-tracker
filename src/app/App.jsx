@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Sparkles, MessageCircle } from 'lucide-react';
 import { NavContext } from '../state/nav.jsx';
-import { useLink } from '../lib/hooks.js';
+import { useHeightVar, useLink } from '../lib/hooks.js';
 import { useTabs } from './useTabs.js';
 import { useUndo } from './useUndo.js';
 import { useUpdateToast } from './useUpdateToast.js';
@@ -36,6 +36,7 @@ export default function App({ start }) {
   const [open, setOpen] = useState({ assistant: false, bank: false, tonight: start.panel === 'ce-soir' });
   const [mounted, setMounted] = useState({ assistant: false, bank: false });
   const [importCode, setImportCode] = useLink(importIn);
+  const alerts = useHeightVar('--alerts');
 
   const nav = useMemo(() => {
     const show = id => { setMounted(m => ({ ...m, [id]: true })); setOpen(o => ({ ...o, [id]: true })); };
@@ -62,9 +63,12 @@ export default function App({ start }) {
 
         {/* Marge basse : la fin de page se dégage du bouton flottant de l'assistant (absent des chasses). */}
         <main className={`relative max-w-6xl mx-auto px-4 pt-4 md:pb-24 ${tab === 'hunts' ? 'pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)]' : 'pb-[calc(var(--nav-h)+var(--safe-bottom)+88px)]'}`}>
-          <CloudAlert />
-          <DamageAlert />
-          <SaveAlert />
+          {/* Hauteur mesurée, marges comprises (`flow-root`) : l'écran de chasse lui fait de la place. */}
+          <div ref={alerts} className="flow-root">
+            <CloudAlert />
+            <DamageAlert />
+            <SaveAlert />
+          </div>
           <Tabs tab={tab} opened={opened} />
         </main>
 

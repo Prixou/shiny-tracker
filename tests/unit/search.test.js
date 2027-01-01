@@ -62,6 +62,14 @@ describe('recherche d\'un Pokémon', () => {
     expect(names('charmilly f').filter(n => !/Charmilly$|Fleur|Fraise/.test(n))).toEqual([]);
   });
 
+  it('« Goupix Forme d\'Alola » et « Dracaufeu Forme Gigamax », tapés lettre par lettre : la fiche ne disparaît pas en route', () => {
+    for (const p of POKEDEX.filter(x => x.isForm || x.variantKind === 'gmax')) {
+      const base = getPokemon(String(p.baseId)).name;
+      // Une seule lettre ne suffit pas pour Gigamax : « évoli f » est la femelle.
+      for (const word of p.isForm ? ['f', 'fo', 'for', 'form', 'forme'] : ['fo', 'for', 'form', 'forme']) expect(names(`${base} ${word}`), `${base} ${word}`).toContain(p.name);
+    }
+  });
+
   it('nom officiel d\'une forme, tel que le jeu l\'écrit : la bonne fiche, et elle seule', () => {
     for (const [query, name] of [
       ['Flabébé Fleur Bleue', 'Flabébé Bleu'], ['flabebe fleur rouge', 'Flabébé'], ['Lougaroc Forme Diurne', 'Lougaroc'], ['lougaroc forme nocturne', 'Lougaroc Forme Nocturne'],

@@ -66,7 +66,7 @@ export default function MapTool() {
               <button onClick={() => setOpenZone(z.name)}
                 className="w-full flex items-center gap-3 min-h-12 px-3 py-2 rounded-2xl bg-slate-900/80 border border-slate-800 text-left active:bg-slate-800">
                 <MapPin className="w-4 h-4 shrink-0 text-slate-400" />
-                <span className="flex-1 min-w-0 text-sm font-bold leading-snug text-slate-100">{z.name}</span>
+                <span className="flex-1 min-w-0 text-sm font-bold leading-snug text-slate-100 break-words">{z.name}</span>
                 {progress.missing ? (
                   <span className="shrink-0 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 text-xs font-black">{progress.missing} ✨</span>
                 ) : (

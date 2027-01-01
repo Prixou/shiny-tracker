@@ -4,7 +4,7 @@
 /** @import { EncounterData } from '../../../domain/types.js' */
 /** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
-import { gamesFor, isAvailableIn } from '../../../data/pokedex.js';
+import { isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
@@ -71,15 +71,15 @@ export const proposerChasse = {
     const species = huntedSpecies(p);
     const { advised, known, elsewhere } = data ? optionsIn(species, g.id, data, prefs) : NO_OPTIONS;
 
-    if (isLockedIn(species, g.id)) throw new Error(withPoint(`${p.name} est Shiny Lock dans ${g.short}`));
+    const possible = advised.length ? advised : elsewhere;
+    const others = possible.length ? ` Possible : ${possible.slice(0, 6).map(optionText).join(' ; ')}.` : '';
+    if (isLockedIn(species, g.id)) throw new Error(withPoint(`${p.name} est Shiny Lock dans ${g.short}`) + others);
     // Ce que l'app sait chasser y est forcément ; sinon, elle se fie aux Pokédex du jeu.
     if (g.dexes && !isAvailableIn(p, g.id) && !(species === p && known.length)) {
       const absent = otherForm(p, g) || `${p.name} n'est pas disponible dans ${g.short} d'après les données de l'app.`;
-      throw new Error(`${absent} Jeux possibles : ${gamesFor(p).map(x => `${x.id} (${x.short})`).join(', ') || 'aucun'}.`);
+      throw new Error(absent + others);
     }
 
-    const possible = advised.length ? advised : elsewhere;
-    const others = possible.length ? ` Possible : ${possible.slice(0, 6).map(optionText).join(' ; ')}.` : '';
     if (method && prefs.hidden.has(method.id) && !args.demande_explicite) {
       throw new Error(`L'utilisateur a masqué « ${method.name} » dans ses réglages : ne la propose que s'il la demande lui-même (demande_explicite).${others}`);
     }
@@ -123,7 +123,7 @@ export const proposerChasse = {
         ways.length && elsewhereOnly(ways[0]) && `${p.name} : ${optionLabel(ways[0])}, pas dans ${version}. Dis-le à l'utilisateur.`,
         !confirmed && `La possibilité d'avoir ${p.name} ainsi n'est pas confirmée par l'app : dis-le à l'utilisateur.`,
         from && `C'est ${from.name} qu'il faut chasser, puis faire évoluer en ${species.name} : dis-le à l'utilisateur.`,
-        aboutForm(p, species, data, option ? [option] : [])
+        aboutForm(p, species, data, option ? [option] : [], g.id)
       ].filter(Boolean).join(' ') || undefined
     };
   }

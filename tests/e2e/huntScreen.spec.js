@@ -208,7 +208,7 @@ test('« Shiny trouvé ! » reste au-dessus de la barre du bas : petit écran, t
   expect((await measure(412, 915, 100)).room, 'question affichée').toBeGreaterThan(0);
 });
 
-/** Haut des boutons, bas du dernier texte du compteur et de la fiche, haut de la barre du bas, une fois l'écran remis en page. */
+/** Haut et bas des boutons et du compteur, bas de son dernier texte et de la fiche, haut de la barre du bas, une fois l'écran remis en page. */
 const layout = async (page, [width, height, size, wide]) => {
   await page.setViewportSize({ width, height });
   return page.evaluate(async ([percent, spacing]) => {
@@ -219,7 +219,7 @@ const layout = async (page, [width, height, size, wide]) => {
     const box = el => el.getBoundingClientRect();
     return {
       buttons: box(found).top, buttonsEnd: box(found).bottom, bar: box(document.querySelector('nav[aria-label="Navigation principale"]')).top,
-      text: box(counter.lastElementChild).bottom, counter: box(counter).top, card: box(counter.previousElementSibling).bottom
+      text: box(counter.lastElementChild).bottom, counter: box(counter).top, counterEnd: box(counter).bottom, card: box(counter.previousElementSibling).bottom
     };
   }, [size, wide ? '0.08em' : '']);
 };
@@ -276,4 +276,38 @@ test('Nom très long : le compteur se lit en entier, et « Shiny trouvé ! » re
       expect(counter, `${name}, fiche, ${screen}`).toBeGreaterThanOrEqual(card);
     }
   }
+});
+
+test('Toutes les hauteurs d\'écran : la rangée du dessous ne mord jamais sur le compteur, même sous une alerte', async ({ page, seed }) => {
+  const phases = [{ count: 1234, at: 1 }, { count: 2468, at: 2 }];
+  await seed({
+    hunts: [
+      hunt('h1', '443', { game: 'xy', method: 'radar', count: 41, step: 10, phases }), hunt('h2', '133', { count: 12345, step: 30, phases }),
+      hunt('h3', 'v-maushold-family-of-three', { count: 1234567, step: 10, phases })
+    ],
+    ui: { activeHuntId: 'h1' }
+  });
+  await page.goto('/?tab=hunts');
+  const check = async label => {
+    for (const [width, size] of [[360, 100], [360, 130], [412, 100], [412, 130]]) for (let height = 575; height <= 935; height += 45) {
+      const { buttons, text, counter, counterEnd, card } = await layout(page, [width, height, size, size === 130]);
+      const screen = `${label}, ${width} × ${height}, texte à ${size} %`;
+      expect(buttons, `${screen} : rangée`).toBeGreaterThanOrEqual(counterEnd - 0.5);
+      expect(text, `${screen} : textes`).toBeLessThanOrEqual(counterEnd + 0.5);
+      expect(counter, `${screen} : fiche`).toBeGreaterThanOrEqual(card);
+    }
+  };
+  for (const name of ['Griknot', 'Évoli', 'Famignol']) {
+    await chips(page).filter({ hasText: name }).click();
+    await expect(page.getByRole('heading', { name: new RegExp(name) })).toBeVisible();
+    await check(name);
+  }
+  // Une alerte en haut de l'écran prend de la place à tout le reste : sur le téléphone visé, tout tient encore.
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('plein', 'QuotaExceededError'); }; });
+  await page.locator('[data-counter]').click();
+  await expect(page.getByRole('alert')).toContainText('Tes changements ne s\'enregistrent plus');
+  await check('alerte');
+  await chips(page).filter({ hasText: 'Griknot' }).click();
+  const { buttonsEnd, bar } = await layout(page, [412, 915, 100]);
+  expect(buttonsEnd).toBeLessThanOrEqual(bar);
 });

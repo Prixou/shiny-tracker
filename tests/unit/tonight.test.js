@@ -3,6 +3,7 @@ import { loadEncounters } from '../../src/services/encounters.js';
 import { defaultPlatforms, onPlatforms, rankTonight, sessionOdds, tonightCandidates, tonightPlan, tonightSessions } from '../../src/domain/tonight.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { personalPace, paceFor } from '../../src/domain/pace.js';
+import { placesOf, wildForm } from '../../src/domain/places.js';
 import { DEFAULT_PACE } from '../../src/data/pace.js';
 import { createHunt } from '../../src/domain/hunt.js';
 import { averageEncounters } from '../../src/data/odds.js';
@@ -10,7 +11,7 @@ import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { WORMHOLES } from '../../src/data/fixed.js';
 import { GAME_BY_ID } from '../../src/data/games.js';
-import { getPokemon } from '../../src/data/pokedex.js';
+import { getPokemon, MAIN_DEX } from '../../src/data/pokedex.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
@@ -153,6 +154,20 @@ describe('que chasser ce soir', () => {
     const key = plan.find(o => o.option.useful != null).p.key;
     const wished = tonightPlan(data, { shinies: {}, prefs: prefsFor(['pla']), hours: 1, platforms: ['switch'], now: NOW, wishlist: { [key]: true } });
     expect(wished.find(o => o.p.key === key).wished).toBe(false);
+  });
+
+  it('apparitions massives d\'Hisui : la forme que le jeu a à la place de la sienne compte aussi', () => {
+    const white = 'v-basculin-white-striped';
+    const keys = mode => MAIN_DEX.map(p => wildForm(p, 'pla')).filter(p => !p.isShinyLocked && placesOf(data, p).pla?.some(x => x.mode === mode)).map(p => p.key);
+    for (const [method, mode] of [['pla_mo', 'pla-mo'], ['pla_mmo', 'pla-mmo']]) {
+      const all = keys(mode);
+      expect(all, mode).toContain(white);
+      // Il ne manque que Bargantua Blanc et un autre : deux apparitions de la liste servent.
+      const other = all.find(key => key !== white);
+      const shinies = latestByKey(all.filter(key => key !== white && key !== other).map(key => createCatch(key, {}, DEFAULT_SETTINGS)));
+      const { options } = tonightCandidates(data, { shinies, prefs: prefsFor(['pla']), now: NOW }).find(c => c.p.key === other);
+      expect(options.find(o => o.cfg.method === method)?.useful, method).toBeCloseTo(2 / all.length, 6);
+    }
   });
 
   it('essais lents ou genre imposé : comptés dans la durée', () => {

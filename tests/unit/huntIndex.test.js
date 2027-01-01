@@ -71,10 +71,11 @@ describe('Pokémon disponibles par méthode', () => {
       expect(filterPokedex({ ...filter, query: 'bargantua' }).map(p => p.name), method).toEqual(['Bargantua Blanc']);
     }
     expect([...['423', '669'], ...['v-gastrodon-east', 'v-flabebe-yellow']].map(key => keysOf('usum|sos').has(key))).toEqual([false, false, true, true]);
+    expect(['422', '423', 'v-shellos-east', 'v-gastrodon-east'].map(key => keysOf('swsh|wild').has(key))).toEqual([false, false, true, true]);
     // L'œuf donne la forme de sa mère : l'espèce seule, sans doublon.
     expect(['423', '669', 'v-gastrodon-east', 'v-flabebe-yellow'].map(key => keysOf('usum|masuda').has(key))).toEqual([true, true, false, false]);
     // Ailleurs, une variante n'a pas d'entrée à elle.
-    expect(new Set(index().entries.flatMap(e => [...e.keys]).filter(key => getPokemon(key).isVariant))).toEqual(new Set(['v-basculin-white-striped', 'v-gastrodon-east', 'v-flabebe-yellow']));
+    expect(new Set(index().entries.flatMap(e => [...e.keys]).filter(key => getPokemon(key).isVariant))).toEqual(new Set(['v-basculin-white-striped', 'v-shellos-east', 'v-gastrodon-east', 'v-flabebe-yellow']));
   });
 
   it('libellé, et tes shiny déjà obtenus parmi les Pokémon d\'une méthode', () => {

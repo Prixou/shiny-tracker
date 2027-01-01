@@ -17,7 +17,7 @@ export default function BottomNav({ tab, showTab }) {
           return (
             <button key={item.id} onClick={() => showTab(item.id)} aria-current={current ? 'page' : undefined}
               className="relative flex flex-col items-center justify-center gap-1 active:bg-slate-900/80">
-              <span className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors ${current ? 'bg-amber-500/15 text-amber-400' : 'text-slate-400'}`}>
+              <span className={`relative flex items-center justify-center w-full max-w-14 h-8 rounded-full transition-colors ${current ? 'bg-amber-500/15 text-amber-400' : 'text-slate-400'}`}>
                 <Icon className="w-5 h-5" strokeWidth={current ? 2.5 : 2} />
                 {badge && (
                   <span className={`absolute -top-1 right-1.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-black flex items-center justify-center ${running ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-slate-200'}`}>

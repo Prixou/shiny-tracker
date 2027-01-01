@@ -116,11 +116,22 @@ describe('variantes dont le lieu dépend de la forme', () => {
       expect(at(local, game).length, label).toBeGreaterThan(0);
       expect(gamesFor(getPokemon(key)).map(g => g.id), label).toContain(game); // elle reste dans le Pokédex de ce jeu
     }
-    // L'œuf y donne la forme de sa mère.
-    expect(options('423', 'sm')).toEqual([expect.objectContaining({ note: expect.stringContaining('Prends un parent de cette forme.') })]);
+    // L'œuf y donne la forme de sa mère : il faut un parent de la bonne forme, pour l'espèce, sa pré-évolution et ses évolutions.
+    for (const [key, game] of [['423', 'sm'], ['422', 'sm'], ['422', 'swsh'], ['423', 'swsh'], ['670', 'usum'], ['671', 'usum']]) {
+      const eggs = options(key, game).filter(o => METHOD_BY_ID[o.cfg.method].eggs);
+      expect(eggs, `${key} ${game}`).toEqual([expect.objectContaining({ note: expect.stringContaining('Prends un parent de cette forme.') })]);
+    }
     // De même là où seule la forme régionale existe ; ailleurs, et pour une autre forme, rien à dire.
     expect([['58', 'pla'], ['37', 'usum'], ['58', 'sv'], ['550', 'sv'], ['999', 'pla'], ['v-basculin-blue-striped', 'pla'], ['58-hisui', 'pla']]
       .map(([key, game]) => localForm(getPokemon(key), game)?.key ?? null)).toEqual(['58-hisui', '37-alola', null, null, null, null, null]);
+  });
+
+  it('aucune ligne en double : deux lignes du jeu qui reviennent au même pour une forme n\'en font qu\'une', () => {
+    const twice = POKEDEX.flatMap(p => Object.entries(placesOf(data, p)).flatMap(([game, places]) => {
+      const rows = places.map(x => JSON.stringify(x));
+      return rows.filter((row, i) => rows.indexOf(row) !== i).map(row => `${p.name} ${game} ${row}`);
+    }));
+    expect(twice).toEqual([]);
   });
 
   it('Plumeline : un jardin par style', () => {

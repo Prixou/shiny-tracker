@@ -31,11 +31,12 @@ export const huntedSpecies = p => (p.variantKind === 'mega' || p.variantKind ===
  * @param {Pokemon} species
  * @param {EncounterData | null} data
  * @param {HuntOption[]} options Les options données en réponse.
+ * @param {string} [gameId] Le jeu de la chasse proposée (absent : tous).
  * @returns {string | null}
  */
-export function aboutForm(p, species, data, options) {
+export function aboutForm(p, species, data, options, gameId) {
   if (species !== p) return `${p.name} garde la couleur du Pokémon transformé : il faut un ${species.name} shiny${p.variantKind === 'gmax' ? ' capable de Gigamaxer' : ''}.`;
-  return formCaution(p, data, options);
+  return formCaution(p, data, options, gameId);
 }
 
 /**

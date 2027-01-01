@@ -25,7 +25,7 @@ export function BarRow({ label, icon, value, total, max }) {
   const ratio = total ? value / total : max ? value / max : 0;
   return (
     <div className="flex items-center gap-2.5">
-      <span className="w-5 flex justify-center shrink-0">{icon}</span>
+      <span className="w-[1.25rem] flex justify-center shrink-0">{icon}</span>
       <div className="flex-1 min-w-0">
         <div className="flex justify-between text-xs mb-1">
           <span className="font-semibold text-slate-300 min-w-0 break-words">{label}</span>

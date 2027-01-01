@@ -7,6 +7,7 @@ import { activeOptions, shortMethodName, unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { countOf, fmtOdds, formatDate, frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
+import { longestWord } from '../../lib/text.js';
 import { BallIcon, Sprite } from '../../ui/index.js';
 import { applyCard } from './cardStatus.js';
 import CardFooter from './CardFooter.jsx';
@@ -30,8 +31,8 @@ export default function CaptureCard({ action, onChange }) {
       <div className="label-caps">Enregistrer la capture</div>
       <div className="flex items-center gap-3">
         <Sprite pokemon={p} className="w-12 h-12 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-black text-white break-words">
+        <div className="min-w-0 flex-1 @container">
+          <div style={{ '--letters': longestWord(p.name) }} className="text-[min(0.875rem,139cqw/var(--letters))] leading-[calc(1.25/0.875)] font-black text-white break-words">
             {p.name}{gender === 'm' && <span className="text-sky-400"> ♂</span>}{gender === 'f' && <span className="text-pink-400"> ♀</span>}{nickname && ` «\u00a0${nickname}\u00a0»`}
           </div>
           <div className="text-xs text-slate-400">{game?.icon} {game?.short} · {shortMethodName(action.extra.method)}</div>

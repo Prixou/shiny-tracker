@@ -58,8 +58,8 @@ export default function HuntStats({ hunt, elapsed }) {
 }
 
 const MiniStat = ({ icon, label, value, sub }) => (
-  <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+  <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 @container">
     <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 [&>svg]:shrink-0">{icon}{label}</div>
-    <div className="text-base font-black font-mono text-slate-100 mt-0.5">{value} {sub && <span className="text-[11px] font-sans font-semibold text-slate-400">{sub}</span>}</div>
+    <div style={{ '--chars': String(value).length }} className="text-[min(1rem,160cqw/var(--chars))] leading-normal font-black font-mono text-slate-100 mt-0.5">{value} {sub && <span className="text-[11px] font-sans font-semibold text-slate-400">{sub}</span>}</div>
   </div>
 );

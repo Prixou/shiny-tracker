@@ -60,7 +60,7 @@ export default function CloudSection() {
       {status === 'conflict' && <button className="btn-primary w-full" onClick={cloud.openDecision}><CloudAlert className="w-4 h-4" /> Décider</button>}
       {cloud.user ? (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
             <button className="btn-secondary" onClick={cloud.syncNow} disabled={status === 'syncing'}><RefreshCw className={`w-4 h-4 ${status === 'syncing' ? 'animate-spin' : ''}`} /> Synchroniser</button>
             <button className="btn-secondary" onClick={leave} disabled={isLeaving}><LogOut className="w-4 h-4" /> Déconnexion</button>
           </div>

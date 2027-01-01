@@ -28,7 +28,7 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
         <BallIcon id={rec.ball} className="w-6 h-6 absolute -bottom-1 -right-1" />
       </div>
       <div className="flex-1 min-w-0 space-y-0.5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span className="min-w-0 text-sm font-black text-amber-200 leading-snug break-words">
             {rec.nickname || p.name}
             {rec.gender === 'm' && <span className="text-sky-400 font-normal">&nbsp;♂</span>}
@@ -41,7 +41,7 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
         {/* Le nombre d'abord : s'il manque de place, c'est la fin du nom de la méthode qui est coupée. */}
         <div className="text-xs text-slate-400 truncate">{rec.count ? `${countOf(rec.count, unitOf(rec))} · ` : ''}{method?.icon} {shortMethodName(rec.method)}</div>
       </div>
-      <span className={`shrink-0 text-xl w-10 h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
+      <span className={`shrink-0 text-xl min-w-10 min-h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
     </button>
   );
 });

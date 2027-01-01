@@ -67,7 +67,7 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
         </div>
       )}
 
-      <div className="flex items-start gap-3 p-3 rounded-2xl bg-slate-950 border border-amber-500/30">
+      <div className="flex flex-wrap items-start gap-3 p-3 rounded-2xl bg-slate-950 border border-amber-500/30">
         <div className="shrink-0 text-center">
           <div className="text-[10px] font-bold uppercase text-slate-400">{dynamic ? 'Départ' : 'Taux'}</div>
           <div className="text-lg font-black font-mono text-amber-400">{fmtOdds(oddsAt(value, 0))}</div>
@@ -78,7 +78,8 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
             <div className="text-lg font-black font-mono text-emerald-400">{fmtOdds(oddsAt(value, method.chain))}</div>
           </div>
         )}
-        {method.note && <p className="text-xs text-slate-400 flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />{method.note}</p>}
+        {/* Sous les taux quand le texte agrandi n'a plus 7rem à côté d'eux. */}
+        {method.note && <p className="min-w-0 flex-1 basis-[7rem] text-xs text-slate-400 flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="min-w-0 break-words">{method.note}</span></p>}
       </div>
       {note && <p role="status" className="text-xs text-sky-200 bg-sky-500/10 border border-sky-500/30 rounded-2xl p-3">{note}</p>}
 

@@ -5,7 +5,8 @@ import { eventHunt, eventPokemon, isReceived } from '../../../domain/agenda.js';
 import { fmtOdds } from '../../../lib/format.js';
 import { Sprite } from '../../../ui/index.js';
 
-const ACTION = 'shrink-0 flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-xs font-black';
+// Sous le nom, à droite, quand le texte agrandi ne leur laisse plus la place de tenir côte à côte.
+const ACTION = 'shrink-0 ml-auto my-1.5 flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-xs font-black';
 
 /** Pokémon d'un évènement : leur fiche d'un toucher et, selon le cas, « Chasser » ou « Je l'ai reçu ». */
 export default function EventPokemon({ event: e, status, onGift }) {
@@ -33,10 +34,10 @@ export default function EventPokemon({ event: e, status, onGift }) {
   return (
     <ul className="grid grid-cols-1 gap-2">
       {list.map(({ p, gift }) => (
-        <li key={p.key} className="flex items-center gap-2 pr-2 rounded-2xl bg-slate-950 border border-slate-800">
-          <button onClick={() => openPokemon(p.key)} className="flex-1 min-w-0 flex items-center gap-2 min-h-14 py-1.5 pl-1.5 rounded-2xl text-left active:bg-slate-800">
+        <li key={p.key} className="flex flex-wrap items-center gap-x-2 pr-2 rounded-2xl bg-slate-950 border border-slate-800">
+          <button onClick={() => openPokemon(p.key)} className="flex-1 basis-[8rem] min-w-0 flex items-center gap-2 min-h-14 py-1.5 pl-1.5 rounded-2xl text-left active:bg-slate-800">
             <Sprite pokemon={p} alt="" className="w-11 h-11 shrink-0" />
-            <span className="min-w-0">
+            <span className="min-w-0 break-words">
               <span className="block text-sm font-bold text-slate-100">{p.name}</span>
               {gift?.note && <span className="block text-xs text-slate-400 leading-snug">{gift.note}</span>}
             </span>

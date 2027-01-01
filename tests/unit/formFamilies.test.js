@@ -167,7 +167,8 @@ describe('formCaution : ce que l\'app ne garantit pas', () => {
 
   it('espèce absente d\'un jeu qui n\'a que son autre forme : la fiche dit laquelle', () => {
     expect(caution('550')).toBe('Dans LPA, on rencontre Bargantua Blanc, pas cette forme.');
-    expect(caution('423')).toBe('Dans SL et USUL, on rencontre Tritosor Orient, pas cette forme.');
+    expect(caution('422')).toBe('Dans EB, on rencontre Sancoki Orient, pas cette forme.');
+    expect(caution('423')).toBe('Dans SL, USUL et EB, on rencontre Tritosor Orient, pas cette forme.');
     expect(caution('669')).toBe('Dans USUL, on rencontre Flabébé Jaune, pas cette forme.');
   });
 

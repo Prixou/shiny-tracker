@@ -58,8 +58,8 @@ export default function EventCard({ event: e, status, now, onGift }) {
       {e.plan && status !== 'past' && (
         <button onClick={openBankPlan} className="btn-primary w-full"><Hourglass className="w-4 h-4" /> Mon plan avant la fermeture</button>
       )}
-      <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 min-h-11 -mb-2 text-xs font-bold text-amber-400">
-        <ExternalLink className="w-3.5 h-3.5" /> Source&nbsp;: {siteOf(e.url)}
+      <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 min-h-11 -mb-2 text-xs font-bold text-amber-400">
+        <ExternalLink className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">Source&nbsp;: {siteOf(e.url)}</span>
       </a>
     </article>
   );

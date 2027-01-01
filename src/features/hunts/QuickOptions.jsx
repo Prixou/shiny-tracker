@@ -20,9 +20,9 @@ export default function QuickOptions({ choices, value, onPick }) {
         const active = !o.via && sameHuntConfig(value, o.cfg);
         return (
           <button key={o.game} type="button" onClick={() => onPick(o)} aria-pressed={active}
-            className={`w-full flex items-center gap-3 px-3 py-2 min-h-14 rounded-2xl border text-left ${active ? 'bg-amber-500/15 border-amber-500' : 'bg-slate-950 border-slate-800 active:bg-slate-800'}`}>
-            <span className="w-6 text-center text-xl leading-none shrink-0" aria-hidden="true">{game?.icon}</span>
-            <span className="flex-1 min-w-0">
+            className={`w-full flex flex-wrap items-center gap-x-3 px-3 py-2 min-h-14 rounded-2xl border text-left ${active ? 'bg-amber-500/15 border-amber-500' : 'bg-slate-950 border-slate-800 active:bg-slate-800'}`}>
+            <span className="w-[1.5rem] text-center text-xl leading-none shrink-0" aria-hidden="true">{game?.icon}</span>
+            <span className="flex-1 min-w-min">
               <span className="block text-sm font-black text-slate-100 leading-snug">{game?.name}</span>
               <span className="block text-xs text-slate-400 leading-snug">{describeInLine(o)}</span>
             </span>

@@ -1,4 +1,5 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+import { brokenWords, overlappingTexts } from './measure.js';
 
 // Au pouce, au clavier ou avec un lecteur d'écran : composants communs, texte agrandi, focus, mouvement réduit.
 // (Zones de 44 px et contraste de chaque écran : screens.spec.js.)
@@ -59,6 +60,37 @@ test('Texte agrandi à 130 % : onglets lisibles en entier, une liste au nom long
   expect(x + width).toBeLessThanOrEqual(412 - 26); // marge du panneau
 });
 
+test('Texte très agrandi sur un petit téléphone : rien ne dépasse en largeur ni ne se recouvre, la barre du bas et les noms se lisent', async ({ page, seed }) => {
+  await seed({
+    ...collection, catches: sampleCatches([{ key: '716', game: 'za', method: 'event', provisional: true }, { key: '1' }]),
+    hunts: [hunt('h1', '92'), hunt('h2', 'v-maushold-family-of-three', { count: 1_234_567, step: 10, createdAt: 2 })]
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/?tab=hunts');
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  const tabs = { Pokédex: 'Bulbizarre', Chasses: 'Rythme', Journal: 'Xerneas', Stats: 'Temps de chasse', Outils: 'Carte' };
+  for (const size of ['150%', '200%']) {
+    await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
+    for (const [name, text] of Object.entries(tabs)) {
+      await nav.getByRole('button', { name }).click();
+      await expect(page.getByRole('main').getByText(text).filter({ visible: true }).first(), `${name}, ${size}`).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name}, ${size}`).toBeLessThanOrEqual(360);
+      await expect(nav.getByText(name, { exact: true }), `libellé ${name}, ${size}`).toBeInViewport({ ratio: 1 });
+      expect(await overlappingTexts(page.getByRole('main')), `${name}, ${size}`).toEqual([]);
+    }
+  }
+  // Un nom rapetisse, ou l'étiquette d'à côté passe à la ligne : il n'est pas coupé au milieu d'un mot.
+  await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  await nav.getByRole('button', { name: 'Journal' }).click();
+  expect(await brokenWords(page.getByRole('main').locator('.cv-auto').getByText(/^(Xerneas|Bulbizarre|Provisoire)/)), 'journal').toEqual([]);
+  await nav.getByRole('button', { name: 'Chasses' }).click();
+  for (const name of ['Fantominus', 'Famignol Famille de Trois']) {
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    expect(await brokenWords(page.getByRole('heading', { name })), name).toEqual([]);
+  }
+});
+
 test('Recherche, partout la même : texte d\'aide entier sur un petit téléphone, Entrée range le clavier, la croix efface', async ({ page, seed }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await seed({ catches: sampleCatches([{ key: '92' }]) });
@@ -116,6 +148,24 @@ test('Panneaux : le focus y entre, y reste, et revient au bouton d\'origine', as
   await expect(dialog(page)).toHaveCount(0);
   await expect(settings).toBeFocused();
   await expect(page.locator('#root')).not.toHaveAttribute('inert');
+});
+
+test('Fiche, « Chasser », puis Échap : le focus revient à la carte, la première fois comme les suivantes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByPlaceholder('Nom ou numéro…').fill('Griknot');
+  const card = button(page, /^Griknot, 443/);
+  // Ensuite, « Nouvelle chasse » est déjà chargée : elle remplace la fiche d'un coup, et le bouton qui l'a ouverte disparaît avec elle.
+  for (const turn of [1, 2, 3]) {
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await dialog(page).getByRole('button', { name: 'Chasser', exact: true }).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Nouvelle chasse' })).toBeVisible();
+    await expect(dialog(page)).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(card, `fois n° ${turn}`).toBeFocused();
+  }
 });
 
 test('Lecteur d\'écran : le chrono et le compteur disent leur valeur', async ({ page, seed }) => {

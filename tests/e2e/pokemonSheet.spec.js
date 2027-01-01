@@ -1,5 +1,5 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
-import { cutTexts } from './measure.js';
+import { cutTexts, overlappingTexts } from './measure.js';
 
 const quick = (key, extra = {}) => ({ id: `q${key}`, key, ball: 'pokeball', count: 0, method: 'sv_wild', game: 'sv', date: '2026-10-01', timestamp: 1790848800000, odds: 4096, ...extra });
 const openSheet = async (page, name) => {
@@ -29,6 +29,25 @@ test('Fiche : la croix ferme la fiche, en haut comme après avoir défilé', asy
   await expect(cross).toBeInViewport();
   await cross.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Fiche au texte très agrandi : la croix ne couvre pas « Shiny », et aucun taux ne s\'écrit sur le texte de son option', async ({ page, seed }) => {
+  await seed({ catches: [quick('25')], settings: { myGames: ['sv', 'xy', 'usum'], defaultGame: 'sv' } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  const sheet = await openSheet(page, 'Dracolosse');
+  const more = sheet.getByRole('button', { name: /autres? méthodes? dans ce jeu/ });
+  await more.first().click();
+  await expect(sheet).toContainText('Méthode Masuda');
+  for (const size of ['100%', '130%', '150%', '200%']) {
+    await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
+    await sheet.getByRole('button', { name: 'Shiny', exact: true }).scrollIntoViewIfNeeded();
+    const cross = await sheet.getByRole('button', { name: 'Fermer' }).boundingBox();
+    for (const name of ['Sprite animé', 'Normal', 'Shiny']) {
+      const box = await sheet.getByRole('button', { name, exact: true }).boundingBox();
+      expect(box.x + box.width <= cross.x || box.y >= cross.y + cross.height, `${name}, ${size}`).toBe(true);
+    }
+    expect(await overlappingTexts(sheet), size).toEqual([]);
+  }
 });
 
 test('Fiche défilée : le nom reste en haut avec la croix, dans une barre qui ne laisse rien dépasser', async ({ page, seed }) => {

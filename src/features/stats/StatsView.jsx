@@ -28,7 +28,7 @@ export default function StatsView() {
   const pctLabel = pct.toFixed(1).replace('.', ',');
   return (
     <div className="space-y-4">
-      <section className="card p-5 flex items-center gap-5">
+      <section className="card p-5 flex flex-wrap items-center gap-5">
         <div className="relative w-28 h-28 shrink-0">
           <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label={`${pctLabel}\u00a0% du Pokédex shiny complété`}>
             <circle cx="60" cy="60" r="52" fill="none" stroke="#1e293b" strokeWidth="12" />
@@ -38,7 +38,7 @@ export default function StatsView() {
             <span className="text-2xl font-black text-white">{pctLabel}<span className="text-sm">&nbsp;%</span></span>
           </div>
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 basis-24 space-y-1">
           <div className="label-caps">Pokédex shiny</div>
           <div className="text-3xl font-black font-mono text-amber-400">{s.caught}<wbr /><span className="text-base text-slate-400">/{s.total}</span></div>
           <div className="text-xs text-slate-400">Hors Shiny Lock&nbsp;: <strong className="text-slate-200">{s.huntableCaught}/{s.huntableTotal}</strong></div>

@@ -11,6 +11,11 @@
   --animate-float: float 3s ease-in-out infinite;
   /* Par paliers : deux images par cycle, sinon l'écran serait redessiné 60 fois par seconde pendant toute la chasse. */
   --animate-blink: blink 2s steps(2, jump-none) infinite;
+  /*
+   * Marges, boutons et images grossissent avec le texte du téléphone, jusqu'à l'équivalent d'un écran de 320 px de large. Plus
+   * loin, seul le texte grandit encore : les images ne lui laisseraient plus de place.
+   */
+  --spacing: min(0.25rem, 1.25vw);
 }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -30,7 +35,8 @@
   color-scheme: dark;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --nav-h: 64px;
+  /* Barre du bas : 64 px, ou ce qu'il faut à l'icône (9 pas avec l'écart) et à son libellé. */
+  --nav-h: max(64px, calc(var(--spacing) * 9 + 17px));
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }

@@ -92,7 +92,7 @@ export default function DexView() {
 
   return (
     <div className="space-y-3">
-      <div className="sticky z-20 top-[calc(3.5rem+var(--safe-top))] -mx-4 px-4 md:mx-0 md:px-0 pt-1 pb-2 bg-slate-950/90 backdrop-blur-xl space-y-2">
+      <div className="sticky z-20 top-[calc(--spacing(14)+var(--safe-top))] -mx-4 px-4 md:mx-0 md:px-0 pt-1 pb-2 bg-slate-950/90 backdrop-blur-xl space-y-2">
         <div className="flex gap-2">
           <SearchField value={query} onChange={setQuery} label="Rechercher un Pokémon" placeholder="Nom ou numéro…" />
           <button onClick={() => setShowFilters(true)} className={`relative icon-btn w-12 h-12 border ${activeCount ? 'bg-amber-500/15 border-amber-500/50 text-amber-400' : 'bg-slate-900 border-slate-800'}`}

@@ -36,10 +36,12 @@ export function useModal(open, onClose, { frame, focus }) {
   useLayoutEffect(() => {
     const node = frame.current;
     if (!open || !node) return;
-    const opener = openerRef.current;
+    // Panneau échangé contre un autre (fiche → « Chasser ») : son bouton a disparu avec lui, mais il vient de rendre le focus au sien.
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    const opener = openerRef.current?.isConnected || node.contains(active) ? openerRef.current : active;
     stack.push(node);
     update();
-    if (!node.contains(document.activeElement)) focus.current?.focus({ preventScroll: true });
+    if (!node.contains(active)) focus.current?.focus({ preventScroll: true });
     const onKey = e => {
       if (e.key === 'Escape' && stack.at(-1) === node) {
         e.stopImmediatePropagation();

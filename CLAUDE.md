@@ -5,6 +5,7 @@
 Ce projet est avant tout une **application mobile** (PWA installable, utilisée principalement sur un téléphone Android, Pixel 8 Pro). Toute nouvelle fonctionnalité, tout écran et toute modification doivent être pensés, conçus et testés **d'abord pour le mobile** :
 
 - Mise en page pensée pour ~412 px de large, sans défilement horizontal ; le bureau n'est qu'un bonus. La police et la taille du texte changent d'un téléphone à l'autre : une hauteur qui dépend d'un texte se mesure (`useHeightVar`), elle ne se devine pas.
+- Texte agrandi par le téléphone : marges, boutons et images (`--spacing`, `src/index.css`) grossissent avec lui jusqu'à l'équivalent d'un écran de 320 px de large, puis lui laissent la place. Une distance qui va avec eux s'écrit `--spacing(11)`, pas `2.75rem`. À l'inverse, la case d'un émoji ou d'un texte grandit avec lui : `w-[1.5rem]`, pas `w-6`. À côté d'un texte, ce qui doit passer dessous quand la place manque : `flex-wrap`, et `flex-1 min-w-min` sur le texte.
 - Cibles tactiles ≥ 44 px, actions principales atteignables au pouce, navigation par la barre du bas. `chip`, `icon-btn` et `Segmented` font déjà 44 px : ne pas les réduire sur place. Nom long dans une puce : `<span className="truncate">`.
 - Panneaux glissants (composant `Sheet`) plutôt que des pages ou des modales de bureau ; le bouton retour d'Android doit les fermer.
 - Champs de saisie en 16 px minimum (pas de zoom iOS), claviers adaptés (`inputMode`), zones sûres (`pb-safe`, `pt-safe`).
@@ -97,7 +98,7 @@ Règles :
 **Chasses**
 - « Nouvelle chasse » : `src/domain/newHunt.js` (`canHuntWith` répond oui, non ou « l'app ne sait pas » ; `quickOptions` ; `newHuntConfig`).
 - « Que chasser ce soir ? » : `src/domain/tonight.js` (candidats, classement, sessions), rythme par méthode `src/domain/pace.js` + `src/data/pace.js` (aussi : temps moyen par reset et nombre de resets pour une durée, panneau `features/hunts/AddTimeSheet.jsx`).
-- Écran d'une chasse : la place du gros bouton se calcule (`--room`, `features/hunts/ActiveHunt.jsx`). Un texte de plus dans la fiche ou le compteur la réduit : le vérifier avec un nom très long et un texte agrandi (`tests/e2e/huntScreen.spec.js`).
+- Écran d'une chasse : le gros bouton (`--count`) et « Shiny trouvé ! » (`--row`) se partagent la place qui reste (`--room`, `features/hunts/ActiveHunt.jsx`) sous ce qui est mesuré avec `useHeightVar` : alertes (`--alerts`), rangée des chasses (`--chips`), fiche (`--above`). Le chiffre prend la hauteur que les autres lignes du bouton lui laissent ; la rangée du dessous reste dans son bloc, elle ne peut donc pas couvrir le compteur. Un texte de plus réduit cette place : le vérifier à toutes les hauteurs d'écran, avec un nom très long et un texte agrandi (`tests/e2e/huntScreen.spec.js`).
 - Compteur aux écouteurs (Media Session) : `src/lib/mediaRemote.js` et `src/features/hunts/HeadsetRemote.jsx`.
 
 **Outils**

@@ -28,7 +28,8 @@ const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
  * @property {string} text Noms, numéro et mots équivalents, entre deux espaces.
  * @property {string} look Mots de sa forme que sa fiche n'affiche pas (« rouge » pour Flabébé), entre deux espaces.
  * @property {string[]} kinds Mots qui ne disent pas laquelle des formes : « forme », « motif », « fleur »…
- * @property {string[]} begun Ceux de ses noms officiels, reconnus dès leur première lettre (« deoxys f » : Deoxys Forme Normale).
+ * @property {string[]} begun Ceux de ses noms officiels, reconnus dès leur première lettre (« deoxys f » : Deoxys Forme Normale ; « goupix f » :
+ *   Goupix Forme d'Alola).
  * @property {string[]} names Noms entiers : anglais, français, puis français avec la forme de base (« Salarsen Forme Aigüe »).
  */
 /** @type {WeakMap<Pokemon, Wording>} */
@@ -53,7 +54,7 @@ function wordingOf(p) {
       text: ` ${[p.search, ...words].join(' ')} `,
       look: ` ${look} `,
       kinds,
-      begun: [base.includes('forme') ? 'forme' : '', common],
+      begun: [p.isForm || base.includes('forme') ? 'forme' : '', common],
       names: [p.enName, p.name, fullName(p)].map(normalize)
     };
     wordings.set(p, known);
@@ -93,7 +94,7 @@ export function pokemonSearch(query = '') {
     const missing = parts.filter(({ w, part }) => !`${text}${own}`.includes(part) && !look.includes(` ${w}`));
     // « Flabébé fleur bleue » : « fleur » ne compte que si un autre mot, en entier, désigne déjà ce Pokémon.
     return numbers.every(n => p.id === n.id || (!!n.text && own.includes(n.text)))
-      && missing.every(({ w }) => (w.length > 2 ? kinds : begun).some(k => k.startsWith(w)))
+      && missing.every(({ w }) => (w.length > 1 ? kinds : begun).some(k => k.startsWith(w)))
       && (!missing.length || words.some(w => w.length > 2 && `${text}${look}`.includes(` ${w} `)));
   };
 }

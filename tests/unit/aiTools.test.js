@@ -384,14 +384,34 @@ describe('outils de l\'assistant', () => {
         await expect(call('proposer_chasse', { pokemon: '550', jeu: 'pla', methode }), methode).rejects.toThrow('Dans LPA, on rencontre Bargantua Blanc (v-basculin-white-striped), pas cette forme.');
       }
       expect((await call('proposer_chasse', { pokemon: 'v-basculin-white-striped', jeu: 'pla' })).actions[0].key).toBe('v-basculin-white-striped');
-      await expect(call('proposer_chasse', { pokemon: 'Caninos', jeu: 'pla' })).rejects.toThrow(/^Dans LPA, on rencontre Caninos de Hisui \(58-hisui\), pas cette forme\. Jeux possibles : /);
+      await expect(call('proposer_chasse', { pokemon: 'Caninos', jeu: 'pla' })).rejects.toThrow(/^Dans LPA, on rencontre Caninos de Hisui \(58-hisui\), pas cette forme\. Possible : \w+ · \w+ \(/);
       await expect(call('proposer_chasse', { pokemon: '423', jeu: 'sm', methode: 'wild' })).rejects.toThrow(/^Dans SL, on rencontre Tritosor Orient \(v-gastrodon-east\), pas cette forme\. Possible : sm · masuda/);
       // L'œuf, lui, donne la forme de sa mère : la carte s'affiche.
-      expect((await call('proposer_chasse', { pokemon: '423', jeu: 'sm', methode: 'masuda' })).out).toMatchObject({ methode_id: 'masuda', remarque: expect.stringContaining('Prends un parent de cette forme.') });
+      expect((await call('proposer_chasse', { pokemon: '423', jeu: 'sm', methode: 'masuda' })).out).toMatchObject({
+        methode_id: 'masuda', remarque: expect.stringContaining('Prends un parent de cette forme.'), a_savoir: 'Dans SL, on rencontre Tritosor Orient, pas cette forme.'
+      });
+      // Dans un jeu qui a bien cette forme, la carte ne parle pas des autres jeux ; la liste des options, si.
+      for (const [pokemon, jeu] of [['550', 'xy'], ['423', 'bdsp'], ['669', 'sv']]) expect((await call('proposer_chasse', { pokemon, jeu })).out.a_savoir, pokemon).toBeUndefined();
+      expect((await call('meilleures_options', { pokemon: '423' })).out.a_savoir).toBe('Dans SL, USUL et EB, on rencontre Tritosor Orient, pas cette forme.');
       const caught = async (pokemon, jeu, methode = '') => (await call('proposer_capture', { pokemon, jeu, methode })).actions[0].warnings;
       expect(await caught('550', 'pla')).toEqual(['Dans LPA, on rencontre Bargantua Blanc, pas cette forme : vérifie la forme ou le jeu.']);
       expect(await caught('Caninos', 'pla')).toEqual(['Dans LPA, on rencontre Caninos de Hisui, pas cette forme : vérifie la forme ou le jeu.']);
       expect(await caught('423', 'sm', 'masuda')).toEqual([]);
+    });
+
+    it('les chasses qu\'un refus conseille sont toutes acceptées ensuite', async () => {
+      for (const [pokemon, jeu] of [['Rattata', 'usum'], ['Raichu', 'sm'], ['Lokhlass', 'pla'], ['Artikodin', 'sv'], ['Cosmog', 'sm'], ['Bargantua', 'pla'], ['Mewtwo', 'xy']]) {
+        const message = await call('proposer_chasse', { pokemon, jeu }).then(() => '', e => e.message);
+        const advised = [...(message.split(' Possible : ')[1] || '').matchAll(/(?:^| ; )(\w+) · (\w+) \(/g)];
+        expect(message, `${pokemon} ${jeu}`).not.toBe('');
+        expect(advised.length > 0, `${pokemon} ${jeu} : ${message}`).toBe(pokemon !== 'Cosmog');
+        for (const [, game, methode] of advised) expect((await call('proposer_chasse', { pokemon, jeu: game, methode })).actions, `${pokemon} ${game} ${methode}`).toHaveLength(1);
+      }
+    });
+
+    it('nom de jeu qui finit par un point : un seul point', async () => {
+      await expect(call('proposer_chasse', { pokemon: '25', jeu: 'champions', methode: 'masuda' })).rejects.toThrow(/dans Champ\.$/);
+      await expect(call('tutoriel', { jeu: 'champions' })).rejects.toThrow(/^Aucun tuto pour Champ\. Jeux couverts : /);
     });
 
     it('Méga-Évolution : la chasse de son espèce, dans les jeux où elle existe', async () => {

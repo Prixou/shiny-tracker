@@ -21,6 +21,23 @@ const SWSH = 'sword shield';
 const ARMOR = 'the-isle-of-armor-sword the-isle-of-armor-shield';
 const TUNDRA = 'the-crown-tundra-sword the-crown-tundra-shield';
 const FISHING = 'super-rod bubbling-spots';
+/**
+ * Antres qu'on n'atteint qu'avec le vélo sur l'eau, obtenu trop tard pour y trouver encore un raid à 1 ou 2 étoiles. D'après PKHeX
+ * (Encounters8Nest, GetInaccessibleRank12Nests), dont les nids ont été reconnus à leurs Pokémon.
+ */
+const WATER_DENS = [
+  [SWSH, {
+    'axews-eye': 'a', 'bridge-field': 'g', 'dusty-bowl': 'e', 'east-lake-axewell': 'e', 'giants-mirror': 'b', 'lake-of-outrage': 'abcd',
+    'north-lake-miloch': 'ef', 'south-lake-miloch': 'cde', 'west-lake-axewell': 'ef'
+  }],
+  [ARMOR, {
+    'challenge-beach': 'd', 'courageous-cavern': 'e', 'fields-of-honor': 'j', 'forest-of-focus': 'ade', 'honeycalm-island': 'abcdef',
+    'honeycalm-sea': 'abcde', 'insular-sea': 'abcde', 'loop-lagoon': 'abcd', 'stepping-stone-sea': 'abcdefghi', 'training-lowlands': 'g', 'workout-sea': 'abcdefg'
+  }],
+  [TUNDRA, {
+    'ballimere-lake': 'abcdefghijklmnopq', 'dyna-tree-hill': 'a', 'frigid-sea': 'abcdefghijklmn', 'giants-bed': 'goq', 'giants-foot': 'ce', 'three-point-pass': 'ab'
+  }]
+];
 /** En apparition massive, un autre Pokémon prend la place la nuit ; la source l'oublie. */
 const atNight = key => [{ conditions: [SWARM, MORNING, DAY] }, { key, conditions: [SWARM, NIGHT] }];
 
@@ -104,7 +121,11 @@ const FIXES = [
   [ARMOR, 'honeycalm-sea-area', { key: '72' }, null], // pas d'herbe en pleine mer
   [ARMOR, 'brawlers-cave-area', { key: '54', method: 'overworld' }, null], // toujours le même temps dans une grotte
   [ARMOR, 'brawlers-cave-area courageous-cavern-area', { key: '242', method: 'overworld' }, null],
-  [TUNDRA, 'roaring-sea-caves-area', { key: '583', method: 'overworld-water' }, null]
+  [TUNDRA, 'roaring-sea-caves-area', { key: '583', method: 'overworld-water' }, null],
+  ...WATER_DENS.map(([editions, dens]) => [
+    editions, Object.entries(dens).flatMap(([area, letters]) => [...letters].map(x => `${area}-max-den-${x}`)).join(' '),
+    { method: 'max-raid', when: 'max-den-rating-1-star max-den-rating-2-star' }, null
+  ])
 ];
 
 const words = s => s.split(' ');

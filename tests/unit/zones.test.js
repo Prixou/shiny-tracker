@@ -74,7 +74,10 @@ describe('explorateur par zones', () => {
 
   it('affiche la forme que le jeu a vraiment quand il n\'a pas celle de base', () => {
     const shown = (game, key) => zonesOf(data, game).filter(z => keys(z).includes(key)).map(z => z.name);
-    for (const [game, base, local, name] of [['pla', '550', 'v-basculin-white-striped', 'Côte Lazuli'], ['sm', '423', 'v-gastrodon-east', 'Île Noadkoko'], ['usum', '669', 'v-flabebe-yellow', 'Jardin de Mele-Mele']]) {
+    for (const [game, base, local, name] of [
+      ['pla', '550', 'v-basculin-white-striped', 'Côte Lazuli'], ['sm', '423', 'v-gastrodon-east', 'Île Noadkoko'], ['usum', '669', 'v-flabebe-yellow', 'Jardin de Mele-Mele'],
+      ['swsh', '422', 'v-shellos-east', 'Mine de Galar n° 2'], ['swsh', '423', 'v-gastrodon-east', 'Route 9']
+    ]) {
       expect(shown(game, base), `${base} ${game}`).toEqual([]);
       expect(shown(game, local), `${local} ${game}`).toContain(name);
     }

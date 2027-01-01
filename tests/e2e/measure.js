@@ -98,3 +98,53 @@ export const headingJumps = page => page.evaluate(top => {
 /** Textes dont une partie est cachée, en largeur ou en hauteur. */
 export const cutTexts = locator => locator.evaluateAll(els => els
   .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight).map(el => el.textContent));
+
+/** Mots coupés en deux, d'une ligne à l'autre, dans ces textes. */
+export const brokenWords = locator => locator.evaluateAll(els => els.flatMap(el => {
+  const broken = [];
+  const range = document.createRange();
+  const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) for (const { 0: word, index } of texts.currentNode.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+    range.setStart(texts.currentNode, index);
+    range.setEnd(texts.currentNode, index + word.length);
+    const tops = [...range.getClientRects()].map(r => r.top);
+    if (Math.max(...tops) - Math.min(...tops) > 4) broken.push(word);
+  }
+  return broken;
+}));
+
+/**
+ * Textes écrits l'un sur l'autre (« 1/683 » sur « Métamorph »), d'après la hauteur des lettres, sans l'interligne. Ce qui défile sous une
+ * barre collée au bord ne compte pas, ni ce que cache le bord d'une zone.
+ */
+export const overlappingTexts = locator => locator.evaluate(root => {
+  const texts = [];
+  const range = document.createRange();
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    const el = node.parentElement;
+    if (!/[\p{L}\p{N}]/u.test(node.data) || el.closest('.sr-only, select') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const edges = [];
+    let layer = null;
+    for (let e = el; e !== root.parentElement; e = e.parentElement) {
+      const css = getComputedStyle(e);
+      if (css.overflowX !== 'visible' || css.overflowY !== 'visible') edges.push(e.getBoundingClientRect());
+      if (!layer && ['sticky', 'fixed'].includes(css.position)) layer = e;
+    }
+    const half = parseFloat(getComputedStyle(el).fontSize) * 0.34;
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      const middle = (r.top + r.bottom) / 2;
+      texts.push({
+        el, layer, text: node.data.trim().slice(0, 40),
+        left: Math.max(r.left, ...edges.map(x => x.left)), right: Math.min(r.right, ...edges.map(x => x.right)),
+        top: Math.max(middle - half, ...edges.map(x => x.top)), bottom: Math.min(middle + half, ...edges.map(x => x.bottom))
+      });
+    }
+  }
+  const shared = (a, b, from, to) => Math.min(a[to], b[to]) - Math.max(a[from], b[from]);
+  return texts.flatMap((a, i) => texts.slice(i + 1)
+    .filter(b => a.el !== b.el && a.layer === b.layer && shared(a, b, 'left', 'right') > 3 && shared(a, b, 'top', 'bottom') > 1)
+    .map(b => `${a.text} × ${b.text}`));
+});
