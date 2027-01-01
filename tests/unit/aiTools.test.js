@@ -3,13 +3,14 @@ import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/to
 import { buildContext } from '../../src/services/ai/context.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
+import { METHOD_BY_ID } from '../../src/data/methods.js';
 import { oddsAt } from '../../src/data/odds.js';
 import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
-import { BANK_DEADLINE } from '../../src/domain/bank.js';
+import { BANK_DEADLINE, bankPriorities } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
-import { bestOptionsPrefs } from '../../src/domain/settings.js';
+import { bestOptionsPrefs, huntPrefs } from '../../src/domain/settings.js';
 import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
@@ -428,6 +429,18 @@ describe('outils de l\'assistant', () => {
       const { out } = await call('ce_soir', { minutes: 60, consoles: ['switch'] }, s);
       expect(out.sessions.filter(x => x.espece_au_hasard).map(x => x.methode_id).sort()).toEqual(['pla_mmo', 'pla_mo']);
       expect(out.sessions.map(x => x.methode_id)).toContain('pla_wild');
+    });
+
+    it('Charme Chroma non déclaré : pas compté, ni ici ni avant la Banque, comme sur leurs écrans', async () => {
+      const s = charm => store({ settings: { charm, myGames: [], charmGames: {}, hiddenMethods: [] } });
+      const rate = charm => `1/${Math.round(oddsAt({ game: 'xy', method: 'chain_fishing', opts: {}, charm }, METHOD_BY_ID.chain_fishing.chain))}`;
+      for (const charm of [false, true]) {
+        const { out } = await call('ce_soir', { minutes: 60, consoles: ['3ds'] }, s(charm));
+        expect(out.sessions.find(x => x.jeu_id === 'xy' && x.methode_id === 'chain_fishing').taux).toBe(rate(charm));
+        const bank = (await call('priorites_banque', { limite: 50 }, s(charm))).out;
+        expect(bank.bien_plus_faciles.total).toBe(bankPriorities(await loadEncounters(), { shinies: s(charm).shinies, prefs: huntPrefs(s(charm).settings) }).easier.length);
+      }
+      expect(rate(false)).not.toBe(rate(true));
     });
   });
 

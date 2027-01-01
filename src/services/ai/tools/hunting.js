@@ -10,7 +10,7 @@ import { gameMethods } from '../../../data/methods.js';
 import { charmAvailable, oddsAt } from '../../../data/odds.js';
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
-import { bestOptionsPrefs, myGamesSet } from '../../../domain/settings.js';
+import { bestOptionsPrefs, huntPrefs, myGamesSet } from '../../../domain/settings.js';
 import { BANK_DEADLINE_SHORT, EXCLUSIVE_NOTES, bankDaysLeft, bankOpen, bankSteps, homeTransfer } from '../../../domain/bank.js';
 import { whyNoHunt } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
@@ -147,7 +147,7 @@ export const prioritesBanque = {
     const limite = clampInt(args.limite, 15, 50);
     const data = await loadEncounters();
     // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.
-    const { only, easier } = await spreadSteps(bankSteps(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) }));
+    const { only, easier } = await spreadSteps(bankSteps(data, { shinies: s.shinies, prefs: huntPrefs(s.settings) }));
     /** @param {BankPriority & { best: HuntOption, masked?: boolean }} e */
     const fmt = e => ({
       pokemon: e.p.name,
