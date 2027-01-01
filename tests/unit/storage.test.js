@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { loadState, clearAll, attachPersistence } from '../../src/state/persistence.js';
 import { textsAside } from '../../src/state/unreadable.js';
 import { createAppStore } from '../../src/state/store.js';
@@ -7,8 +7,25 @@ import { normalizeCatch } from '../../src/domain/catch.js';
 import { normalizeHunt } from '../../src/domain/hunt.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { createCloudMemory } from '../../src/services/cloudMemory.js';
+import { createCloudSync } from '../../src/state/cloudSync.js';
+import { fakeDb } from './cloudLab.js';
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.useRealTimers());
+
+/** Place prise dans le stockage : le navigateur compte les clés et les textes. */
+const used = () => Object.keys(localStorage).reduce((n, k) => n + k.length + localStorage.getItem(k).length, 0);
+/** Stockage limité à cette place, comme sur le téléphone. Renvoie de quoi lever la limite. */
+function limitStorage(limit) {
+  const { setItem } = Storage.prototype;
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(k, v) {
+    const before = localStorage.getItem(k);
+    if (used() + v.length + (before == null ? k.length : -before.length) > limit) throw new DOMException('plein', 'QuotaExceededError');
+    setItem.call(this, k, v);
+  });
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  return () => { full.mockRestore(); error.mockRestore(); };
+}
 
 describe('migration des anciennes sauvegardes', () => {
   it('v1 (app.jsx d\'origine) : objet par Pokémon, dates fr-FR, anciennes méthodes', () => {
@@ -80,17 +97,31 @@ describe('données illisibles (stockage du téléphone abîmé)', () => {
     expect(textsAside()).toEqual({ 'shp:catches': cut });
     expect(loadState().catches.map(c => c.key)).toEqual(['4']);
     expect(textsAside()).toEqual({ 'shp:catches': cut });
+    // Abîmé une deuxième fois, presque vide : le premier texte, le plus complet, reste.
+    localStorage.setItem('shp:catches', '[{');
+    loadState();
+    expect(textsAside()).toEqual({ 'shp:catches': cut });
   });
 
-  it('le lien avec le cloud est oublié : la synchro rend ces données au lieu de les y supprimer', () => {
-    const link = { userId: 'u1', remoteStamp: 5, pushedStamp: 5 };
+  it('la version commune avec le cloud est oubliée : la synchro rend ces données au lieu de les y supprimer', () => {
+    const link = { userId: 'u1', remoteStamp: 5, pushedStamp: 5, base: { catches: [], hunts: [], wishlist: {}, lists: [] } };
     createCloudMemory().save(link);
     localStorage.setItem('shp:catches', '[]');
     loadState();
     expect(createCloudMemory().load()).toMatchObject(link);
     localStorage.setItem('shp:catches', cut);
     loadState();
-    expect(createCloudMemory().load().userId).toBeUndefined();
+    expect(createCloudMemory().load()).toMatchObject({ userId: 'u1', remoteStamp: 0, base: null });
+  });
+
+  it('stockage plein : le texte garde sa place, et la version commune est quand même oubliée', () => {
+    createCloudMemory().save({ userId: 'u1', remoteStamp: 5, base: { catches: [], hunts: [], wishlist: {}, lists: [] } });
+    localStorage.setItem('shp:catches', cut);
+    const free = limitStorage(used());
+    loadState();
+    free();
+    expect(textsAside()).toEqual({ 'shp:catches': cut });
+    expect(createCloudMemory().load()).toMatchObject({ remoteStamp: 0, base: null });
   });
 
   it('effacer cet appareil efface aussi le texte mis de côté', () => {
@@ -146,7 +177,7 @@ describe('app ouverte à deux endroits (app installée et onglet du navigateur)'
   const open = () => {
     const store = createAppStore(loadState());
     const { flush, refresh, detach } = attachPersistence(store, { delay: 250 });
-    return { get: store.getState, a: store.getState().actions, flush, refresh, detach };
+    return { store, get: store.getState, a: store.getState().actions, flush, refresh, detach };
   };
   const stored = key => JSON.parse(localStorage.getItem(`shp:${key}`));
 
@@ -217,6 +248,36 @@ describe('app ouverte à deux endroits (app installée et onglet du navigateur)'
     expect(localStorage.getItem('shp:hunts')).toBe(before);
   });
 
+  it('capture faite ici pendant que l\'autre onglet finit un échange : elle part aussi vers le cloud', async () => {
+    vi.useFakeTimers();
+    const wait = () => vi.setSystemTime(Date.now() + 200);
+    // Déjà écrite sur l'appareil à la fin de cet échange, ou pas encore.
+    for (const isWritten of [true, false]) {
+      localStorage.clear();
+      const db = fakeDb();
+      const [app, browser] = [open(), open()].map(d => {
+        const sync = createCloudSync(d.store, { disk: d, keepPoint: () => {}, isOnline: () => true });
+        sync.connect(db.client, 'u1');
+        return { ...d, sync };
+      });
+      app.a.addCatch('1');
+      await app.sync.run();
+      // Un autre appareil a écrit : l'échange rapporte quelque chose.
+      db.row.client_stamp += 1;
+      db.row.doc.catches.push({ ...db.row.doc.catches[0], id: 'pc', key: '4' });
+      app.a.addCatch('7');
+      db.beforeWrite = () => {
+        wait();
+        browser.a.addCatch('25');
+        if (isWritten) browser.flush();
+        wait();
+      };
+      await app.sync.run();
+      for (const d of [browser, app]) await d.sync.run();
+      expect(db.row.doc.catches.map(c => c.key).sort()).toEqual(['1', '25', '4', '7']);
+    }
+  });
+
   it('un stockage vidé ou illisible n\'efface pas les données en mémoire', () => {
     const app = open();
     app.a.addCatch('25');
@@ -258,19 +319,11 @@ describe('écriture impossible', () => {
     memory.save({ userId: 'u1', remoteStamp: 9, base: { catches: synced, hunts: [], wishlist: {}, lists: [] } });
     const store = createAppStore({ ...loadState(), catches: synced });
     const { flush } = attachPersistence(store);
-    // Une place limitée, déjà presque prise par la version commune.
-    const used = () => Object.keys(localStorage).reduce((n, k) => n + localStorage.getItem(k).length, 0);
-    const limit = used() + 30_000;
-    const { setItem } = Storage.prototype;
-    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(k, v) {
-      if (used() - (localStorage.getItem(k) || '').length + v.length > limit) throw new DOMException('plein', 'QuotaExceededError');
-      setItem.call(this, k, v);
-    });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Une place déjà presque prise par la version commune.
+    const free = limitStorage(used() + 30_000);
     store.getState().actions.addCatch('133');
     flush();
-    full.mockRestore();
-    error.mockRestore();
+    free();
     expect(store.getState().saveFailed).toBe(false);
     expect(JSON.parse(localStorage.getItem('shp:catches'))).toHaveLength(201);
     expect(createCloudMemory().load().base.catches).toMatchObject({ c0: 5, c199: 204 });
@@ -278,20 +331,12 @@ describe('écriture impossible', () => {
 
   it('stockage plein : la conversation de l\'assistant laisse sa place aux captures', () => {
     localStorage.setItem('shp:ai-chat', 'x'.repeat(5000));
-    // Une place limitée, comme sur le téléphone.
-    const real = Storage.prototype.setItem;
-    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(key, value) {
-      const others = Object.keys(localStorage).filter(k => k !== key).reduce((n, k) => n + k.length + localStorage.getItem(k).length, 0);
-      if (others + key.length + value.length > 5100) throw new DOMException('plein', 'QuotaExceededError');
-      real.call(this, key, value);
-    });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const free = limitStorage(5100);
     const store = createAppStore();
     const { detach } = attachPersistence(store);
     store.getState().actions.addCatch('25');
     detach();
-    full.mockRestore();
-    error.mockRestore();
+    free();
     expect(JSON.parse(localStorage.getItem('shp:catches'))).toHaveLength(1);
     expect(localStorage.getItem('shp:ai-chat')).toBe(null);
     expect(store.getState().saveFailed).toBe(false);

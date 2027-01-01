@@ -28,11 +28,14 @@ export default function CloudSection() {
     try { await cloud.signOut(); } catch (e) { toast(e.message || 'Erreur', { type: 'error' }); } finally { setIsLeaving(false); }
   };
 
+  // Écrit en toutes lettres quand la synchro est en panne : le message d'erreur y renvoie.
+  const configure = <button className="btn-secondary w-full" onClick={() => setShowServer(true)}><Settings2 className="w-4 h-4" /> Configurer le serveur</button>;
+
   return (
     <section className="card p-4 space-y-3">
       <div className="flex items-center justify-between min-h-5">
         <h3 className="label-caps flex items-center gap-2"><Cloud className="w-4 h-4" /> Synchronisation cloud</h3>
-        {cloud.config && (
+        {cloud.config && status !== 'error' && (
           <button onClick={() => setShowServer(true)} className="icon-btn -my-3 -mr-2 text-slate-400" aria-label="Configurer le serveur"><Settings2 className="w-4 h-4" /></button>
         )}
       </div>
@@ -40,7 +43,7 @@ export default function CloudSection() {
       {status === 'off' && (
         <>
           <p className="text-sm text-slate-400">Retrouve tes données en direct sur ton téléphone et ton PC avec un compte. Il faut d'abord relier l'app à un projet Supabase gratuit&nbsp;: les étapes sont données ici.</p>
-          <button className="btn-secondary w-full" onClick={() => setShowServer(true)}><Settings2 className="w-4 h-4" /> Configurer le serveur</button>
+          {configure}
         </>
       )}
       {status === 'signedOut' && <SignInForm />}
@@ -66,6 +69,7 @@ export default function CloudSection() {
           )}
         </>
       ) : status === 'error' && <button className="btn-secondary w-full" onClick={cloud.syncNow}><RefreshCw className="w-4 h-4" /> Réessayer</button>}
+      {status === 'error' && configure}
 
       <ServerSheet open={showServer} onClose={() => setShowServer(false)} />
     </section>

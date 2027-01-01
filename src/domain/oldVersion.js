@@ -4,7 +4,7 @@
 /** @import { AppData } from './types.js' */
 /** @import { SyncBase } from './sync.js' */
 import { BALL_BY_ID } from '../data/constants.js';
-import { isObject, sameJson } from '../lib/json.js';
+import { isObject } from '../lib/json.js';
 import { versionsOf } from './sync.js';
 
 /** Champs qu'elle efface. */
@@ -12,33 +12,32 @@ const NEW_FIELDS = { catches: ['customOdds', 'phaseOf'], hunts: ['offTimer'] };
 /** Méthodes qu'elle remplace par une rencontre sauvage. */
 const NEW_METHODS = ['wormhole', 'underground'];
 
-/** Fiche qu'elle a renvoyée, avec les détails de la version commune (`was`) qu'elle lui a fait perdre. */
+/** Fiche `x`, avec les détails de `was` qu'elle lui a fait perdre, sans jamais en retirer. */
 function repair(slice, x, was) {
-  // Même date : elle n'y a pas touché. Seul un chrono y avance sans changer la date.
-  if (x.updatedAt === was.updatedAt) return slice === 'hunts' ? { ...was, elapsedMs: x.elapsedMs, startedAt: x.startedAt } : was;
-  const next = { ...x };
-  for (const f of NEW_FIELDS[slice]) if (x[f] == null && was[f] != null) next[f] = was[f];
-  if (x.ball === 'pokeball' && BALL_BY_ID[was.ball]?.hisui) next.ball = was.ball;
-  if (x.method === 'wild' && NEW_METHODS.includes(was.method)) next.method = was.method;
-  return next;
+  const lost = {};
+  for (const f of NEW_FIELDS[slice]) if (x[f] == null && was[f] != null) lost[f] = was[f];
+  if (x.ball === 'pokeball' && BALL_BY_ID[was.ball]?.hisui) lost.ball = was.ball;
+  if (x.method === 'wild' && NEW_METHODS.includes(was.method)) lost.method = was.method;
+  // Même date, moins de temps : elle a remis sa copie d'une chasse dont le chrono tournait ailleurs.
+  if (x.updatedAt === was.updatedAt && x.elapsedMs < was.elapsedMs) lost.elapsedMs = was.elapsedMs;
+  return Object.keys(lost).length ? { ...x, ...lost } : x;
 }
 
 /**
- * Document qu'elle a écrit, remis en état d'après la dernière version commune.
- * @param {AppData} remote
- * @param {SyncBase | null} base
+ * Données passées par elle, remises en état d'après une version plus complète.
+ * @param {AppData} data
+ * @param {SyncBase | null} full
  * @returns {AppData} Le même objet s'il n'y manquait rien.
  */
-export function repaired(remote, base) {
-  let next = remote;
+export function repaired(data, full) {
+  let next = data;
   for (const slice of /** @type {const} */ (['catches', 'hunts'])) {
-    const versions = versionsOf(/** @type {any} */ (base?.[slice]));
-    const items = remote[slice].map(x => {
+    const versions = versionsOf(/** @type {any} */ (full?.[slice]));
+    const items = data[slice].map(x => {
       const was = versions.get(x.id);
-      const y = isObject(was) ? repair(slice, x, was) : x;
-      return sameJson(x, y) ? x : y;
+      return isObject(was) ? repair(slice, x, was) : x;
     });
-    if (items.some((x, i) => x !== remote[slice][i])) next = { ...next, [slice]: items };
+    if (items.some((x, i) => x !== data[slice][i])) next = { ...next, [slice]: items };
   }
   return next;
 }

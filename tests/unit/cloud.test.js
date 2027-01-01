@@ -120,19 +120,35 @@ describe('synchronisation entre deux appareils', () => {
     const lab = await linked(a => { a.addCatch('25'); a.addCatch('133'); return a.createHunt({ targetId: '4', count: 50 }); });
     lab.pc.a.increment(lab.made, 5);
     await lab.pc.exchange();
-    // Ce que fait l'ouverture de l'app : le lien avec le cloud est oublié, ce qui était illisible est vide.
+    // Ce que fait l'ouverture de l'app : la version commune est oubliée, ce qui était illisible est vide.
     const damaged = lost => {
-      createCloudMemory(lab.phone.storage).save({});
+      const memory = createCloudMemory(lab.phone.storage);
+      memory.save(memory.load(), { isAhead: true });
       return lab.reopen({ storage: lab.phone.storage, get: () => ({ ...lab.phone.get(), ...lost }) });
     };
-    const some = damaged({ catches: [] });
-    expect(await some.exchange()).toBe('conflict');
-    expect(await some.exchange({ force: 'merge' })).toBe('merge');
-    expect(keys(some)).toEqual(['133', '25']);
-    expect(some.get().hunts).toMatchObject([{ id: lab.made, count: 55 }]);
-    const all = damaged(NO_DATA);
-    expect(await all.exchange()).toBe('apply');
-    expect([keys(all), cloud(lab.db).catches.length]).toEqual([['133', '25'], 2]);
+    // Aucune question : l'appareil n'a rien décidé.
+    for (const lost of [{ catches: [] }, NO_DATA]) {
+      const phone = damaged(lost);
+      expect(await phone.exchange()).toBe('apply');
+      expect(keys(phone)).toEqual(['133', '25']);
+      expect(phone.get().hunts).toMatchObject([{ id: lab.made, count: 55 }]);
+    }
+    // Même après une nouvelle capture, faite avant la première synchro.
+    const phone = damaged({ catches: [] });
+    phone.a.addCatch('7');
+    await phone.exchange();
+    await lab.pc.exchange();
+    expect(keys(lab.pc)).toEqual(['133', '25', '7']);
+  });
+
+  it('grande collection illisible alors qu\'un changement attendait : elle revient aussi sans question', async () => {
+    const lab = await linked(a => { for (let i = 1; i <= 12; i++) a.addCatch(String(i)); return a.createHunt({ targetId: '150', count: 50 }); });
+    lab.phone.a.increment(lab.made, 5);
+    const memory = createCloudMemory(lab.phone.storage);
+    memory.save(memory.load(), { isAhead: true });
+    const phone = lab.reopen({ storage: lab.phone.storage, get: () => ({ ...lab.phone.get(), catches: [] }) });
+    expect(await phone.exchange()).toBe('merge');
+    for (const { catches, hunts } of [phone.get(), cloud(lab.db)]) expect([catches.length, hunts[0].count]).toEqual([12, 55]);
   });
 
   it('horloge d\'un appareil en retard d\'une heure : ses changements arrivent quand même', async () => {
@@ -439,6 +455,8 @@ describe('un appareil vidé n\'efface jamais le cloud sans qu\'on l\'ait décid�
     db.afterWrite = () => { db.down = true; };
     await expect(phone.sync.eraseEverywhere()).rejects.toThrow('S\'il a tout effacé, cet appareil suivra');
     expect(keys(phone)).toEqual(['25', '4']);
+    // Elle vérifie aussitôt, sans attendre qu'on revienne dans l'app.
+    await vi.waitFor(() => expect(phone.status()).toBe('error'));
     db.down = false;
     expect(await phone.exchange()).toBe('apply');
     expect(phone.get()).toMatchObject(NO_DATA);
@@ -595,6 +613,34 @@ describe('document et mémoire', () => {
     createCloudMemory(storage).save({ ...next, remoteStamp: 8, base: { ...next.base, hunts: [{ id: 'h1', targetId: '25', notes: c.notes }] } });
     expect(createCloudMemory(storage).load()).toMatchObject({ remoteStamp: 8, base: null });
   });
+
+  it.each([
+    ['', () => {}],
+    [', puis réseau coupé', async ({ db, phone }) => { db.down = true; await phone.exchange(); }],
+    [', puis réseau coupé pendant un envoi', async ({ db, phone }) => { db.beforeWrite = () => { db.down = true; }; phone.a.toggleWish('9'); await phone.exchange(); }]
+  ])('stockage plein%s : après un redémarrage, ce qui n\'était parti qu\'au cloud y est encore, compté une fois', async (_, ending) => {
+    const lab = await linked(a => { a.addCatch('1'); return a.createHunt({ targetId: '133' }); });
+    const { db, phone, pc, reopen, made: id } = lab;
+    // Une capture de plus ne tient plus ; un compteur, si.
+    const { catches } = phone.get();
+    phone.store.setState({ saveFailed: true });
+    phone.a.addCatch('25');
+    phone.a.increment(id, 50);
+    await phone.exchange();
+    phone.a.increment(id, 10);
+    await phone.exchange();
+    expect(cloud(db).hunts[0].count).toBe(60);
+    await ending(lab);
+    db.down = false;
+    const again = reopen({ storage: phone.storage, get: () => ({ ...phone.get(), catches }) });
+    again.a.addCatch('4');
+    await again.exchange();
+    await pc.exchange();
+    for (const d of [again, pc]) {
+      expect(keys(d)).toEqual(['1', '25', '4']);
+      expect(d.get().hunts[0].count).toBe(60);
+    }
+  });
 });
 
 describe('quand échanger', () => {
@@ -700,21 +746,14 @@ describe('quand échanger', () => {
     expect(cloud(db).hunts[0].count).toBe(1);
   });
 
-  it('hors ligne : rien n\'est tenté ; données non enregistrées sur l\'appareil : mémoire inchangée', async () => {
+  it('hors ligne : rien n\'est tenté', async () => {
     const { db, phone, id } = await phoneOnly();
     phone.env.online = false;
     phone.a.increment(id, 1);
     await vi.advanceTimersByTimeAsync(3000);
     expect(phone.status()).toBe('offline');
     phone.env.online = true;
-    phone.store.setState({ saveFailed: true });
-    const before = phone.storage.getItem('shp:cloud-meta');
     await phone.exchange();
     expect(cloud(db).hunts[0].count).toBe(1);
-    expect(JSON.parse(phone.storage.getItem('shp:cloud-meta'))).toMatchObject({ remoteStamp: JSON.parse(before).remoteStamp });
-    // Dans cette session, la version commune est bien connue : rien n'est compté deux fois.
-    phone.a.increment(id, 1);
-    await phone.exchange();
-    expect(cloud(db).hunts[0].count).toBe(2);
   });
 });

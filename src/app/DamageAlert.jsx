@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { Download, History } from 'lucide-react';
+import { useStore } from 'zustand';
 import { useNav } from '../state/nav.jsx';
 import { KEYS } from '../state/persistence.js';
 import { useActions } from '../state/StoreProvider.jsx';
-import { forgetAside, textsAside } from '../state/unreadable.js';
+import { asideStore, forgetAside } from '../state/unreadable.js';
 import { joinNames } from '../lib/format.js';
 import { downloadFile } from '../lib/share.js';
 import { useConfirm } from '../ui/index.js';
@@ -13,7 +13,7 @@ const NAMES = { [KEYS.catches]: 'tes shiny', [KEYS.hunts]: 'tes chasses', [KEYS.
 
 /** Prévient quand des données n'ont pas pu être relues à l'ouverture : une collection vide ne doit pas passer pour normale. */
 export default function DamageAlert() {
-  const [texts, setTexts] = useState(textsAside);
+  const texts = useStore(asideStore);
   const { setUiValue } = useActions();
   const { goTo } = useNav();
   const confirm = useConfirm();
@@ -25,9 +25,7 @@ export default function DamageAlert() {
     const ok = await confirm({
       title: 'Données retrouvées\u00a0?', message: 'Le texte abîmé sera supprimé de cet appareil. Fais-le seulement quand tout est revenu.', confirmLabel: 'Supprimer', danger: true
     });
-    if (!ok) return;
-    forgetAside();
-    setTexts({});
+    if (ok) forgetAside();
   };
 
   return (

@@ -45,11 +45,18 @@ function revertPhases(current, after, before) {
   };
 }
 
-/** Rencontres à retirer que le compteur n'a plus : elles sont passées dans les dernières phases. */
-function takeBack(phases, missing) {
+/**
+ * Rencontres à retirer que le compteur n'a plus : elles sont passées dans une phase terminée depuis (l'autre appareil a pu
+ * le faire). Les phases d'avant l'action (`known`) n'en contiennent aucune.
+ * @param {Phase[]} phases
+ * @param {Phase[]} known
+ * @param {number} missing
+ */
+function takeBack(phases, known, missing) {
+  const isKnown = p => known.some(k => k.at === p.at);
   const next = [...phases];
   for (let i = next.length - 1; i >= 0 && missing > 0; i--) {
-    const taken = Math.min(missing, next[i].count);
+    const taken = isKnown(next[i]) ? 0 : Math.min(missing, next[i].count);
     next[i] = { ...next[i], count: next[i].count - taken };
     missing -= taken;
   }
@@ -74,7 +81,7 @@ function revertHunt(current, after, before, now) {
   const until = isLaunched ? at : now;
   return {
     ...applyChange(current, after, before),
-    phases: count < 0 ? takeBack(phases, -count) : phases,
+    phases: count < 0 ? takeBack(phases, after.phases, -count) : phases,
     count: Math.max(0, count),
     elapsedMs: Math.max(0, huntElapsed(current, until) - (huntElapsed(after, at) - huntElapsed(before, at))),
     startedAt: current.startedAt && !isLaunched ? now : null

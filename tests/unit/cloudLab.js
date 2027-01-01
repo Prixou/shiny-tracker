@@ -63,7 +63,7 @@ export function device(db, clock, { storage = fakeStorage(), initial = {} } = {}
   const store = createAppStore({ settings: { ...DEFAULT_SETTINGS }, ...initial }, { now: clock, beforeLoss: keepPoint });
   const env = { online: true };
   const sync = createCloudSync(store, {
-    memory: createCloudMemory(storage), disk: { flush() {}, refresh() {} }, keepPoint, now: clock, isOnline: () => env.online
+    memory: createCloudMemory(storage), disk: { flush() {}, refresh() {} }, keepPoint, now: clock, isOnline: () => env.online, alone: work => work()
   });
   sync.connect(db.client, 'u1');
   return {

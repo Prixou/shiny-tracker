@@ -54,6 +54,16 @@ describe('annulation : rien de ce qui est compté depuis ne se perd', () => {
     expect(get().hunts[0].elapsedMs).toBe(33 * MIN);
   });
 
+  it('« +5 » par erreur, corrigé à la main puis annulé : les phases déjà terminées ne changent pas', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133', count: 100 });
+    a.addPhase(id);
+    a.increment(id, 5, '+5');
+    times(5, () => a.increment(id, -1));
+    a.undo();
+    expect(get().hunts[0]).toMatchObject({ count: 0, phases: [{ count: 100 }] });
+  });
+
   it('phases d\'anciennes sauvegardes, toutes à la même date : la supprimée revient à sa place', () => {
     const phases = [5, 7, 9].map(count => ({ count, at: 0, key: '', note: '' }));
     const { a, get } = setup();

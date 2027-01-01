@@ -33,7 +33,7 @@ test('Données illisibles : l\'app le dit partout, et un point de restauration l
   await tab(page, 'Pokédex').click();
   await mark(page, 'Herbizarre').click();
   await page.waitForTimeout(400);
-  expect(await page.evaluate(() => localStorage.getItem('shp:catches-illisible'))).toBe(cut);
+  expect(await page.evaluate(() => localStorage.getItem('ill:catches'))).toBe(cut);
   await tab(page, 'Outils').click();
   const download = page.waitForEvent('download');
   await alert.getByRole('button', { name: 'Enregistrer le texte abîmé' }).click();
@@ -45,9 +45,21 @@ test('Données illisibles : l\'app le dit partout, et un point de restauration l
   await alert.getByRole('button', { name: 'C\'est réglé' }).click();
   await page.getByRole('dialog', { name: 'Données retrouvées ?' }).getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(alert).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('shp:catches-illisible'))).toBe(null);
+  expect(await page.evaluate(() => localStorage.getItem('ill:catches'))).toBe(null);
   await tab(page, 'Pokédex').click();
   await expect(unmark(page, 'Pikachu')).toBeVisible();
+});
+
+test('Données illisibles, puis appareil effacé : l\'alerte s\'en va avec le texte abîmé', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('shp:lists', '[{"id":'));
+  await page.goto('/?tab=tools');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('tes listes n\'étaient plus lisibles');
+  await alert.getByRole('button', { name: 'Retrouver mes données' }).click();
+  await page.getByRole('button', { name: 'Effacer mes données' }).click();
+  await page.getByRole('button', { name: 'Effacer cet appareil' }).click();
+  await expect(alert).toHaveCount(0);
 });
 
 test('Stockage plein : l\'app le dit et propose une sauvegarde', async ({ page }) => {

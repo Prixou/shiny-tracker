@@ -19,7 +19,7 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {string} [device] Nom de cet appareil dans le document (au hasard).
  * @property {string | null} [userId] Compte lié à cet appareil.
  * @property {boolean} [hasLeft] Déconnexion voulue : le lien reste connu, pour reprendre sans question.
- * @property {number} [remoteStamp] Dernière version du cloud connue ici.
+ * @property {number} [remoteStamp] Dernière version du cloud connue ici ; 0 : des données manquent sur l'appareil (`isAhead`).
  * @property {number} [pushedStamp] `stamp` du store jusqu'auquel les modifications sont envoyées.
  * @property {number | null} [lastSync]
  * @property {number} [failingSince] Premier échange raté depuis la dernière synchro réussie : une panne se voit même
@@ -27,6 +27,7 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {SyncBase | null} [base] Dernière version commune ; null faute de place, absente si c'est la version
  *   précédente de l'app qui a laissé cette mémoire.
  * @property {SentVersion[]} [sent] Envois sans réponse, que le cloud a peut-être reçus.
+ * @property {boolean} [isCited] Le document du cloud cite cet appareil (`seen`), depuis son premier envoi.
  */
 /**
  * Envoi : signature, et données de cet appareil à ce moment-là. S'il est arrivé, ce sont elles la version commune ;
@@ -133,12 +134,13 @@ export function createCloudMemory(storage = globalThis.localStorage) {
 
   /**
    * @param {CloudMemory} next
-   * @param {{ persist?: boolean }} [options] `persist` à faux : retenu pour cette fois, sans l'écrire.
+   * @param {{ isAhead?: boolean }} [options] `isAhead` : les données qui vont avec manquent sur l'appareil (stockage plein,
+   *   ou devenues illisibles). Relue sans elles, la version commune ferait passer pour supprimé ce qui manque : elle ne
+   *   sert que jusqu'à la fermeture, et l'app rouverte fusionne avec le cloud sans rien supprimer.
    */
-  function save(next, { persist = true } = {}) {
-    next = { ...next, device };
-    current = next;
-    if (!persist) return;
+  function save(next, { isAhead = false } = {}) {
+    current = { ...next, device };
+    next = isAhead ? { ...current, remoteStamp: 0, base: null, sent: [] } : current;
     const catches = next.base?.catches;
     if (catches !== saved || !saved) {
       const isWritten = Array.isArray(catches) && write(CLOUD_CATCHES_KEY, JSON.stringify(catches));

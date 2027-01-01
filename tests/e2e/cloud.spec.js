@@ -188,18 +188,21 @@ test('Appareil vidé : le cloud n\'est jamais écrasé tout seul, et tout se ré
   expect(inCloud(cloud)).toEqual(['25']);
 });
 
+const hunt = { id: 'h1', targetId: '133', game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 100, step: 1, phases: [], elapsedMs: 0, startedAt: null, status: 'active', createdAt: 1, updatedAt: 2, finishedAt: null, notes: '' };
+const counter = p => p.getByRole('button', { name: /^Ajouter 1 / });
+/** Le compteur est à l'écran, et le premier échange est fait. */
+async function openHunt(p) {
+  await p.goto('/?tab=hunts');
+  await expect(counter(p)).toContainText('100');
+  await expect.poll(async () => (await p.evaluate(() => JSON.parse(localStorage.getItem('shp:cloud-meta') || '{}'))).userId).toBeTruthy();
+}
+
 test('Deux appareils en direct : captures reçues, et la même chasse comptée des deux côtés s\'additionne', async ({ page, seed, cloud, otherDevice }) => {
-  const hunt = { id: 'h1', targetId: '133', game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 100, step: 1, phases: [], elapsedMs: 0, startedAt: null, status: 'active', createdAt: 1, updatedAt: 2, finishedAt: null, notes: '' };
   const same = { catches, hunts: [hunt] };
   cloud.put(same);
   await seed({ ...same, ...linked(), ui: { activeHuntId: 'h1' } });
   const pc = await otherDevice({ ...same, ui: { activeHuntId: 'h1' } });
-  const counter = p => p.getByRole('button', { name: /^Ajouter 1 / });
-  for (const p of [page, pc]) {
-    await p.goto('/?tab=hunts');
-    await expect(counter(p)).toContainText('100');
-    await expect.poll(async () => (await p.evaluate(() => JSON.parse(localStorage.getItem('shp:cloud-meta') || '{}'))).userId).toBeTruthy();
-  }
+  for (const p of [page, pc]) await openHunt(p);
   for (let i = 0; i < 6; i++) await counter(page).click();
   for (let i = 0; i < 3; i++) await counter(pc).click();
   for (const p of [page, pc]) await expect(counter(p)).toContainText('109', { timeout: 12_000 });
@@ -208,6 +211,25 @@ test('Deux appareils en direct : captures reçues, et la même chasse comptée d
   await tab(page, 'Pokédex').click();
   await expect(page.getByRole('button', { name: 'Retirer Bulbizarre' })).toBeVisible({ timeout: 12_000 });
   expect(cloud.row.doc.hunts[0].count).toBe(109);
+});
+
+test('App ouverte dans deux onglets, et la même chasse comptée ailleurs : rien n\'est ajouté deux fois', async ({ page, seed, cloud }) => {
+  cloud.put({ catches, hunts: [hunt] });
+  await seed({ catches, hunts: [hunt], ...linked(), ui: { activeHuntId: 'h1' } });
+  const second = await page.context().newPage();
+  await second.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, route => route.abort());
+  await cloud.attach(second);
+  for (const p of [page, second]) await openHunt(p);
+  for (let i = 0; i < 6; i++) await counter(page).click();
+  await expect(counter(second)).toContainText('106');
+  // Le PC en a fait 3 : les deux onglets l'apprennent en même temps, et la réponse au premier qui envoie tarde.
+  cloud.replyAfter = 2000;
+  cloud.put({ catches, hunts: [{ ...hunt, count: 103, updatedAt: Date.now() }] });
+  await expect.poll(() => cloud.row.doc.hunts[0].count, { timeout: 12_000 }).toBe(109);
+  await page.waitForTimeout(3000);
+  for (const p of [page, second]) await expect(counter(p)).toContainText('109');
+  expect(cloud.row.doc.hunts[0].count).toBe(109);
+  await second.close();
 });
 
 test('Panne qui dure : visible sur tous les écrans, puis rétablie', async ({ page, seed, cloud }) => {
@@ -235,6 +257,18 @@ test('Panne qui dure : visible sur tous les écrans, puis rétablie', async ({ p
   await dialog.getByRole('button', { name: 'Réessayer' }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toBeHidden();
+});
+
+test('Accès refusé par le cloud : le bouton cité par le message est écrit à l\'écran', async ({ page, seed, cloud }) => {
+  cloud.put({ catches });
+  // Table créée sans les droits que Supabase ne donne plus d'office.
+  await page.route(/fakeproj\.supabase\.co\/rest\//, route => (route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, json: { code: '42501', message: 'permission denied for table shiny_data' } })));
+  await seed({ catches, ...linked() });
+  await openData(page);
+  await expect(page.getByText(/relance le script \(Outils → Données → Configurer le serveur\)/)).toBeVisible();
+  await page.getByText('Configurer le serveur', { exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Serveur de synchronisation' }).getByRole('button', { name: 'Copier le script' })).toBeVisible();
 });
 
 /** Appareil relié hier, dont la session a expiré. */

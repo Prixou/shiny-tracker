@@ -36,13 +36,15 @@ const fill = (page, data) => page.addInitScript(entries => {
   sessionStorage.setItem('seeded', '1');
 }, Object.entries(data).map(([k, v]) => [/^(shp:|sb-)/.test(k) ? k : `shp:${k}`, v]));
 
-/** @typedef {{ row: any, down: boolean, signedOut: string[], attach: (page: import('@playwright/test').Page) => Promise<void>, put: (doc: object) => void }} FakeCloud */
+/** @typedef {{ row: any, down: boolean, replyAfter: number, signedOut: string[], attach: (page: import('@playwright/test').Page) => Promise<void>, put: (doc: object) => void }} FakeCloud */
 
 /** @returns {FakeCloud} */
 function createCloud() {
   const sockets = new Set();
   const cloud = {
     row: null, down: false, signedOut: [],
+    /** La prochaine écriture est faite et annoncée tout de suite, mais sa réponse met ce temps (ms) à revenir. */
+    replyAfter: 0,
     /** Contenu du cloud, comme écrit par un autre appareil. */
     put(doc) {
       const stamp = (cloud.row?.client_stamp || Date.now()) + 1;
@@ -92,6 +94,9 @@ function createCloud() {
     if (!isFirst && url.searchParams.get('client_stamp') !== `eq.${cloud.row?.client_stamp}`) return answer(200, []);
     cloud.row = req.postDataJSON();
     announce();
+    const late = cloud.replyAfter;
+    cloud.replyAfter = 0;
+    if (late) await new Promise(done => { setTimeout(done, late); });
     return answer(isFirst ? 201 : 200, [{ client_stamp: cloud.row.client_stamp }]);
   }
   return cloud;

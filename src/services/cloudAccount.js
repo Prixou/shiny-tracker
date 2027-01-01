@@ -52,6 +52,8 @@ export async function signOutHere(client) {
   localStorage.removeItem(client.auth.storageKey);
 }
 
+/** Le script du serveur, dans l'app. */
+const SCRIPT_PLACE = '(Outils → Données → Configurer le serveur)';
 /**
  * Erreur du serveur, en clair.
  * @param {any} e
@@ -65,8 +67,8 @@ export function cloudError(e) {
   if (/invalid api key/i.test(text)) return 'Clé publique refusée par le serveur\u00a0: vérifie-la';
   if (/supabaseurl/i.test(text)) return 'Adresse du projet invalide\u00a0: vérifie-la';
   // Session perdue, ou table créée sans les droits que Supabase ne donne plus d'office.
-  if (e?.code === '42501') return 'Accès refusé par le cloud\u00a0: reconnecte-toi, ou relance le script de «\u00a0Configurer le serveur\u00a0»';
-  if (e?.code === 'PGRST205' || e?.code === '42P01') return 'Ton projet Supabase n\'est pas encore prêt\u00a0: lances-y le script de «\u00a0Configurer le serveur\u00a0»';
+  if (e?.code === '42501') return `Accès refusé par le cloud\u00a0: reconnecte-toi, ou relance le script ${SCRIPT_PLACE}`;
+  if (e?.code === 'PGRST205' || e?.code === '42P01') return `Ton projet Supabase n'est pas encore prêt\u00a0: lances-y le script ${SCRIPT_PLACE}`;
   if (e?.code === 'PGRST301' || /jwt/i.test(text)) return 'Ta connexion a expiré\u00a0: déconnecte-toi, puis reconnecte-toi';
   return text;
 }
