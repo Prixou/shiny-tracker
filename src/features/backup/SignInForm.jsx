@@ -38,7 +38,7 @@ export default function SignInForm() {
     </form>
   ) : (
     <form className="space-y-2" onSubmit={verify}>
-      <p className="text-sm text-slate-400">Saisis le code reçu à <strong className="text-slate-200 break-words">{email}</strong>.</p>
+      <p className="text-sm text-slate-400">Saisis le code reçu à <strong className="text-slate-200 break-words">{email}</strong>, ou ouvre le lien de l'e-mail.</p>
       <input inputMode="numeric" autoComplete="one-time-code" aria-label="Code reçu par e-mail" className="input font-mono tracking-[0.4em] text-center text-xl" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="000000" />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn-secondary" onClick={() => setStep('email')}>Changer d'e-mail</button>

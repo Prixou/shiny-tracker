@@ -15,6 +15,14 @@ function session() {
     user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'joueur@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
   };
 }
+/** Adresse de retour du lien reçu par e-mail. */
+export function signInLink() {
+  const { access_token, refresh_token, expires_in, expires_at } = session();
+  return `#${new URLSearchParams({ access_token, refresh_token, expires_in, expires_at, token_type: 'bearer', type: 'magiclink' })}`;
+}
+/** Le même, quand il a expiré. */
+export const EXPIRED_LINK = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+
 /** Stockage local d'un appareil relié au serveur, déjà connecté ou non. */
 export const linked = ({ signedIn = true } = {}) => ({
   'cloud-config': { url: SERVER, key: 'k'.repeat(40) },
@@ -75,6 +83,7 @@ function createCloud() {
     if (req.method() === 'OPTIONS') return answer(204);
     if (cloud.down) return route.abort();
     if (url.pathname === '/auth/v1/verify') return answer(200, session());
+    if (url.pathname === '/auth/v1/user') return answer(200, session().user);
     if (url.pathname === '/auth/v1/logout') { cloud.signedOut.push(url.searchParams.get('scope')); return answer(204); }
     if (url.pathname.startsWith('/auth/v1/')) return answer(200, {});
     if (req.method() === 'GET') return answer(200, cloud.row ? [cloud.row] : []);

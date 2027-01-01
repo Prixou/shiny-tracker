@@ -35,6 +35,12 @@ export default function CloudAlert() {
       <DecisionSheet />
       <CutOffSheet open={panel === 'cutOff'} onClose={() => setPanel('')} />
       <StuckSheet open={panel === 'stuck'} onClose={() => setPanel('')} />
+      <Sheet open={cloud.hasBadLink} onClose={cloud.forgetLink} title="Lien de connexion expiré" icon={<CloudOff className="w-5 h-5" />}>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-300 leading-relaxed">Ce lien a expiré ou a déjà servi. Demande un nouveau code pour te connecter.</p>
+          <SignInForm />
+        </div>
+      </Sheet>
     </>
   );
 }

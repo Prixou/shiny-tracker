@@ -12,6 +12,15 @@ export const useCloud = () => useContext(CloudContext);
 
 /** L'app s'ouvre sur le lien de connexion reçu par e-mail. */
 const isBackFromEmail = () => /[#?&](access_token|code)=/.test(window.location.href);
+/** Lien refusé (expiré, ou déjà utilisé) : Supabase renvoie ici avec une erreur dans l'adresse. */
+const isRefusedLink = () => /[#&]error_code=/.test(window.location.hash);
+
+/** Le lien était-il refusé ? Il quitte l'adresse avant que Supabase ne la lise : il déconnecterait un appareil déjà connecté. */
+function dropRefusedLink() {
+  if (!isRefusedLink()) return false;
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  return true;
+}
 
 /** Erreurs du serveur dites en français. */
 const checked = async answer => {
@@ -29,8 +38,16 @@ export function CloudProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [deciding, setDeciding] = useState(false);
+  const [hasBadLink, setBadLink] = useState(dropRefusedLink);
   /** Connexion qui vient d'être demandée : une question éventuelle se pose tout de suite. */
   const signingIn = useRef(isBackFromEmail());
+
+  // Lien ouvert alors que l'app l'est déjà : seule l'adresse change, et elle n'est lue qu'au démarrage.
+  useEffect(() => {
+    const onLink = () => { if (isBackFromEmail() || isRefusedLink()) window.location.reload(); };
+    window.addEventListener('hashchange', onLink);
+    return () => window.removeEventListener('hashchange', onLink);
+  }, []);
 
   // Client Supabase chargé seulement si la synchro est configurée.
   useEffect(() => {
@@ -87,6 +104,9 @@ export function CloudProvider({ children }) {
     /** Panne qui dure ; compte perdu sans qu'on l'ait demandé. */
     isStuck: !!user && view.isStuck,
     isCutOff: !!client && !user && sync.isCutOff(),
+    /** Le lien de connexion qu'on vient d'ouvrir ne marche plus. */
+    hasBadLink: hasBadLink && !!client && !user,
+    forgetLink: () => setBadLink(false),
     lastSync: view.lastSync,
     /** À décider : { reason, remote } ; la synchro attend. */
     conflict: view.conflict,
@@ -126,7 +146,7 @@ export function CloudProvider({ children }) {
       return !!action;
     },
     eraseEverywhere: () => sync.eraseEverywhere()
-  }), [config, user, client, loadError, view, deciding, sync]);
+  }), [config, user, client, loadError, view, deciding, hasBadLink, sync]);
 
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }

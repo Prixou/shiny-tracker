@@ -1,6 +1,6 @@
 import { goBack } from './back.js';
 import { sampleCatches } from './fixtures.js';
-import { test, expect, linked } from './fakeCloud.js';
+import { test, expect, linked, signInLink, EXPIRED_LINK } from './fakeCloud.js';
 
 const catches = sampleCatches([{ key: '25' }, { key: '4', nickname: 'Braise' }]);
 const elsewhere = sampleCatches([{ key: '133', id: 'pc1' }, { key: '7', id: 'pc2' }, { key: '1', id: 'pc3' }]);
@@ -45,6 +45,40 @@ test('Première connexion avec des données des deux côtés : à décider, remi
   await expect(alert(page)).toBeHidden();
   await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '25', '4', '7']);
   expect(inCloud(cloud)).toEqual(['1', '133', '25', '4', '7']);
+});
+
+const openLink = (page, hash) => page.evaluate(h => { location.hash = h; }, hash);
+test('Lien de connexion de l\'e-mail ouvert dans l\'app déjà ouverte : connecté, et la question se pose', async ({ page, seed, cloud }) => {
+  cloud.put({ catches: elsewhere });
+  await seed({ catches, ...linked({ signedIn: false }) });
+  await openData(page);
+  await openLink(page, signInLink());
+  await expect(page.getByRole('dialog', { name: 'Données déjà dans le cloud' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fusionner (recommandé)' }).click();
+  await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '25', '4', '7']);
+  expect(page.url()).not.toContain('access_token');
+});
+
+test('Lien de connexion expiré : dit, avec de quoi se connecter ; un appareil déjà connecté le reste', async ({ page, seed, cloud, otherDevice }) => {
+  cloud.put({ catches: elsewhere });
+  await seed({ ...linked({ signedIn: false }) });
+  await page.goto('/');
+  await openLink(page, EXPIRED_LINK);
+  const dialog = page.getByRole('dialog', { name: 'Lien de connexion expiré' });
+  await expect(dialog).toContainText('Ce lien a expiré ou a déjà servi.');
+  expect(page.url()).not.toContain('error');
+  await signIn(dialog);
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '7']);
+
+  const connected = await otherDevice();
+  await connected.goto('/');
+  await expect.poll(() => caughtHere(connected)).toEqual(['1', '133', '7']);
+  await openLink(connected, EXPIRED_LINK);
+  await expect.poll(() => connected.url()).not.toContain('error');
+  cloud.put({ catches: sampleCatches([{ key: '150' }]) });
+  await expect.poll(() => caughtHere(connected)).toContain('150'); // toujours relié
+  await expect(connected.getByRole('dialog')).toBeHidden();
 });
 
 const undo = page => page.getByRole('status').getByRole('button', { name: 'Annuler' });
