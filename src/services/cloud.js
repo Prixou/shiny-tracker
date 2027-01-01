@@ -146,7 +146,8 @@ async function attempt({ client, userId, read, remember = () => {}, force = null
     if (sameJson(local, remote)) return { action: 'none', stamp: known, base: remote };
     return { action: 'conflict', reason: 'first', remote };
   }
-  if (dirty && !force && isWiped(local, remote)) return { action: 'conflict', reason: 'empty', remote };
+  // Données perdues par l'appareil (`isAhead`) : ce vide n'est pas un choix, et la fusion va les rendre.
+  if (dirty && !force && memory.remoteStamp !== 0 && isWiped(local, remote)) return { action: 'conflict', reason: 'empty', remote };
   // La mise à jour vient d'arriver sur cet appareil : l'ancienne version ne gardait pas de version commune.
   const isUpdated = isLinked && !sent && memory.base === undefined;
   // Différente, et pas seulement plus récente : les horloges des appareils ne sont pas à la même heure.

@@ -141,6 +141,16 @@ describe('synchronisation entre deux appareils', () => {
     expect(keys(lab.pc)).toEqual(['133', '25', '7']);
   });
 
+  it('grande collection illisible alors qu\'un changement attendait : elle revient aussi sans question', async () => {
+    const lab = await linked(a => { for (let i = 1; i <= 12; i++) a.addCatch(String(i)); return a.createHunt({ targetId: '150', count: 50 }); });
+    lab.phone.a.increment(lab.made, 5);
+    const memory = createCloudMemory(lab.phone.storage);
+    memory.save(memory.load(), { isAhead: true });
+    const phone = lab.reopen({ storage: lab.phone.storage, get: () => ({ ...lab.phone.get(), catches: [] }) });
+    expect(await phone.exchange()).toBe('merge');
+    for (const { catches, hunts } of [phone.get(), cloud(lab.db)]) expect([catches.length, hunts[0].count]).toEqual([12, 55]);
+  });
+
   it('horloge d\'un appareil en retard d\'une heure : ses changements arrivent quand même', async () => {
     const { phone, pc } = setup({ skew: -3600_000 });
     phone.a.addCatch('25');

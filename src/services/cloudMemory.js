@@ -19,7 +19,7 @@ export const CLOUD_CATCHES_KEY = 'shp:cloud-catches';
  * @property {string} [device] Nom de cet appareil dans le document (au hasard).
  * @property {string | null} [userId] Compte lié à cet appareil.
  * @property {boolean} [hasLeft] Déconnexion voulue : le lien reste connu, pour reprendre sans question.
- * @property {number} [remoteStamp] Dernière version du cloud connue ici.
+ * @property {number} [remoteStamp] Dernière version du cloud connue ici ; 0 : des données manquent sur l'appareil (`isAhead`).
  * @property {number} [pushedStamp] `stamp` du store jusqu'auquel les modifications sont envoyées.
  * @property {number | null} [lastSync]
  * @property {number} [failingSince] Premier échange raté depuis la dernière synchro réussie : une panne se voit même
