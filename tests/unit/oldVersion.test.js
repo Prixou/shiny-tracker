@@ -122,6 +122,21 @@ describe('un appareil est resté sur l\'ancienne version', () => {
     expect(details(phone)).toMatchObject({ ball: 'pokeball', method: 'wild' });
   });
 
+  it('appareil passé d\'un compte à un autre : une Ball changée ailleurs le reste', async () => {
+    const { phone } = await setup();
+    const { client } = fakeDb();
+    const pc = device({ client }, Date.now);
+    pc.sync.connect(client, 'u2');
+    const id = pc.a.addCatch('201', { game: 'pla', ball: 'plumeball' });
+    await pc.exchange();
+    phone.sync.connect(client, 'u2');
+    await phone.exchange({ force: 'cloud' });
+    pc.a.updateCatch(id, { ball: 'pokeball' });
+    await pc.exchange();
+    expect(await phone.exchange()).toBe('apply');
+    expect(phone.get().catches).toMatchObject([{ id, ball: 'pokeball' }]);
+  });
+
   it('rien ne manquait : rien à remettre, donc rien à renvoyer', async () => {
     const { db, phone } = await setup();
     const same = normalizeData(db.row.doc);

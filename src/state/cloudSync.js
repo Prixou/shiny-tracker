@@ -88,7 +88,8 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
     // Les données d'abord : cette mémoire ne vaut qu'avec elles.
     disk.flush();
     const lastSync = now();
-    const isCited = memory.load().isCited || action === 'push' || action === 'merge';
+    const was = memory.load();
+    const isCited = action === 'push' || action === 'merge' || (was.isCited && was.userId === account.userId);
     keep({ userId: account.userId, remoteStamp: stamp, pushedStamp, lastSync, base, sent: [], isCited });
     view.setState({ ...calm, lastSync });
     // Changé pendant l'échange : au suivant.
