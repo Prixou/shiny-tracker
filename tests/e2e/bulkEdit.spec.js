@@ -1,4 +1,5 @@
 import { test, expect, sampleCatches } from './fixtures.js';
+import { goBack } from './back.js';
 
 // Shiny cochés d'un geste (sans chasse, détails par défaut) : 3 de Kalos, 4 de Kanto, plus 1 shiny de chasse.
 const KALOS = ['650', '653', '656'];
@@ -90,4 +91,24 @@ test('Journal : le message « Annuler » ne recouvre pas la barre de sélection'
   await expect(page.getByRole('toolbar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Pokédex', exact: true }).click();
   await expect(page.getByLabel('Rechercher un Pokémon')).toBeVisible();
+});
+
+test('Journal vidé pendant une sélection (seul shiny annulé) : un seul « retour » ramène au Pokédex', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Marquer Bulbizarre capturé' }).click();
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await page.getByRole('button', { name: 'Sélectionner plusieurs shiny' }).click();
+  await goBack(page, 2); // l'onglet, puis la sélection
+  await expect(page.getByRole('toolbar', { name: 'Sélection' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Sélectionner plusieurs shiny' }).click();
+  await page.getByRole('button', { name: /^Annuler : Bulbizarre/ }).click();
+  await expect(page.getByText('Journal vide')).toBeVisible();
+  await goBack(page, 1);
+  await expect(page.getByLabel('Rechercher un Pokémon')).toBeVisible();
+
+  // Un nouveau shiny retrouve un Journal normal.
+  await page.getByRole('button', { name: 'Marquer Bulbizarre capturé' }).click();
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sélectionner plusieurs shiny', pressed: false })).toBeVisible();
 });
