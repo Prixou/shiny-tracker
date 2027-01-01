@@ -2,7 +2,7 @@
 /** @import { Pokemon } from '../../../data/pokedex.js' */
 import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID } from '../../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../../data/methods.js';
 import { REGION_BY_ID, TYPE_BY_ID } from '../../../data/constants.js';
 import { huntTotal, huntOdds, huntChance, huntElapsed } from '../../../domain/hunt.js';
 import { closestNames, searchPokemon } from '../../../domain/search.js';
@@ -128,7 +128,7 @@ export function huntSummary(h) {
     cle: h.targetId,
     jeu: GAME_BY_ID[h.game]?.short || h.game,
     methode: METHOD_BY_ID[h.method]?.name || h.method,
-    rencontres: huntTotal(h),
+    compteur: countOf(huntTotal(h), unitOf(h)),
     taux_actuel: fmtOdds(huntOdds(h)),
     chance_cumulee: `${Math.round(huntChance(h) * 1000) / 10} %`,
     duree: formatDuration(huntElapsed(h)),

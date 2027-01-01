@@ -13,7 +13,7 @@ import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
 import { bestOptionsPrefs, huntPrefs } from '../../src/domain/settings.js';
 import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
+import { countOf, formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 // Avant la fermeture de la Banque, quelle que soit la date du jour.
 const NOW = new Date('2026-12-10T19:00:00').getTime();
@@ -669,6 +669,18 @@ describe('outils de l\'assistant', () => {
       const both = [hunt, { ...hunt, id: 'h2', game: 'xy', count: 7 }];
       expect(await warnings(both, 'xy')).toEqual([expect.stringMatching(/^Une chasse est en cours pour Ponchiot \(7 rencontres\).*Shiny trouvé/)]);
       expect(await warnings([{ ...hunt, status: 'done' }], 'xy')).toEqual([]);
+    });
+
+    it('compteurs dans l\'unité des écrans : des œufs, des KO, pas des « rencontres »', async () => {
+      const [hunt] = store().hunts;
+      const s = store({
+        hunts: [{ ...hunt, targetId: '133', game: 'sv', method: 'masuda', count: 41 }, { ...hunt, id: 'h2', targetId: '25', game: 'sv', method: 'sv_wild', opts: { outbreak: true }, count: 75 }],
+        catches: [{ id: 'c1', key: '25', date: '2026-10-01', game: 'bw', method: 'egg', count: 1200, odds: 8192, timestamp: 1 }]
+      });
+      expect((await call('proposer_capture', { pokemon: 'Évoli', jeu: 'sv' }, s)).actions[0].warnings).toEqual([expect.stringContaining('(41 œufs)')]);
+      expect((await call('mes_chasses', {}, s)).out.en_cours.map(h => h.compteur)).toEqual(['41 œufs', '75 KO']);
+      expect((await call('captures_recentes', {}, s)).out.captures[0].compteur).toBe(countOf(1200, 'œufs'));
+      expect(buildContext(s, '')).toMatch(/Chasses en cours : .*41 œufs.*75 KO/);
     });
 
     it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {

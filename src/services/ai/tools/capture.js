@@ -2,7 +2,7 @@
 /** @import { Tool } from './types.js' */
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID, activeOptions } from '../../../data/methods.js';
+import { METHOD_BY_ID, activeOptions, unitOf } from '../../../data/methods.js';
 import { isDynamic, oddsContext } from '../../../data/odds.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
 import { countedOdds, sameOdds } from '../../../domain/catchOrigin.js';
@@ -97,9 +97,10 @@ export const proposerCapture = {
       warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
     }
     if (hunt) {
+      const counted = countOf(huntTotal(hunt), unitOf(hunt));
       warnings.push(hunt.game === g.id
-        ? `Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`
-        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${countOf(huntTotal(hunt))}) : vérifie le jeu.`);
+        ? `Une chasse est en cours pour ${p.name} (${counted}) : le bouton « Shiny trouvé ! » de la chasse garde son compteur et son temps.`
+        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${counted}) : vérifie le jeu.`);
     }
     if ((args.methode || args.reglages?.length) && !count && !rate && isDynamic(oddsContext(extra))) {
       warnings.push('Sans compteur (chaîne, KO), c\'est le taux de départ qui est noté.');

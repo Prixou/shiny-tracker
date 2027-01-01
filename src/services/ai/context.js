@@ -3,14 +3,14 @@
 /** @import { Snapshot } from '../../domain/types.js' */
 import { MAIN_DEX, getPokemon } from '../../data/pokedex.js';
 import { GAMES, GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { REGIONS } from '../../data/constants.js';
 import { EVENTS, EVENTS_UPDATED, eventStatus } from '../../data/events.js';
 import { eventBadge, eventPeriod, eventPlace } from '../../domain/agenda.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { hasCharm, myGamesSet } from '../../domain/settings.js';
 import { BANK_DEADLINE_TEXT, bankOpen } from '../../domain/bank.js';
-import { dateText } from '../../lib/format.js';
+import { countOf, dateText } from '../../lib/format.js';
 import { fingerprint } from './fingerprint.js';
 
 const INSTRUCTIONS = `Tu es l'assistant de chasse de « Shiny Hunter Pro », une application mobile (PWA) de suivi de Pokémon chromatiques (shiny). Tu parles à son utilisateur, un chasseur de shiny francophone.
@@ -71,7 +71,7 @@ export function stateLines(s, profile, now = new Date()) {
     { id: 'banque', text: bankOpen(now.getTime()) ? BANK_SOON : BANK_CLOSED },
     { id: 'collection', text: `Collection shiny : ${caught}/${MAIN_DEX.length} (espèces et formes régionales), ${s.catches.length} exemplaire(s) au total.` },
     { id: 'regions', text: `Par région : ${byRegion}.` },
-    { id: 'chasses', text: `Chasses en cours : ${active.length ? active.map(h => `${getPokemon(h.targetId)?.name || h.targetId} (${GAME_BY_ID[h.game]?.short}, ${huntTotal(h)} rencontres)`).join(', ') : 'aucune'}.` },
+    { id: 'chasses', text: `Chasses en cours : ${active.length ? active.map(h => `${getPokemon(h.targetId)?.name || h.targetId} (${GAME_BY_ID[h.game]?.short}, ${countOf(huntTotal(h), unitOf(h))})`).join(', ') : 'aucune'}.` },
     { id: 'objectifs', text: `Objectifs non capturés : ${wish.length ? wish.slice(0, 40).join(', ') + (wish.length > 40 ? '…' : '') : 'aucun'}.` },
     { id: 'jeu', text: `Jeu principal : ${GAME_BY_ID[s.settings.defaultGame]?.name || '?'}.` },
     {
