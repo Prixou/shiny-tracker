@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/selectors.js';
 import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { huntTotal, normalizeHunt } from '../../src/domain/hunt.js';
+import { huntTotal, normalizeHunt, timedCount } from '../../src/domain/hunt.js';
 
 // Horloge contrôlée : chaque appel avance d'une seconde (horodatages distincts et prévisibles).
 const clock = (start = Date.parse('2026-10-08T10:00:00Z')) => {
@@ -275,6 +275,19 @@ describe('store : chasses', () => {
     expect(get().undoStack.at(-1).label).toBe('Phase 1 enregistrée à 40');
     a.removePhase(id, 0);
     expect(huntTotal(get().hunts[0])).toBe(10);
+  });
+
+  it('phase supprimée : le rythme reste celui des rencontres faites chrono en marche', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133', count: 500 }); // comptées ailleurs, sans chrono
+    a.addPhase(id);
+    a.increment(id, 40);
+    expect(timedCount(get().hunts[0])).toBe(40);
+    a.removePhase(id, 0);
+    expect(huntTotal(get().hunts[0])).toBe(40);
+    expect(timedCount(get().hunts[0])).toBe(40);
+    a.undo();
+    expect(get().hunts[0]).toMatchObject({ count: 40, offTimer: 500, phases: [{ count: 500 }] });
   });
 
   it('shiny trouvé après une phase : la capture compte toutes les rencontres de la chasse', () => {

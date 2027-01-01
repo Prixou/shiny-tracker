@@ -113,7 +113,10 @@ export function createHuntActions(get, commit, now) {
      * @param {string} [label]
      */
     removePhase(id, index, label = 'Phase supprimée') {
-      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), label);
+      // Comme un compteur corrigé : les rencontres retirées sont d'abord celles faites sans chrono, le rythme ne change pas.
+      actions.updateHunt(id, h => ({
+        phases: h.phases.filter((_, i) => i !== index), offTimer: Math.max(0, (h.offTimer || 0) - (h.phases[index]?.count || 0))
+      }), label);
     },
     /**
      * Termine la chasse et enregistre la capture ; renvoie la capture.
