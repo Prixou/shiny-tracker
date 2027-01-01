@@ -4,6 +4,7 @@ import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { getPokemon } from '../../data/pokedex.js';
 import { unitOf } from '../../data/methods.js';
 import { huntOdds, huntTotal } from '../../domain/hunt.js';
+import { catchRatio } from '../../domain/luck.js';
 import { countOf, fmtOdds, todayIso } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sheet } from '../../ui/index.js';
@@ -32,7 +33,7 @@ export default function FoundSheet({ open, onClose, hunt, onFound }) {
     const c = finishHunt(hunt.id, details);
     feedback.success();
     onClose();
-    if (c) onFound({ id: c.id, pokemon: p, ratio: c.luck, count: countOf(c.count, unitOf(hunt)) });
+    if (c) onFound({ id: c.id, pokemon: p, ratio: catchRatio(c), count: countOf(c.count, unitOf(c)) });
   };
   return (
     <Sheet open onClose={onClose} title={`${p?.name} shiny\u00a0!`} subtitle={`${countOf(huntTotal(hunt), unitOf(hunt))} · ${fmtOdds(huntOdds(hunt))}`}

@@ -4,7 +4,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
-import { IDLE_MS, createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
+import { IDLE_MS, createHunt, huntLuck, huntOdds, huntSegments, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
 import { setKeys, withoutKey } from '../domain/lists.js';
 
 /**
@@ -13,6 +13,11 @@ import { setKeys, withoutKey } from '../domain/lists.js';
  * @param {() => number} now
  */
 export function createHuntActions(get, commit, now) {
+  /** Ce que la chasse dit d'un shiny : d'où il vient, son taux et sa chance. */
+  const origin = h => ({
+    method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), odds: Math.round(huntOdds(h)), luck: huntLuck(h),
+    ...(h.customOdds ? { customOdds: h.customOdds } : {})
+  });
   const mapHunt = (id, fn) => s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...h, ...fn(h), updatedAt: now() } : h)) });
   const actions = {
     /**
@@ -94,7 +99,7 @@ export function createHuntActions(get, commit, now) {
       if (!h) return;
       const t = now();
       const caught = key && keep ? createCatch(key, {
-        method: h.method, opts: h.opts, game: h.game, count: h.count, odds: Math.round(huntOdds(h)), phaseOf: id,
+        ...origin({ ...h, phases: [] }), phaseOf: id,
         notes: [`Phase de la chasse ${getPokemon(h.targetId)?.name || ''}`.trim(), note].filter(Boolean).join(' · ')
       }, get().settings, t) : null;
       commit(label, s => ({
@@ -108,7 +113,10 @@ export function createHuntActions(get, commit, now) {
      * @param {string} [label]
      */
     removePhase(id, index, label = 'Phase supprimée') {
-      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), label);
+      // Comme un compteur corrigé : les rencontres retirées sont d'abord celles faites sans chrono, le rythme ne change pas.
+      actions.updateHunt(id, h => ({
+        phases: h.phases.filter((_, i) => i !== index), offTimer: Math.max(0, (h.offTimer || 0) - (h.phases[index]?.count || 0))
+      }), label);
     },
     /**
      * Termine la chasse et enregistre la capture ; renvoie la capture.
@@ -121,14 +129,11 @@ export function createHuntActions(get, commit, now) {
       if (!h) return null;
       const t = now();
       const { settings } = get();
-      const caught = {
-        method: h.method, opts: h.opts, game: h.game, count: huntTotal(h), odds: Math.round(huntOdds(h)), luck: huntLuck(h),
-        ...(h.customOdds ? { customOdds: h.customOdds } : {})
-      };
+      const caught = origin(h);
       // Jeu ou méthode corrigés au moment d'enregistrer : le taux et la chance suivent, comme dans la fiche.
       const c = createCatch(h.targetId, {
         ...caught, elapsedMs: pauseHunt(h, t).elapsedMs, phases: h.phases.length, huntId: h.id, timestamp: t,
-        ...details, ...changeOrigin(caught, details, settings)
+        ...details, ...changeOrigin(caught, details, settings, huntSegments(h))
       }, settings, t);
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],

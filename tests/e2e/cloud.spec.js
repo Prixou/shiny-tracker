@@ -57,6 +57,22 @@ test('Lien de connexion de l\'e-mail ouvert dans l\'app déjà ouverte : connect
   await page.getByRole('button', { name: 'Fusionner (recommandé)' }).click();
   await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '25', '4', '7']);
   expect(page.url()).not.toContain('access_token');
+  // L'écran ouvert est resté là, et « retour » ramène au Pokédex au lieu de relire le lien.
+  await expect(tab(page, 'Outils')).toHaveAttribute('aria-current', 'page');
+  await goBack(page, 1);
+  await expect(tab(page, 'Pokédex')).toHaveAttribute('aria-current', 'page');
+  expect(new URL(page.url()).hash).toBe('');
+});
+
+test('App ouverte par le lien de connexion : connecté, et « retour » quitte l\'app au lieu de relire le lien', async ({ page, seed, cloud }) => {
+  cloud.put({ catches: elsewhere });
+  await seed({ ...linked({ signedIn: false }) });
+  await page.goto('/?avant'); // ce qui était à l'écran avant
+  await page.goto(`/${signInLink()}`);
+  await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '7']);
+  expect(new URL(page.url()).hash).toBe('');
+  await page.goBack();
+  await expect(page).toHaveURL(/avant/);
 });
 
 test('Lien de connexion expiré : dit, avec de quoi se connecter ; un appareil déjà connecté le reste', async ({ page, seed, cloud, otherDevice }) => {
@@ -70,6 +86,12 @@ test('Lien de connexion expiré : dit, avec de quoi se connecter ; un appareil d
   await signIn(dialog);
   await expect(dialog).toBeHidden();
   await expect.poll(() => caughtHere(page)).toEqual(['1', '133', '7']);
+  // Connecté entre-temps : le lien est oublié, la déconnexion n'en reparle pas.
+  await tab(page, 'Outils').click();
+  await page.getByRole('tab', { name: 'Données' }).click();
+  await page.getByRole('button', { name: 'Déconnexion' }).click();
+  await expect(page.getByLabel('Adresse e-mail')).toBeVisible();
+  await expect(dialog).toBeHidden();
 
   const connected = await otherDevice();
   await connected.goto('/');

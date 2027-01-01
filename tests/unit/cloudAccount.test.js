@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { cloudError, signOutHere, storedUser } from '../../src/services/cloudAccount.js';
+import { cloudError, signInByLink, signOutHere, storedUser } from '../../src/services/cloudAccount.js';
 
 const KEY = 'sb-projet-auth-token';
 const clientWith = signOut => ({ auth: { storageKey: KEY, signOut } });
@@ -15,6 +15,17 @@ describe('compte connecté sur cet appareil', () => {
     expect(storedUser(client)).toBe(null);
     localStorage.removeItem(KEY);
     expect(storedUser(client)).toBe(null);
+  });
+
+  it('lien de l\'e-mail : sa session s\'ouvre ; s\'il ne marche plus, rien n\'est touché sur un appareil connecté', async () => {
+    const link = { access_token: 'a', refresh_token: 'r' };
+    const auth = { getUser: vi.fn(async () => ({ error: null })), setSession: vi.fn(async () => ({ error: null })) };
+    expect(await signInByLink({ auth }, link)).toBe(true);
+    expect(auth.setSession).toHaveBeenCalledWith(link);
+    auth.setSession.mockClear();
+    auth.getUser.mockResolvedValue({ error: new Error('invalid JWT') });
+    expect(await signInByLink({ auth }, link)).toBe(false);
+    expect(auth.setSession).not.toHaveBeenCalled();
   });
 
   it('déconnexion de cet appareil seulement', async () => {

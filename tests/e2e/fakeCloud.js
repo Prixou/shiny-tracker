@@ -10,7 +10,7 @@ const part = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function session() {
   const expires = Math.floor(Date.now() / 1000) + 30 * 86400;
   return {
-    access_token: `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: UID, exp: expires, role: 'authenticated' })}.signature`,
+    access_token: `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: UID, exp: expires, role: 'authenticated' })}.${part('signature')}`,
     refresh_token: 'r', token_type: 'bearer', expires_in: 30 * 86400, expires_at: expires,
     user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'joueur@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
   };

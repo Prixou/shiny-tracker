@@ -32,10 +32,23 @@ function shownGroups(groups, limit) {
   });
 }
 
+/** Journal des shiny. Vidé (annulation, effacement), il ne garde ni sélection, ni filtre, ni recherche. */
 export default function JournalView() {
   const catches = useAppState(s => s.catches);
+  const { goTo } = useNav();
+  const entries = useMemo(() => journalEntries(catches), [catches]);
+  if (entries.length) return <Journal catches={catches} entries={entries} />;
+  return (
+    <EmptyState icon={<BookOpen className="w-7 h-7" />} title="Journal vide"
+      action={<button className="btn-primary" onClick={() => goTo('dex')}><Sparkles className="w-4 h-4" /> Ouvrir le Pokédex</button>}>
+      Chaque shiny capturé apparaîtra ici avec sa date, sa Ball et ta chance.
+    </EmptyState>
+  );
+}
+
+function Journal({ catches, entries }) {
   const hunts = useAppState(s => s.hunts);
-  const { openPokemon, goTo } = useNav();
+  const { openPokemon } = useNav();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
   const [filter, setFilter] = useState('all');
@@ -44,7 +57,6 @@ export default function JournalView() {
   const suspicious = useSuspiciousDays();
   const sel = useSelection();
 
-  const entries = useMemo(() => journalEntries(catches), [catches]);
   const counts = useMemo(() => journalCounts(catches), [catches]);
   const search = useDebouncedValue(query, 120);
   const list = useMemo(() => journalList(entries, { query: search, filter, sort }), [entries, search, filter, sort]);
@@ -59,15 +71,6 @@ export default function JournalView() {
   const open = useCallback(key => openPokemon(key), [openPokemon]);
 
   const exportCsv = () => downloadFile(`journal-shiny-${todayIso()}.csv`, journalCsv(list), 'text/csv;charset=utf-8');
-
-  if (!entries.length) {
-    return (
-      <EmptyState icon={<BookOpen className="w-7 h-7" />} title="Journal vide"
-        action={<button className="btn-primary" onClick={() => goTo('dex')}><Sparkles className="w-4 h-4" /> Ouvrir le Pokédex</button>}>
-        Chaque shiny capturé apparaîtra ici avec sa date, sa Ball et ta chance.
-      </EmptyState>
-    );
-  }
 
   return (
     <div className="space-y-4">

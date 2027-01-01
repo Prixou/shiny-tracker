@@ -146,13 +146,16 @@ describe('bouton retour : une étape par panneau', () => {
     expect(b.steps).toBe(0);
   });
 
-  it('lien de connexion reçu par e-mail : il garde son adresse, lue au prochain chargement', async () => {
+  it.each(['#access_token=abc&refresh_token=def', '#error=access_denied&error_code=otp_expired'])('lien de connexion reçu par e-mail (%s) : pareil, « retour » ne le relit pas', async hash => {
     const b = browser();
-    b.panel();
+    const [tab, sheet] = [b.panel(false, true), b.panel()];
     await settle();
-    b.link({ hash: '#access_token=abc' });
+    b.link({ hash });
     await settle();
-    expect(b.page.hash).toBe('#access_token=abc');
+    expect([tab.open, sheet.open]).toEqual([true, true]);
+    expect(b.page.hash).toBe('');
+    await b.back();
+    expect([tab.open, sheet.open, b.steps]).toEqual([true, false, 1]);
   });
 
   it('page rechargée avec des panneaux ouverts : les étapes restées dans l\'historique sont retirées', async () => {

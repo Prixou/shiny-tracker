@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { selectShinies, selectCatchesByKey, selectCaughtCount, selectSnapshot } from '../../src/state/selectors.js';
 import { createAppStore } from '../../src/state/store.js';
 import { DEFAULT_SETTINGS } from '../../src/domain/settings.js';
-import { huntTotal, normalizeHunt } from '../../src/domain/hunt.js';
+import { huntTotal, normalizeHunt, timedCount } from '../../src/domain/hunt.js';
 
 // Horloge contrôlée : chaque appel avance d'une seconde (horodatages distincts et prévisibles).
 const clock = (start = Date.parse('2026-10-08T10:00:00Z')) => {
@@ -210,6 +210,19 @@ describe('store : chasses', () => {
     expect(get().wishlist['25']).toBe(true);
   });
 
+  it('phase avec un shiny : sa chance est celle de cette chaîne, et un taux saisi à la main reste reconnu', () => {
+    const { a, get } = setup();
+    const radar = a.createHunt({ targetId: '403', game: 'xy', method: 'radar', count: 30 });
+    a.addPhase(radar, {});
+    a.increment(radar, 41);
+    const { luck } = a.finishHunt(a.createHunt({ targetId: '403', game: 'xy', method: 'radar', count: 41 }));
+    a.addPhase(radar, { key: '25', keep: true });
+    expect(get().catches[0]).toMatchObject({ key: '25', count: 41, odds: 100, luck });
+    expect(luck).toBeLessThan(0.1); // et non 41 / 100
+    a.addPhase(a.createHunt({ targetId: '403', game: 'xy', method: 'radar', count: 50, customOdds: 700 }), { key: '26', keep: true });
+    expect(get().catches[0]).toMatchObject({ key: '26', odds: 700, customOdds: 700 });
+  });
+
   it('reprendre une chasse terminée par erreur remet le Pokémon dans les objectifs, s\'il y était', () => {
     const { a, get, store } = setup({ wishlist: { 133: true, 25: true } });
     const id = a.createHunt({ targetId: '133', count: 40 });
@@ -264,6 +277,19 @@ describe('store : chasses', () => {
     expect(huntTotal(get().hunts[0])).toBe(10);
   });
 
+  it('phase supprimée : le rythme reste celui des rencontres faites chrono en marche', () => {
+    const { a, get } = setup();
+    const id = a.createHunt({ targetId: '133', count: 500 }); // comptées ailleurs, sans chrono
+    a.addPhase(id);
+    a.increment(id, 40);
+    expect(timedCount(get().hunts[0])).toBe(40);
+    a.removePhase(id, 0);
+    expect(huntTotal(get().hunts[0])).toBe(40);
+    expect(timedCount(get().hunts[0])).toBe(40);
+    a.undo();
+    expect(get().hunts[0]).toMatchObject({ count: 40, offTimer: 500, phases: [{ count: 500 }] });
+  });
+
   it('shiny trouvé après une phase : la capture compte toutes les rencontres de la chasse', () => {
     const { a } = setup();
     const id = a.createHunt({ targetId: '133', count: 700 });
@@ -295,6 +321,11 @@ describe('store : chasses', () => {
     // La fiche envoie toujours jeu et méthode : inchangés, ceux de la chasse et sa chance restent.
     expect(a.finishHunt(hunt(), { game: 'sv', method: 'masuda' })).toMatchObject({ method: 'masuda', odds: 512, luck: expect.any(Number) });
     expect(a.finishHunt(hunt(), { game: 'sv', method: 'sv_wild' })).toMatchObject({ game: 'sv', method: 'sv_wild', odds: 4096, luck: null, count: 300 });
+    // Chaînes rompues : la chance reste celle de chacune.
+    const broken = { targetId: '133', game: 'xy', method: 'radar' };
+    const [started, other] = [a.createHunt({ ...broken, count: 40 }), a.createHunt({ ...broken, method: 'masuda', count: 40 })];
+    for (const id of [started, other]) { a.addPhase(id); a.increment(id, 60); }
+    expect(a.finishHunt(other, { game: 'xy', method: 'radar' })).toMatchObject({ odds: 100, count: 100, luck: a.finishHunt(started).luck });
     // Méthode impossible dans le nouveau jeu : la première de ce jeu.
     expect(a.finishHunt(hunt(), { game: 'pla' }).method).toMatch(/^pla_/);
     // Taux saisi à la main : gardé, et reconnu comme tel dans la fiche.

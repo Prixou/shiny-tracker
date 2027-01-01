@@ -77,6 +77,15 @@ test('« Shiny trouvé ! » fermé par mégarde : la saisie est retrouvée, puis
   await expect(nickname).toHaveValue('');
 });
 
+test('« Shiny trouvé ! » avec la méthode corrigée : les félicitations disent toujours la chance', async ({ page, seed }) => {
+  await seed({ ...one, hunts: [hunt('h1', '133', { count: 300 })] });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Shiny trouvé !' }).click();
+  await dialog(page).locator('label', { hasText: /^Méthode/ }).locator('select').selectOption('sv_wild');
+  await dialog(page).getByRole('button', { name: 'Enregistrer la capture' }).click();
+  await expect(page.getByText(/^après 300 rencontres · .* Cocu Master$/)).toBeVisible();
+});
+
 test('Phase : la note tapée est retrouvée si le panneau se ferme avant d\'enregistrer', async ({ page, seed }) => {
   await seed(one);
   await page.goto('/?tab=hunts');

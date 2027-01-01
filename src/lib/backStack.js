@@ -1,6 +1,9 @@
 // Bouton « retour » d'Android (ou geste d'iOS) : une étape d'historique par panneau ouvert, pour que « retour »
 // ferme celui du dessus au lieu de quitter l'app.
 
+/** Liens vers l'app : import (QR code, message), connexion par e-mail (acceptée ou refusée). */
+const LINK = /^#(import|access_token|error|error_code)=/;
+
 /**
  * @typedef {object} BackStack
  * @property {(close: () => void, options?: { page?: boolean }) => () => void} open Déclare un panneau ouvert ; renvoie la
@@ -38,7 +41,7 @@ export function createBackStack({ history, page, onPop }) {
     queueMicrotask(sync);
   };
 
-  /** Lien d'import ouvert alors que l'app est déjà là : son étape s'en va, tout reste ouvert. */
+  /** Lien ouvert alors que l'app est déjà là : son étape s'en va, tout reste ouvert. */
   const dropLink = () => {
     if (history.length > 1) {
       moving = true;
@@ -52,7 +55,7 @@ export function createBackStack({ history, page, onPop }) {
   };
 
   onPop(() => {
-    if (!history.state && page.hash.startsWith('#import=')) { dropLink(); return; }
+    if (!history.state && LINK.test(page.hash)) { dropLink(); return; }
     steps = history.state?.step || 0;
     // Retour demandé par l'utilisateur : ferme ce qui est au-dessus. Un panneau qui refuse retrouve son étape.
     if (!moving) for (const layer of layers.slice(steps).reverse()) layer.close();

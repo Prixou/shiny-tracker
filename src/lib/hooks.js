@@ -98,6 +98,24 @@ export function useBackClose(open, onClose, { page = false } = {}) {
 export const closePanels = () => backStack?.closePanels();
 
 /**
+ * Lien vers l'app, lu dans son adresse (`#…`) à l'ouverture ou pendant qu'elle est là. Il en sort dès qu'il est lu (dans
+ * le second cas, par lib/backStack.js) : ni « retour » ni un rechargement ne le relisent.
+ * @template T
+ * @param {(url: string) => T | null} read
+ * @returns {[T | null, (link: T | null) => void]}
+ */
+export function useLink(read) {
+  const [link, setLink] = useState(() => read(window.location.href));
+  useEffect(() => {
+    if (read(window.location.href)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const onLink = e => setLink(was => read(e.newURL) || was);
+    window.addEventListener('hashchange', onLink);
+    return () => window.removeEventListener('hashchange', onLink);
+  }, [read]);
+  return [link, setLink];
+}
+
+/**
  * Tant que `active` est vrai, une nouvelle version ne recharge pas l'app en arrière-plan : ce qui est à l'écran serait
  * perdu. Inutile dans un panneau, qui la retient déjà.
  * @param {boolean} active
