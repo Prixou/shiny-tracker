@@ -15,7 +15,7 @@ export default function StatsView() {
 
   const s = useMemo(() => computeStats({ shinies, catches, hunts }), [shinies, catches, hunts]);
 
-  if (!s.caught && !s.activeHunts) {
+  if (!s.copies && !s.activeHunts) {
     return (
       <EmptyState icon={<BarChart3 className="w-7 h-7" />} title="Pas encore de statistiques"
         action={<button className="btn-primary" onClick={() => goTo('dex')}><Sparkles className="w-4 h-4" /> Commencer</button>}>
