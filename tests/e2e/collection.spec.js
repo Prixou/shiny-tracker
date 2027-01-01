@@ -1,5 +1,5 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
-import { cutNumbers } from './measure.js';
+import { cutNumbers, cutTexts } from './measure.js';
 
 test('Mes jeux : réglage, filtre « Dans mes jeux » et meilleures options', async ({ page }) => {
   await page.goto('/?tab=tools');
@@ -52,7 +52,7 @@ test('Agenda : évènements et accès au plan Banque', async ({ page }) => {
 
 test('Plan Banque : transferts, check-list et priorités', async ({ page, seed }) => {
   await seed({
-    catches: sampleCatches([{ key: '133', game: 'xy', method: 'radar' }, { key: '506', game: 'bw' }, { key: '25', game: 'sv' }], TODAY.getTime()),
+    catches: sampleCatches([{ key: '133', game: 'xy', method: 'radar', nickname: 'Reine des Neiges Éternelles' }, { key: '506', game: 'bw' }, { key: '25', game: 'sv' }], TODAY.getTime()),
     settings: { myGames: ['xy', 'usum', 'sv'], charmGames: {} }
   });
   await page.clock.setFixedTime(TODAY);
@@ -60,6 +60,7 @@ test('Plan Banque : transferts, check-list et priorités', async ({ page, seed }
   await page.getByRole('button', { name: /Banque : J-\d+/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan Banque Pokémon' });
   await expect(plan).toContainText('À transférer (2)');
+  expect(await cutTexts(plan.getByText(/^Évoli «/))).toEqual([]); // un long surnom passe à la ligne
   await plan.getByRole('button', { name: /est transféré$/ }).first().click();
   await expect(plan).toContainText('À transférer (1)');
   await plan.getByRole('button', { name: /La Banque Pokémon et Poké Transfert sont installés/ }).click();

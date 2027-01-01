@@ -31,7 +31,7 @@ export default function BankTransfers() {
             <li key={c.id} className="flex items-center gap-2.5 py-0.5 pl-1 pr-1.5 rounded-2xl bg-slate-950 border border-slate-800">
               <Sprite pokemon={p} className="w-11 h-11 shrink-0" />
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-slate-100 truncate">{p?.name || c.key}{c.nickname ? ` «\u00a0${c.nickname}\u00a0»` : ''}</span>
+                <span className="block text-sm font-bold text-slate-100 leading-snug break-words">{p?.name || c.key}{c.nickname ? ` «\u00a0${c.nickname}\u00a0»` : ''}</span>
                 <span className="block text-[11px] text-slate-400">{GAME_BY_ID[c.game]?.short}{c.date ? ` · ${formatDate(c.date)}` : ''}</span>
               </span>
               <button onClick={() => markInHome([c.id], true)} aria-label={`${p?.name || c.key} est transféré`}
