@@ -19,7 +19,8 @@ Interface, textes, commentaires et messages de commit en **français**, au tutoi
 
 - Espace insécable avant « : ; ! ? % » et à l'intérieur des guillemets : `&nbsp;` en JSX, `\u00a0` ou `frSpaces()` dans une chaîne, `frFields()` pour une table. Jamais dans un `placeholder` (il tient sur une ligne, et les tests le cherchent avec une espace ordinaire).
 - Pas de texte plus sombre que `text-slate-400` (contraste).
-- Pluriels et unités : `plural`, `countOf`, `unitFor`, `ofUnit` (`src/lib/format.js`). Vérifié sur tous les fichiers par `tests/unit/screenTexts.test.js`.
+- Un nom de Pokémon ou un nombre s'affiche en entier : il passe à la ligne ou rapetisse, jamais coupé par « … ».
+- Pluriels et unités : `plural`, `countOf`, `unitFor`, `ofUnit` ; dates et heures : `formatDate`, `dateText`, `formatTime` ; niveaux : `fmtLevels` (`src/lib/format.js`). Vérifié sur tous les fichiers par `tests/unit/screenTexts.test.js`.
 
 ## Commandes
 
@@ -67,6 +68,7 @@ Règles :
 - Lecture ponctuelle sans abonnement (dans un gestionnaire d'évènement) : `useStoreApi().getState()`.
 - Panneaux et onglets secondaires chargés à la demande (`lazy`) dans `app/App.jsx`. Un onglet quitté reste en mémoire (`<Activity>`, `app/Tabs.jsx`) : il garde recherche, filtres et position, mais ses effets sont nettoyés puis relancés ; un minuteur interrompu doit donc aussi remettre son état à zéro.
 - Fenêtre plein écran hors `Sheet` : `useModal`, `useBackClose` et `keyboardTarget()`, comme `Sheet`.
+- Saisie ou action en cours hors d'un panneau (formulaire, téléchargement, sélection) : `useHoldReload(active)` (`src/lib/hooks.js`), pour qu'une mise à jour prête ne recharge pas l'app au milieu.
 - Un fichier = un rôle ; au-delà d'environ 200 lignes, découper (sous-composants, hook `useXxx.js`, logique vers `domain/`).
 - Types : les formes des données (capture, chasse, liste, réglages, Pokémon, jeu, méthode…) sont décrites en JSDoc dans `src/domain/types.js` et à côté de leurs tables (`data/games.js`, `data/methods.js`, `data/pokedex.js`, `domain/settings.js`). Toute nouvelle fonction de `domain/`, `data/`, `services/` ou du store annote ses paramètres et son retour (`@param`, `@returns`, `/** @import { Catch } from './types.js' */`). `npm run typecheck` vérifie ces couches ; les écrans en profitent pour l'autocomplétion.
 - Assistant : un outil = un objet `{ name, description, schema, run }` (type `Tool`) dans `services/ai/tools/<thème>.js`, ajouté à `TOOLS` dans `services/ai/tools/index.js`, avec un test dans `tests/unit/aiTools.test.js`. Un outil applique les règles de `domain/`, jamais une copie : l'assistant et l'écran doivent donner la même réponse. Pendant une conversation, les instructions (`system`), les outils et les messages déjà envoyés ne changent jamais, sinon Claude refuse l'historique : ce qui a changé dans l'app part en tête de la question (`stateNote`), et un changement d'outils ouvre une nouvelle conversation (`toolsFingerprint`). La clé API ne quitte jamais l'appareil (ni sauvegarde, ni QR code, ni cloud, ni point de restauration).
@@ -76,7 +78,8 @@ Règles :
 
 **Taux et disponibilités**
 - Méthodes : `src/data/methods.js` (liste, options, `p` par « tirages ») ; calcul : `src/data/odds.js` (`oddsAt`, chance cumulée, `charmAvailable`) ; jeux, Charme, Shiny Lock et Pokédex régionaux : `src/data/games.js` ; rencontres uniques jamais ou toujours shiny, ou réservées à un objet : `src/data/fixed.js`. Un taux n'est jamais écrit à la main dans un texte.
-- Lieux et disponibilités : `npm run data` (`scripts/data/`, PokéAPI et tables de PKHeX ; `DATA_CACHE=<dossier>` garde les fichiers téléchargés) écrit `src/data/encounters.json` et `pokedex.json`.
+- Femelles à l'apparence différente : leur proportion et les rencontres au genre imposé sont dans `src/data/females.js` (le taux affiché reste celui du jeu, la part de femelles compte dans le classement et se dit). Formes et genres qui ne sont pas partout : `src/data/variantPlaces.js`.
+- Lieux et disponibilités : `npm run data` (`scripts/data/`, PokéAPI et tables de PKHeX ; `DATA_CACHE=<dossier>` garde les fichiers téléchargés) écrit `src/data/encounters.json` et `pokedex.json`, à ne jamais modifier à la main. Une erreur de PokéAPI se corrige dans `scripts/data/pokeapi-fixes.mjs` ; chance d'apparition et son moment (« la nuit ») : `chances.mjs`, `conditions.mjs` ; noms français des lieux : `placeNames.mjs`.
 - Meilleures options : `src/domain/bestOptions.js` (`huntOptions` liste toutes les méthodes, `bestOptions` garde la meilleure par jeu, la plus rapide à taux égal d'après `data/pace.js`, en écartant les méthodes masquées des Réglages) et `src/domain/options/` (Switch, 3DS et avant, Poké Radar, rencontres communes) ; lieux `src/domain/places.js`, pré-évolutions `src/domain/family.js`. Préférences : `huntPrefs(settings)` renvoie le même objet pour les mêmes réglages, ce qui permet de partager les calculs entre écrans.
 - Pokémon disponibles par méthode : `src/domain/huntIndex.js` (filtre « Chassable avec » du Pokédex, tutos). Aucune chasse possible : l'explication vient de `src/domain/tips.js` (`whyNoHunt`).
 - L'élevage avec un parent shiny (Gen 2) n'est plus proposé : la méthode reste dans la table pour afficher les anciennes chasses.
