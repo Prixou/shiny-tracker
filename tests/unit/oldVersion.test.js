@@ -19,7 +19,7 @@ const asOld = ({ catches, hunts, wishlist, lists }) => json({
   catches: catches.map(({ customOdds: _, phaseOf: __, ...c }) => ({
     ...c, ball: BALL_BY_ID[c.ball].hisui ? 'pokeball' : c.ball, method: NEW_METHODS.includes(c.method) ? 'wild' : c.method
   })),
-  hunts: hunts.map(({ offTimer: _, idleMs: __, ...h }) => ({ ...h, method: NEW_METHODS.includes(h.method) ? 'wild' : h.method })),
+  hunts: hunts.map(({ offTimer: _, idleMs: __, wished: ___, ...h }) => ({ ...h, method: NEW_METHODS.includes(h.method) ? 'wild' : h.method })),
   wishlist, lists
 });
 
@@ -156,6 +156,29 @@ describe('un appareil est resté sur l\'ancienne version', () => {
     oldWrites(doc => { Object.assign(doc.hunts[0], { elapsedMs: 5 * MIN, updatedAt: doc.hunts[0].updatedAt + MIN }); });
     await phone.exchange();
     expect(phone.get().hunts[0].elapsedMs).toBe(5 * MIN);
+  });
+
+  it('chasse d\'un objectif terminée ici, puis renvoyée par elle : « Reprendre la chasse » remet encore l\'objectif', async () => {
+    const { db, phone, oldWrites } = await setup();
+    phone.a.toggleWish('133');
+    const id = phone.a.createHunt({ targetId: '133', game: 'sv', method: 'sv_wild' });
+    const wished = d => d.get().hunts.find(h => h.id === id).wished;
+    phone.a.finishHunt(id);
+    await phone.exchange();
+    expect(phone.get().wishlist).toEqual({});
+    oldWrites(doc => { doc.wishlist['150'] = true; });
+    expect(wished({ get: () => db.row.doc })).toBeUndefined();
+    await phone.exchange();
+    expect(wished(phone)).toBe(true);
+    expect(wished({ get: () => db.row.doc })).toBe(true);
+    phone.a.resumeHunt(id);
+    expect(phone.get().wishlist).toEqual({ 133: true, 150: true });
+    // Reprise là-bas, puis terminée une autre fois : ce n'est plus la même fin.
+    phone.a.undo();
+    await phone.exchange();
+    oldWrites(doc => { const h = doc.hunts.find(x => x.id === id); Object.assign(h, { finishedAt: h.finishedAt + MIN, updatedAt: h.updatedAt + MIN }); });
+    await phone.exchange();
+    expect(wished(phone)).toBeUndefined();
   });
 
   it('rien ne manquait : rien à remettre, donc rien à renvoyer', async () => {
