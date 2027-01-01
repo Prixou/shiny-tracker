@@ -190,6 +190,11 @@ describe('nouvelle chasse : meilleures options d\'un appui', () => {
     expect(sameHuntConfig({ ...cfg, opts: { ...cfg.opts, sparkling: 1 } }, option.cfg)).toBe(false);
     expect(sameHuntConfig({ ...cfg, charm: false }, option.cfg)).toBe(false);
     expect(sameHuntConfig({ ...cfg, customOdds: 100 }, option.cfg)).toBe(false);
+    // L'Œuf Bizarre a son propre taux.
+    const oddEgg = quickOptions(p('172'), data, settings({ myGames: ['gsc'] })).options[0].cfg;
+    expect(oddEgg.customOdds).toBe(100);
+    expect(sameHuntConfig({ ...oddEgg, count: 0, step: 1 }, oddEgg)).toBe(true);
+    expect(sameHuntConfig({ ...oddEgg, customOdds: 50 }, oddEgg)).toBe(false);
     // Le Charme ne change rien aux raids.
     expect(sameHuntConfig({ game: 'sv', method: 'raid', charm: true }, { game: 'sv', method: 'raid', charm: false })).toBe(true);
   });

@@ -154,6 +154,6 @@ export function newHuntConfig(p, { data, settings, preset = null, exact = false 
  */
 export function sameHuntConfig(a, b) {
   const chosen = cfg => JSON.stringify(Object.entries(cfg.opts || {}).filter(([, v]) => v).sort());
-  return a.game === b.game && a.method === b.method && !a.customOdds && !b.customOdds && chosen(a) === chosen(b)
+  return a.game === b.game && a.method === b.method && (a.customOdds || null) === (b.customOdds || null) && chosen(a) === chosen(b)
     && (!charmAvailable(a.game, a.method) || !!a.charm === !!b.charm);
 }
