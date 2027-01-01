@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { conditionName } from '../../scripts/data/conditions.mjs';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { GAME_BY_ID } from '../../src/data/games.js';
-import { gamesFor, getPokemon } from '../../src/data/pokedex.js';
+import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
+import { gamesFor, getPokemon, POKEDEX } from '../../src/data/pokedex.js';
 import { VARIANT_PLACES } from '../../src/data/variantPlaces.js';
 import { bestOptions, huntOptions } from '../../src/domain/bestOptions.js';
 import { placesOf, versionNames } from '../../src/domain/places.js';
+import { whyNoHunt } from '../../src/domain/tips.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
@@ -141,11 +143,25 @@ describe('variantes dont le lieu dépend de la forme', () => {
     expect(games('v-pichu-spiky-eared')).toEqual(['hgss']);
     expect(games('v-ursaluna-bloodmoon')).toEqual(['sv']);
     expect(games('v-floette-eternal')).toEqual(['za', 'champions']);
+    expect(games('v-gimmighoul-roaming')).toEqual(['sv']); // dans Z-A, seulement la Forme Coffre
+    // Zarbi : 26 lettres en 2G, les deux signes viennent ensuite.
+    const signs = ['v-unown-exclamation', 'v-unown-question'];
+    expect([...signs, 'v-unown-b'].map(key => [games(key).includes('gsc'), at(key, 'gsc').length > 0])).toEqual([[false, false], [false, false], [true, true]]);
     // Une carte postale de Pokémon GO donne tous les motifs, sauf Poké Ball.
     expect(at('v-vivillon-icy-snow', 'sv').length).toBeGreaterThan(0);
   });
 
-  it('la table ne cite que des Pokémon, des jeux, des versions et des lieux que l\'app connaît', () => {
+  it('un jeu annoncé, mais aucune chasse nulle part : la fiche dit toujours pourquoi', () => {
+    const silent = POKEDEX.filter(p => p.variantKind !== 'mega' && p.variantKind !== 'gmax').filter(p => {
+      const { main, others, extra } = bestOptions(p, data);
+      return ![...main, ...others, ...extra].length && gamesFor(p).some(g => g.id !== 'go' && !isLockedIn(p, g.id)) && !whyNoHunt(p, data);
+    });
+    expect(silent.map(p => p.name)).toEqual([]);
+  });
+
+  it('la table ne cite que des Pokémon, des jeux, des versions, des lieux et des moments que l\'app connaît', () => {
+    const seasons = ['spring', 'summer', 'autumn', 'winter'].map(x => `season-${x}`);
+    const moments = ['', ...data.conditions, ...seasons.map(x => conditionName([x], seasons))];
     for (const [key, games] of Object.entries(VARIANT_PLACES)) {
       const { baseId, key: same } = getPokemon(key);
       expect(same).toBe(key);
@@ -155,9 +171,12 @@ describe('variantes dont le lieu dépend de la forme', () => {
         if (!rows.length) expect(rule === null || (game === 'sv' && data.svRaids[baseId] && rule.only.length === 0), `${key} ${game}`).toBeTruthy();
         if (rule) expect(data.forms[key]?.[game], `${key} ${game} : règle inutile, ses lieux sont dans encounters.json`).toBeUndefined();
         const known = rows.map(r => data.locations[r[1]]);
-        const { only = [], except = [], exceptModes = [], both = [], version = {} } = rule || {};
-        expect([...only, ...except, ...both].filter(name => !known.includes(name)), `${key} ${game}`).toEqual([]);
-        expect(exceptModes.filter(mode => !rows.some(r => data.methods[r[2]] === mode)), `${key} ${game}`).toEqual([]);
+        const { only = [], except = [], exceptModes = [], both = [], version = {}, chance = 0, when = '' } = rule || {};
+        const byPlace = [exceptModes, chance].filter(x => typeof x === 'object' && !Array.isArray(x)).flatMap(Object.keys);
+        expect([...only, ...except, ...both, ...byPlace].filter(name => !known.includes(name)), `${key} ${game}`).toEqual([]);
+        const never = Array.isArray(exceptModes) ? exceptModes : Object.values(exceptModes).flat();
+        expect(never.filter(mode => !rows.some(r => data.methods[r[2]] === mode)), `${key} ${game}`).toEqual([]);
+        expect(moments, `${key} ${game}`).toContain(when);
         const ranks = typeof version === 'number' ? [version] : Object.values(version);
         for (const rank of ranks) expect(GAME_BY_ID[game].versions[rank], `${key} ${game}`).toBeTruthy();
       }

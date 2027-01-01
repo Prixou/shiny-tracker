@@ -188,6 +188,20 @@ test('Fiche : une forme montre ses propres lieux, et prévient quand on ne les c
   await found.getByRole('button', { name: /Rubis \/ Saphir \/ Émeraude/ }).click();
   await expect(found.getByRole('button', { name: /^Île Aurore .*ticket plus distribué/ })).toBeVisible();
   await expect(found).not.toContainText('jamais shiny');
+  await page.keyboard.press('Escape');
+  const dialga = (await openSheet(page, 'Dialga')).locator('section', { hasText: 'Où le trouver' });
+  await dialga.getByRole('button', { name: /HeartGold \/ SoulSilver/ }).click();
+  await expect(dialga.getByRole('button', { name: /^Ruines Sinjoh .*Arceus d'évènement plus distribué/ })).toBeVisible();
+});
+
+test('Fiche d\'une forme sans option dans « Mes jeux » : la mise en garde vient avec les options des autres jeux', async ({ page, seed }) => {
+  await seed({ settings: { myGames: ['sv', 'swsh'] } });
+  await (await openSheet(page, 'Arceus')).getByRole('button', { name: 'Arceus Feu' }).click();
+  const fire = page.getByRole('dialog', { name: 'Arceus Feu', exact: true });
+  await expect(fire).toContainText('Aucune option dans tes jeux.');
+  await expect(fire).not.toContainText('Sa forme se change après la capture');
+  await fire.getByRole('button', { name: /dans des jeux que tu n'as pas/ }).click();
+  await expect(fire).toContainText('Sa forme se change après la capture');
 });
 
 test('Exemplaire au long surnom : son sexe, « Baron » et « Provisoire » se lisent quand même', async ({ page, seed }) => {

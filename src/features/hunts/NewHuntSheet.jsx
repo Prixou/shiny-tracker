@@ -8,6 +8,7 @@ import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { encountersFor } from '../../data/odds.js';
 import { hasCharm } from '../../domain/settings.js';
 import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions } from '../../domain/newHunt.js';
+import { shareNotes } from '../../domain/shares.js';
 import { capitalize, countOf } from '../../lib/format.js';
 import { useBackClose } from '../../lib/hooks.js';
 import PokemonPicker from '../pokemon/PokemonPicker.jsx';
@@ -119,6 +120,7 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
             50&nbsp;% de chances d'avoir le shiny après <strong className="text-slate-200">{countOf(encountersFor(form, 0.5), unit)}</strong>,
             90&nbsp;% après <strong className="text-slate-200">{countOf(encountersFor(form, 0.9), unit)}</strong>.
           </p>
+          {shareNotes(target, form).map(note => <p key={note} className="text-xs text-amber-200 leading-relaxed">{note}</p>)}
         </div>
       )}
     </Sheet>

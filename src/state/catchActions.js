@@ -5,7 +5,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { editCatch, isEmptyPatch } from '../domain/bulkEdit.js';
 import { createCatch } from '../domain/catch.js';
-import { dropCatches, reachedGoal } from '../domain/goals.js';
+import { dropCatches, evolveCopy, reachedGoal } from '../domain/goals.js';
 import { withoutKey } from '../domain/lists.js';
 import { timestampFromIso, unitFor } from '../lib/format.js';
 import { selectShinies } from './selectors.js';
@@ -36,7 +36,7 @@ export function createCatchActions(get, commit, now) {
       commit(null, s => ({ catches: s.catches.map(c => (c.id === id ? { ...c, ...patch, updatedAt: now() } : c)) }));
     },
     /**
-     * L'exemplaire a évolué dans le jeu : il compte désormais pour son évolution, qui a une autre place dans les boîtes HOME.
+     * L'exemplaire a évolué dans le jeu : il compte désormais pour son évolution.
      * @param {string} id
      * @param {string} key Clé de l'évolution.
      */
@@ -44,14 +44,7 @@ export function createCatchActions(get, commit, now) {
       const from = getPokemon(get().catches.find(c => c.id === id)?.key);
       const to = getPokemon(key);
       if (!from || !to) return;
-      commit(`${from.name} a évolué en ${to.name} ✨`, s => ({
-        catches: s.catches.map(c => {
-          if (c.id !== id) return c;
-          const { boxed: _, wished: __, ...next } = c;
-          return { ...next, key: to.key, ...reachedGoal(s.wishlist, to.key), updatedAt: now() };
-        }),
-        wishlist: withoutKey(s.wishlist, to.key)
-      }));
+      commit(`${from.name} a évolué en ${to.name} ✨`, s => evolveCopy(s, id, to.key, now()));
     },
     /**
      * @param {string} id

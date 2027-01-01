@@ -140,6 +140,15 @@ test('Recettes : noms français des baies et des lieux', async ({ page }) => {
   await expect(main).not.toContainText(/Mega Dimension|Hyper Tanga|Haban|Hyperespace/);
   await page.getByRole('tab', { name: '🥪 Sans Épice secrète' }).click();
   await expect(main).not.toContainText('Casseroya');
+  // Recherche : « banane » n'a de recette que dans cet onglet ; l'autre le dit.
+  const none = main.getByText('Aucune recette trouvée dans cet onglet.');
+  await page.getByLabel('Chercher une recette').fill('banane');
+  await expect(main.locator('article')).not.toHaveCount(0);
+  await expect(none).toHaveCount(0);
+  await page.getByRole('tab', { name: '✨ Brillance' }).click();
+  await expect(none).toBeVisible();
+  await page.getByLabel('Chercher une recette').fill('');
+  await expect(none).toHaveCount(0);
 });
 
 test('Outils : chaque bouton, lien ou champ fait au moins 44 px', async ({ page }) => {

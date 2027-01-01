@@ -142,6 +142,27 @@ export function useOnline() {
   return online;
 }
 
+/**
+ * Hauteur d'un bloc, tenue à jour dans une variable CSS de son parent : ce qui suit s'y adapte, quels que soient la police
+ * du téléphone et la taille du texte.
+ * @param {string} name `--…`
+ * @returns {import('react').RefObject<HTMLDivElement | null>} à donner au bloc
+ */
+export function useHeightVar(name) {
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
+  // Avant l'affichage : rien ne bouge sous les yeux.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => el.parentElement?.style.setProperty(name, `${el.offsetHeight}px`);
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [name]);
+  return ref;
+}
+
 export function useDebouncedValue(value, delay = 150) {
   const [v, setV] = useState(value);
   useEffect(() => {

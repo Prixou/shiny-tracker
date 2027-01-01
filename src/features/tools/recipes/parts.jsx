@@ -53,6 +53,9 @@ export function SourceBadge({ recipe }) {
   return <span className="inline-flex items-center gap-1 text-[11px] font-black text-sky-300"><Calculator className="w-3.5 h-3.5 shrink-0" /> Calculée (formule du jeu)</span>;
 }
 
+/** Recherche sans résultat. */
+export const NoRecipe = () => <p className="text-center text-sm text-slate-400 py-6">Aucune recette trouvée dans cet onglet.</p>;
+
 /** Nom et provenance d'une recette du jeu. */
 export const RecipeName = ({ recipe }) => (
   <div className="text-xs text-slate-400">«&nbsp;{recipe.name}&nbsp;», {RECIPE_FROM[recipe.where]}</div>

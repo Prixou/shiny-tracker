@@ -11,10 +11,11 @@ import { RetryNotice, Sheet, Sprite } from '../../ui/index.js';
 // Ordre d'affichage : shiny manquants d'abord, puis déjà obtenus, puis ceux qui ne peuvent pas être shiny ici.
 const rank = (e, shinies, huntable) => (huntable && isMissingHere(e, shinies) ? 0 : shinies[e.p.key] ? 1 : 2);
 
-/** « Surf · Nv. 20–30 · 40 % (la nuit) · Épée » */
+/** « Surf · Nv. 20–30 · 40 % (la nuit) · Épée (dans Bouclier : Wimessir ♀) » */
 const describe = e => [
   ...e.methods, fmtLevels(e.minLevel, e.maxLevel),
-  e.chance > 0 && `${e.chance}\u00a0%${e.when && ` (${e.when})`}`, e.versions?.join(', ')
+  e.chance > 0 && `${e.chance}\u00a0%${e.when && ` (${e.when})`}`,
+  e.versions && e.versions.join(', ') + (e.other ? ` (dans ${e.other.versions.join(', ')}\u00a0: ${e.other.name})` : '')
 ].filter(Boolean).join(' · ');
 
 /** Pokémon d'une zone d'un jeu : shiny manquants en premier, fiche et chasse pré-réglée d'un geste. */

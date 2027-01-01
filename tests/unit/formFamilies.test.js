@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
+import { BASE_FORMS } from '../../src/data/formNames.js';
 import { isLockedIn } from '../../src/data/games.js';
 import { getPokemon, isAvailableIn, POKEDEX } from '../../src/data/pokedex.js';
 import { bestOptions, huntOptions } from '../../src/domain/bestOptions.js';
@@ -33,15 +34,56 @@ describe('formes : lignée et évolutions', () => {
     expect(before('671')).toEqual(['670', '669']);
   });
 
-  it('aller et retour : chaque évolution d\'une forme la cite comme pré-évolution', () => {
-    for (const p of POKEDEX.filter(x => x.variantKind === 'form')) for (const e of evolutionsOf(p)) expect(before(e.key), `${p.key} > ${e.key}`).toContain(p.key);
+  it('aller et retour : chaque évolution cite le Pokémon, ou son espèce, comme pré-évolution', () => {
+    for (const p of POKEDEX) for (const e of evolutionsOf(p)) expect(before(e.key).some(key => [p.key, String(p.baseId)].includes(key)), `${p.key} > ${e.key}`).toBe(true);
+  });
+
+  it('chaque forme et chaque femelle née d\'une évolution est proposée par « Il a évolué »', () => {
+    const offered = new Set(POKEDEX.flatMap(p => evolutionsOf(p).map(e => e.key)));
+    const evolved = POKEDEX.filter(p => !['mega', 'gmax'].includes(p.variantKind) && ancestorsOf(p).length);
+    expect(evolved.filter(p => !offered.has(p.key)).map(p => p.key).filter(key => !key.startsWith('v-silvally-')).sort()) // ses Mémoires le changent ensuite
+      .toEqual(['v-floette-eternal', 'v-greninja-battle-bond', 'v-ursaluna-bloodmoon', 'v-vivillon-poke-ball']); // à part, jamais shiny
+    expect(after('665')).toHaveLength(19); // les motifs de Prismillon
+    expect(after('868')).toHaveLength(63); // les crèmes et les sucres de Charmilly
+    expect(after('744')).toEqual(['745', 'v-lycanroc-midnight']);
+    expect(after('891')).toEqual(['892', 'v-urshifu-rapid-strike']);
+  });
+
+  it('une forme garde aussi les évolutions qui n\'ont pas la sienne', () => {
+    expect(after('v-burmy-sandy')).toEqual(['v-wormadam-sandy', '414']); // un mâle devient Papilord
+    expect(after('v-gimmighoul-roaming')).toEqual(['1000']);
+    expect(after('v-rockruff-own-tempo')).toEqual(['v-lycanroc-dusk']);
+    for (const key of ['v-basculin-blue-striped', 'v-pichu-spiky-eared', 'v-floette-eternal', 'v-eevee-gmax']) expect(after(key), key).toEqual([]);
+  });
+
+  it('seule l\'évolution distingue la femelle : les deux au choix, sauf genre connu', () => {
+    const copy = (key, gender) => evolutionsOf(get(key), gender).map(p => p.key);
+    expect(after('2')).toEqual(['3', '3-f']);
+    expect([copy('2', 'm'), copy('2', 'f')]).toEqual([['3'], ['3-f']]);
+    expect([copy('25', ''), copy('25', 'f'), copy('25-f', '')]).toEqual([['26', '26-alola'], ['26-f', '26-alola'], ['26-f', '26-alola']]);
+    // Plusieurs formes au choix : celle de l'espèce a un nom à elle (« Prismillon Motif Floraison »).
+    const unnamed = POKEDEX.flatMap(p => evolutionsOf(p).filter((q, i, all) => !q.isVariant && !BASE_FORMS[q.key] && all.some(x => x.variantKind === 'form' && x.baseId === q.baseId)));
+    expect(unnamed.map(q => q.name)).toEqual([]);
+    // Évolution réservée à un genre : Papilord pour un mâle quelle que soit sa cape, rien pour un Apitrini mâle.
+    expect(['412', 'v-burmy-sandy', 'v-burmy-trash'].map(key => [copy(key, 'm'), copy(key, 'f')]))
+      .toEqual([[['414'], ['413']], [['414'], ['v-wormadam-sandy']], [['414'], ['v-wormadam-trash']]]);
+    expect([copy('415', 'm'), copy('415', 'f'), copy('281', 'm'), copy('281', 'f'), copy('361', 'm'), copy('757', 'm')])
+      .toEqual([[], ['416'], ['282', '475'], ['282'], ['362'], []]);
+  });
+
+  it('Lougaroc : le moment de l\'évolution, et la bonne version en 7e génération', () => {
+    expect(masuda('745', 'sv').note).toMatch(/que le jour.: la nuit, il prend la Forme Nocturne\.$/);
+    expect(masuda('745', 'usum').note).toMatch(/que le jour, dans Soleil ou Ultra-Soleil\.$/);
+    expect(['swsh', 'usum'].map(game => masuda('v-lycanroc-dusk', game).note)).toEqual(Array(2).fill(expect.stringMatching(/évoluer\. Rocabot Tempo Perso n'évolue qu'au crépuscule\. Prends un parent/)));
+    expect(masuda('v-lycanroc-midnight', 'swsh').note).toMatch(/que la nuit.: le jour, il prend la Forme Diurne\.$/);
+    expect(masuda('v-lycanroc-midnight', 'usum').note).toMatch(/que la nuit, dans Lune ou Ultra-Lune\.$/);
   });
 
   it('Paragruel : le Bargantua à Motif Blanc de Septentria évolue dans Écarlate / Violet, pas ceux de Paldea', () => {
     const [first] = ways('902', 'sv');
     expect(first).toMatchObject({ via: 'v-basculin-white-striped', note: expect.stringContaining('Motif Blanc') });
     expect(first.locations.sort()).toEqual(['Forêt Ternelle', 'Terres Vierges de Septentria']);
-    expect(after('v-basculin-white-striped')).toEqual(['902']);
+    expect(after('v-basculin-white-striped')).toEqual(['902', '902-f']);
     const two = (key, game) => groupByKey([createCatch(key, { game }), createCatch(key, { game })]);
     expect(spareFor(get('902'), two('v-basculin-white-striped', 'sv'))?.from.key).toBe('v-basculin-white-striped');
     expect(spareFor(get('902'), two('v-basculin-blue-striped', 'sv'))).toBeNull();
@@ -119,7 +161,8 @@ describe('formCaution : ce que l\'app ne garantit pas', () => {
   });
 
   it('lieux de la forme inconnus : seulement les jeux concernés sont cités', () => {
-    expect(caution('v-unown-b')).toMatch(/^Lieux de l'espèce dans HGSS, DPPt et RFVF.: cette forme n'y apparaît pas forcément\.$/);
+    // Rouge Feu / Vert Feuille : chaque salle a ses lettres, l'app les connaît.
+    expect(caution('v-unown-b')).toMatch(/^Lieux de l'espèce dans HGSS et DPPt.: cette forme n'y apparaît pas forcément\.$/);
   });
 
   it('rien à dire quand les lieux sont ceux de la forme, ni pour une espèce ou une femelle', () => {

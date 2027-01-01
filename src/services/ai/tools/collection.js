@@ -4,15 +4,16 @@ import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.j
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID, unitOf } from '../../../data/methods.js';
 import { REGIONS, POKEMON_TYPES, BALL_BY_ID } from '../../../data/constants.js';
+import { otherForms } from '../../../domain/family.js';
 import { countOf } from '../../../lib/format.js';
 import { clampInt } from './validate.js';
-import { adviseName, findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
+import { adviseName, cite, findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
 import { resolveGame, resolveRegion, resolveType } from './resolve.js';
 
 /** @type {Tool} */
 export const chercherPokemon = {
   name: 'chercher_pokemon',
-  description: 'Cherche un Pokémon par nom français ou anglais, ou par numéro. Renvoie sa clé interne, ses types, sa région, les jeux où il est disponible et si l\'utilisateur l\'a déjà en shiny.',
+  description: 'Cherche un Pokémon par nom français ou anglais, ou par numéro. Renvoie sa clé interne, ses types, sa région, les jeux où il est disponible et si l\'utilisateur l\'a déjà en shiny. « autres_formes » : les autres fiches de l\'espèce (couleur, région, Méga-Évolution, femelle…) ; prends la clé de celle dont parle l\'utilisateur.',
   schema: {
     type: 'object',
     properties: { nom: { type: 'string', description: 'Nom (FR ou EN) ou numéro du Pokédex national' } },
@@ -21,7 +22,9 @@ export const chercherPokemon = {
   async run(args, { s }) {
     const found = findPokemon(args.nom, { all: true });
     if (!found.length) return { resultats: [], message: `Aucun Pokémon trouvé. ${adviseName(args.nom)}` };
-    return { resultats: found.map(p => describePokemon(p, s)) };
+    const oneSpecies = found.every(p => p.baseId === found[0].baseId);
+    const others = oneSpecies ? otherForms(found[0]).filter(p => !found.includes(p)) : [];
+    return { resultats: found.map(p => describePokemon(p, s)), autres_formes: cite(others) || undefined };
   }
 };
 

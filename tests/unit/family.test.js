@@ -39,10 +39,11 @@ describe('lignées', () => {
   });
 
   it('chemin d\'évolution : échange, genre, forme sauvage qui n\'évolue pas, impossibilités', () => {
-    expect(path('147', '149', 'sv')).toEqual({ trade: false, wild: true, share: 1, notes: [] });
+    expect(path('147', '149', 'sv')).toEqual({ trade: false, wild: true, share: 1, notes: [], rare: [] });
     expect(path('93', '94', 'swsh').trade).toBe(true);
     expect(path('93', '94', 'pla').trade).toBe(false); // Fil de Liaison
-    expect(path('415', '416', 'sv')).toMatchObject({ share: 8 }); // Apitrini : femelles seulement
+    expect(path('415', '416', 'sv')).toMatchObject({ share: 8, rare: [expect.stringMatching(/femelle/)] }); // Apitrini : femelles seulement
+    expect(path('848', 'v-toxtricity-low-key', 'swsh')).toMatchObject({ share: 1, notes: [expect.stringMatching(/nature/)], rare: [] });
     expect(path('550', '902', 'pla').wild).toBe(true);
     expect(path('550', '902', 'sv').wild).toBe(false); // Motif Rouge ou Bleu : n'évolue pas
     expect(path('133', '196', 'frlg')).toBeNull(); // pas de jour / nuit

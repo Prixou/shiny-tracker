@@ -130,6 +130,18 @@ for (const [noGame, games] of [[1, ['sv', '']], [2, ['', '']]]) {
   });
 }
 
+test('Stats sur un petit écran : chaque nom de jeu se lit en entier', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches(['za', 'sv', 'pla', 'bdsp', 'swsh', 'frlg', 'rse', 'pogo'].map((game, i) => ({ key: String(i + 1), game }))) });
+  await page.goto('/?tab=stats');
+  await page.setViewportSize({ width: 360, height: 740 });
+  const bars = page.locator('section', { has: page.getByRole('heading', { name: 'Jeux', exact: true }) });
+  await expect(bars).toContainText('Légendes Pokémon : Z-A (+ Méga-Dimension)');
+  for (const size of ['100%', '130%']) {
+    await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
+    expect(await cutTexts(bars.locator('span')), size).toEqual([]);
+  }
+});
+
 test('Objectif coché par erreur puis décoché : il redevient un objectif', async ({ page, seed }) => {
   await seed({ wishlist: { 25: true } });
   await page.goto('/');

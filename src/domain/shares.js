@@ -1,0 +1,38 @@
+// Part des shiny qui conviennent, quand le genre, une évolution fixée d'avance ou une forme tirée au hasard en décide.
+/** @import { Pokemon } from '../data/pokedex.js' */
+import { femaleOdds, femaleShare } from '../data/females.js';
+import { drawOdds, formDraw } from '../data/formDraws.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { frSpaces } from '../lib/format.js';
+import { eggOf, evolutionPath } from './family.js';
+
+/** Sept shiny sur huit : les espèces presque toutes femelles. */
+const MOSTLY_FEMALE = 8 / 7;
+
+/**
+ * « un shiny sur 100 convient », « 7 shiny sur 8 conviennent », « 30 % des shiny conviennent » ('' : tous conviennent).
+ * @param {number} [share] Un individu sur combien convient.
+ * @returns {string}
+ */
+export function shareText(share = 1) {
+  if (share <= 1) return '';
+  if (share === MOSTLY_FEMALE) return '7 shiny sur 8 conviennent';
+  return Number.isInteger(share) ? `un shiny sur ${share} convient` : `${Math.round(100 / share)}\u00a0% des shiny conviennent`;
+}
+
+/**
+ * Pourquoi un shiny de cette chasse n'est pas toujours celui qu'on cherche, une phrase par raison : la chance annoncée est
+ * celle d'un shiny, quel qu'il soit.
+ * @param {Pokemon | null | undefined} p
+ * @param {{ game: string, method: string }} cfg
+ * @returns {string[]}
+ */
+export function shareNotes(p, cfg) {
+  if (!p) return [];
+  const egg = METHOD_BY_ID[cfg.method]?.eggs ? eggOf(p, cfg.game) : null;
+  const females = femaleShare(p, cfg);
+  const drawn = formDraw(p, cfg)?.share || 1;
+  return [
+    ...((egg && evolutionPath(egg, p, cfg.game)?.rare) || []), ...(females > 1 ? [femaleOdds(females)] : []), ...(drawn > 1 ? [drawOdds(drawn)] : [])
+  ].map(frSpaces);
+}

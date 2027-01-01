@@ -20,7 +20,7 @@ import { switchOptions } from './options/switch.js';
 export const perAction = o => METHOD_BY_ID[o.cfg.method]?.step || 1;
 /** Taux par action (1/x) : au moins un shiny dans la horde. @param {BestOption} o */
 export const actionOdds = o => (perAction(o) > 1 ? 1 / (1 - Math.pow(1 - 1 / o.odds, perAction(o))) : o.odds);
-/** Classement : taux par action, ramené aux individus qui conviennent (genre). @param {BestOption} o */
+/** Classement : taux par action, ramené aux individus qui conviennent (genre, forme). @param {BestOption} o */
 export const optionRank = o => actionOdds(o) * (o.share || 1);
 /** Essais par heure : le rythme moyen de la méthode, sauf option bien plus lente. @param {BestOption} o */
 const speed = o => (o.perHour || DEFAULT_PACE[o.cfg.method] || 0) / perAction(o);

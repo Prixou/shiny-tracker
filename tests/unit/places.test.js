@@ -3,7 +3,7 @@ import { loadEncounters } from '../../src/services/encounters.js';
 import { getPokemon } from '../../src/data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { METHOD_NAMES } from '../../src/data/encounterMethods.js';
-import { alwaysShiny, GUARANTEED, needsOldTicket, neverShiny } from '../../src/data/fixed.js';
+import { alwaysShiny, GUARANTEED, neverShiny, oldGift } from '../../src/data/fixed.js';
 import { huntOptions } from '../../src/domain/bestOptions.js';
 import { optionPlaces } from '../../src/domain/options/places.js';
 import { canShine, placeKey, placeNames, placesOf, versionNames, versionsOf } from '../../src/domain/places.js';
@@ -111,20 +111,27 @@ describe('lieux de rencontre', () => {
     expect(neverShiny('swsh', 'gift', '810')).toBe(true); // tous les cadeaux de Galar
   });
 
-  it('Rubis / Saphir / Émeraude : ce qui demandait un ticket de l\'époque n\'est pas proposé, sans passer pour un Shiny Lock', () => {
-    for (const key of ['151', '249', '250', '380', '381', '386']) {
-      const rows = placesOf(data, getPokemon(key)).rse.filter(x => x.mode === 'static');
-      expect(rows.length, key).toBeGreaterThan(0);
-      expect(isLockedIn(getPokemon(key), 'rse'), key).toBe(false);
+  it('ce qui demandait un cadeau de l\'époque (ticket, objet, Arceus) n\'est pas proposé, sans passer pour un Shiny Lock', () => {
+    const gifts = [
+      ...['151', '249', '250', '380', '381', '386'].map(key => ['rse', key, 'ticket']),
+      ...['483', '484', '487'].map(key => ['hgss', key, 'Arceus d\'évènement']), // Ruines Sinjoh
+      ...['491', '492'].map(key => ['dpp', key, 'objet']) // Platine : Carte Membre, Lettre Chen
+    ];
+    for (const [game, key, gift] of gifts) {
+      const rows = placesOf(data, getPokemon(key))[game].filter(x => x.mode === 'static');
+      expect(rows.length, `${game} ${key}`).toBeGreaterThan(0);
+      expect(isLockedIn(getPokemon(key), game), `${game} ${key}`).toBe(false);
       for (const x of rows) {
-        expect(needsOldTicket('rse', x.mode, key), key).toBe(true);
-        expect(canShine('rse', x.mode, key), key).toBe(false);
+        expect(oldGift(game, x.mode, key), `${game} ${key}`).toBe(gift);
+        expect(canShine(game, x.mode, key), `${game} ${key}`).toBe(false);
       }
-      const offered = huntOptions(getPokemon(key), data, {}).filter(o => o.game === 'rse').flatMap(o => o.locations);
-      expect(offered.filter(name => rows.some(x => x.name === name)), key).toEqual([]);
+      const offered = huntOptions(getPokemon(key), data, {}).filter(o => o.game === game).flatMap(o => o.locations);
+      expect(offered.filter(name => rows.some(x => x.name === name)), `${game} ${key}`).toEqual([]);
     }
-    expect(needsOldTicket('rse', 'static', '377')).toBe(false); // Regirock
-    expect(needsOldTicket('frlg', 'static', '386')).toBe(false); // le ticket est donné sur Switch
+    expect(oldGift('rse', 'static', '377')).toBeNull(); // Regirock
+    expect(oldGift('frlg', 'static', '386')).toBeNull(); // le ticket est donné sur Switch
+    expect(oldGift('bdsp', 'static', '491')).toBeNull(); // l'objet de 2022 peut encore être dans la sauvegarde
+    for (const key of ['490', '493']) expect(isLockedIn(getPokemon(key), 'dpp'), key).toBe(true); // Manaphy, Arceus
   });
 
   it('toujours shiny : le Léviator rouge au Lac Colère, pas ceux qu\'on y pêche', () => {

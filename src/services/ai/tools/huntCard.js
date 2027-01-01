@@ -1,14 +1,16 @@
 // Chasse proposée par l'assistant : une carte « Chasser », avec un taux et une méthode que l'app connaît.
 /** @import { Game } from '../../../data/games.js' */
 /** @import { Pokemon } from '../../../data/pokedex.js' */
+/** @import { EncounterData } from '../../../domain/types.js' */
 /** @import { HuntOption } from './options.js' */
 /** @import { Tool } from './types.js' */
 import { gamesFor, isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
-import { canHuntWith } from '../../../domain/newHunt.js';
+import { canHuntWith, huntWarning, whyNoReset } from '../../../domain/newHunt.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
+import { capitalize } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
 import { aboutForm, charmCounts, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
@@ -25,10 +27,13 @@ const optionText = o => `${o.game} · ${o.cfg.method} (${optionLabel(o)}, ${rate
  * @param {Game} g
  * @param {HuntOption[]} known
  * @param {Set<string>} hidden
+ * @param {EncounterData | null} data
  */
-function whyNone(p, g, known, hidden) {
+function whyNone(p, g, known, hidden, data) {
   if (known.some(o => hidden.has(o.cfg.method))) return `Pour ${p.name} dans ${g.short}, l'app ne connaît que des méthodes masquées par l'utilisateur.`;
   if (known.length) return `Dans ${g.short}, ${p.name} ne se rencontre qu'au hasard, sans pouvoir le viser : ${known[0].label}.`;
+  const blocked = whyNoReset(p, g.id, data);
+  if (blocked) return capitalize(blocked);
   const list = methodsText(g);
   return `L'app ne connaît pas de méthode pour ${p.name} dans ${g.short}.${list ? ` Précise « methode » : ${list}.` : ''}`;
 }
@@ -73,13 +78,14 @@ export const proposerChasse = {
     const version = resolveVersion(args.jeu, g);
     const elsewhereOnly = o => !!version && !!o.versions && !o.versions.includes(version);
     const option = ways.find(o => !elsewhereOnly(o)) || ways[0];
-    if (!option && !method) throw new Error(whyNone(p, g, known, prefs.hidden) + others);
+    if (!option && !method) throw new Error(whyNone(p, g, known, prefs.hidden, data) + others);
     // Même règle que « Nouvelle chasse » ; null : l'app ne connaît pas tous les Pokémon de cette méthode (cadeaux, évènements…).
     const possibleHere = option ? true : canHuntWith(p, { game: g.id, method: method.id }, data);
     if (possibleHere === false) {
-      throw new Error(method.eggs && !species.canBreed
-        ? `${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}.${others}`
-        : `${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.${others}`);
+      const why = method.id === 'reset' ? huntWarning(p, { game: g.id, method: method.id }, data)
+        : method.eggs && !species.canBreed ? `${p.name} ne se reproduit pas : « ${method.name} » est impossible dans ${g.short}.`
+          : `${p.name} ne se chasse pas avec « ${method.name} » dans ${g.short} d'après les données de l'app.`;
+      throw new Error(why + others);
     }
 
     const cfg = option?.cfg || { game: g.id, method: method.id, opts: {}, charm: hasCharm(s.settings, g.id) };

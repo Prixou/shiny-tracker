@@ -2,6 +2,8 @@
 /** @import { BestOption, EncounterData, OddsConfig } from './types.js' */
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { GIFT_MODES, RESET_MODES } from '../data/encounterMethods.js';
+import { oldGift } from '../data/fixed.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { charmAvailable } from '../data/odds.js';
@@ -9,6 +11,7 @@ import { getPokemon, isAvailableIn } from '../data/pokedex.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
 import { eggOf } from './family.js';
 import { defaultMethodFor } from './hunt.js';
+import { canShine, placeKey, placesOf } from './places.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
 /** Nombre d'options proposées d'un appui. */
@@ -40,6 +43,24 @@ function knownMethods(p, game, data) {
 }
 
 /**
+ * Pourquoi le Soft Reset est exclu, alors que l'app connaît les cadeaux et les rencontres fixes de ce Pokémon dans ce
+ * jeu : aucun ne peut être shiny aujourd'hui. ('' : elle n'en connaît pas, ou l'un d'eux convient.)
+ * @param {Pokemon} p
+ * @param {string} game
+ * @param {EncounterData | null} data
+ * @returns {string}
+ */
+export function whyNoReset(p, game, data) {
+  const species = hunted(p);
+  const key = placeKey(species);
+  const fixed = (placesOf(data, species)[game] || []).filter(x => RESET_MODES.has(x.mode) || GIFT_MODES.has(x.mode));
+  if (!fixed.length || fixed.some(x => canShine(game, x.mode, key))) return '';
+  const gift = fixed.map(x => oldGift(game, x.mode, key)).find(Boolean);
+  const { short } = GAME_BY_ID[game];
+  return `dans ${short}, ${species.name} ${gift ? `demande un ${gift} qui n'est plus distribué` : 'n\'est jamais shiny en cadeau ou en rencontre unique'}.`;
+}
+
+/**
  * Ce Pokémon se chasse-t-il ainsi dans ce jeu ? `null` : on ne sait pas (lieux pas chargés, ou méthode dont on ne
  * connaît pas les Pokémon : raids, cadeaux…).
  * @param {Pokemon} p
@@ -49,7 +70,7 @@ function knownMethods(p, game, data) {
  */
 export function canHuntWith(p, { game, method }, data) {
   if (knownMethods(p, game, data).has(method)) return true;
-  if (METHOD_BY_ID[method]?.eggs || isLockedIn(hunted(p), game)) return false;
+  if (METHOD_BY_ID[method]?.eggs || isLockedIn(hunted(p), game) || (method === 'reset' && whyNoReset(p, game, data))) return false;
   return !data || placesUnknown(game, method) ? null : false;
 }
 
@@ -62,9 +83,11 @@ export function canHuntWith(p, { game, method }, data) {
  */
 export function huntWarning(p, cfg, data) {
   const game = GAME_BY_ID[cfg.game]?.short || '';
-  if (isLockedIn(p, cfg.game)) return `${p.name} est probablement Shiny Lock dans ce jeu.`;
+  if (isLockedIn(p, cfg.game) && isAvailableIn(p, cfg.game)) return `${p.name} est probablement Shiny Lock dans ce jeu.`;
   const can = canHuntWith(p, cfg, data);
   if (can) return '';
+  const blocked = cfg.method === 'reset' && whyNoReset(p, cfg.game, data);
+  if (blocked) return `«\u00a0${METHOD_BY_ID.reset.name}\u00a0»\u00a0: ${blocked}`;
   if (!isAvailableIn(p, cfg.game)) return `${p.name} n'apparaît pas dans le Pokédex de ${game}.`;
   if (can === null) return '';
   const method = METHOD_BY_ID[cfg.method];

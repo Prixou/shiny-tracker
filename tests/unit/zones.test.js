@@ -3,6 +3,7 @@ import { loadEncounters } from '../../src/services/encounters.js';
 import { gamesWithZones, huntConfigIn, searchZones, zonesOf, zoneProgress, missingInGame, isMissingHere, canHuntIn } from '../../src/domain/zones.js';
 import { replaceableProvisionals, hasOwnCopy } from '../../src/domain/provisional.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
+import { placesOf, versionsOf } from '../../src/domain/places.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { getPokemon } from '../../src/data/pokedex.js';
 import { fmtLevels } from '../../src/lib/format.js';
@@ -69,6 +70,19 @@ describe('explorateur par zones', () => {
     // Les trois Tauros de Paldea sont chacun à leur place.
     const svKeys = zonesOf(data, 'sv').flatMap(keys);
     for (const key of ['128-paldea-combat', '128-paldea-blaze', '128-paldea-aqua']) expect(svKeys).toContain(key);
+  });
+
+  it('donne la même version que la fiche, et dit quelle forme l\'autre version a à la place', () => {
+    const at = (game, name, key) => zone(game, name).encounters.find(e => e.p.key === key);
+    expect(at('swsh', 'Forêt de Lumirinth', '876')).toMatchObject({ versions: ['Épée'], other: { name: 'Wimessir ♀', versions: ['Bouclier'] } });
+    expect(at('usum', 'Colline Clapotis', '550')).toMatchObject({ versions: ['Ultra-Soleil'], other: { name: 'Bargantua Bleu', versions: ['Ultra-Lune'] } });
+    expect(at('swsh', 'Grand Antre Dynamax', '550')).toMatchObject({ versions: null, other: null }); // les deux motifs, dans les deux versions
+    const wrong = [];
+    for (const game of gamesWithZones(data)) for (const z of zonesOf(data, game)) for (const { p, versions, other } of z.encounters) {
+      const sheet = versionsOf(game, placesOf(data, p)[game].filter(x => x.name === z.name));
+      if (String(versions) !== String(sheet) || (other && other.versions.some(v => versions.includes(v)))) wrong.push(`${p.name} · ${game} · ${z.name}`);
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('un Pokémon qu\'on ne peut pas y avoir shiny ne compte pas dans les manquants', () => {

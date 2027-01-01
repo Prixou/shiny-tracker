@@ -1,4 +1,5 @@
-// Formes et genres que le jeu ne met pas partout : leurs lieux et leurs versions, d'après les numéros de forme des tables de PKHeX.
+// Formes et genres que le jeu ne met pas partout : leurs lieux et leurs versions, d'après les numéros de forme des tables de PKHeX, et
+// leur chance d'apparition, d'après les mêmes tables et les chances par emplacement de PokéAPI.
 // Écarlate / Violet, Légendes Z-A, Légendes Arceus et DEPS n'ont pas besoin de règle : encounters.json y donne les lieux de chaque
 // forme (scripts/data/variants.mjs). La fiche de l'espèce vaut pour toutes ses formes et garde tous ses lieux.
 
@@ -7,14 +8,19 @@
  * @typedef {object} VariantRule
  * @property {string[]} [only] Les seuls lieux où elle apparaît (vide : aucun).
  * @property {string[]} [except] Les lieux de l'espèce où elle n'apparaît pas.
- * @property {string[]} [exceptModes] Les modes de rencontre qui ne la donnent jamais (genre imposé, forme vue seulement à l'appel).
+ * @property {string[] | Record<string, string[]>} [exceptModes] Les modes de rencontre qui ne la donnent jamais (genre imposé, forme vue
+ *   seulement à l'appel), partout ou lieu par lieu.
  * @property {number | Record<string, number>} [version] La seule version qui l'a (son rang dans `versions`), ou une par mode de rencontre.
  * @property {string[]} [both] Les lieux où elle est quand même dans les deux versions.
+ * @property {number | Record<string, number>} [chance] Sa propre chance d'apparition (%), partout ou lieu par lieu, là où celle de
+ *   l'espèce est connue. 0, ou lieu absent : inconnue, rien ne s'affiche.
+ * @property {string} [when] Quand cette chance est vraie, si ce n'est pas au même moment que celle de l'espèce.
  */
 
 const LAIR = ['Grand Antre Dynamax'];
 const TRIAL_ROAD = 'Route de l\'Épreuve';
 const OLD_TEA = ['Cimetière Ancien', 'Repos du Géant', 'Lac Poké Ball'];
+const SIZED_PUMPKINS = ['Route 4', 'Miroir du Géant', 'Plateau de Kickenham', 'Bois de Clairjour'];
 /** @type {VariantRule} */
 const EVERYWHERE = {};
 /** Seulement par l'œuf ou l'évolution. @type {VariantRule} */
@@ -26,12 +32,28 @@ const CALLED = { exceptModes: ['walk'] };
 const unova = water => ({ version: { surf: water, 'super-rod': water, 'npc-trade': water, 'surf-spots': 1 - water, 'super-rod-spots': 1 - water } });
 /** @param {string} garden Le seul endroit d'Alola où vit ce style. @returns {Record<string, VariantRule>} */
 const oricorio = garden => ({ sm: { only: [garden] }, usum: { only: [garden] } });
+/** La même règle dans les deux paires de jeux d'Unys. @param {VariantRule} rule @returns {Record<string, VariantRule>} */
+const inUnova = rule => ({ bw: rule, b2w2: rule });
+// Haydaim n'est dans ces herbes-là qu'en hiver.
+const OUT_OF_WINTER = { exceptModes: { 'Tour Dragospire (entrée)': ['dark-grass'] } };
 /** La même règle pour plusieurs formes. @param {string} name @param {string[]} forms @param {Record<string, VariantRule | null>} rules */
 const same = (name, forms, rules) => Object.fromEntries(forms.map(form => [`v-${name}-${form}`, rules]));
 
-const SEASONS = ['summer', 'autumn', 'winter'];
 const SIZES = ['small', 'large', 'super'];
-const LETTERS = [...'bcdefghijklmnopqrstuvwxyz', 'exclamation', 'question'];
+/**
+ * Zarbi de Rouge Feu / Vert Feuille : les lettres de chaque salle et leur part (%), d'après le code du jeu (pret/pokefirered) et PKHeX.
+ * Le A, qui n'a pas sa fiche, est à 99 % dans la première.
+ * @type {Record<string, Record<string, number>>}
+ */
+export const TANOBY = {
+  'Chambre Anemune': { question: 1 },
+  'Chambre Deulipe': { c: 50, d: 30, h: 14, u: 5, o: 1 },
+  'Chambre Prois': { n: 60, s: 30, i: 8, e: 2 },
+  'Chambre Jonquatre': { p: 40, l: 20, j: 20, r: 14, q: 6 },
+  'Chambre Hibicinq': { y: 40, g: 25, t: 20, f: 13, k: 2 },
+  'Chambre Irix': { v: 50, w: 30, x: 10, m: 8, b: 2 },
+  'Chambre Poinsept': { z: 99, exclamation: 1 }
+};
 const CORES = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
 // Motifs de Prismillon que donne la région réglée sur une 3DS ; Légendes Z-A n'a que Floraison (l'espèce) et Verdure.
 const PATTERNS = ['icy-snow', 'polar', 'tundra', 'continental', 'elegant', 'modern', 'marine', 'archipelago', 'high-plains', 'sandstorm',
@@ -40,8 +62,8 @@ const CREAMS = ['vanilla-cream', 'ruby-cream', 'matcha-cream', 'mint-cream', 'le
 const SWEETS = ['strawberry', 'berry', 'love', 'star', 'clover', 'flower', 'ribbon'];
 
 /**
- * Pokémon → jeu → règle. Jeu absent : tous les lieux de l'espèce, faute de savoir (`knowsPlaces`, domain/places.js). `null` : cette
- * forme n'existe pas dans ce jeu.
+ * Pokémon → jeu → règle. Jeu absent : tous les lieux de l'espèce, faute de savoir (`knowsPlaces`, domain/places.js), et pour une forme,
+ * sans leur chance, qui est celle de toute l'espèce. `null` : cette forme n'existe pas dans ce jeu.
  * @type {Record<string, Record<string, VariantRule | null>>}
  */
 export const VARIANT_PLACES = {
@@ -54,9 +76,11 @@ export const VARIANT_PLACES = {
   '130-f': { gsc: { exceptModes: ['static'] } },
   '443-f': { b2w2: { exceptModes: ['gift'] } },
   '593-f': { b2w2: { version: { static: 1 } } },
-  // Zarbi : toutes les lettres à la Grotte Mirage ; dans les ruines des autres jeux, elles changent selon la salle.
-  ...same('unown', LETTERS, { oras: EVERYWHERE }),
-  ...same('unown', ['i', 'v'], { oras: EVERYWHERE, gsc: EVERYWHERE }),
+  // Zarbi : toutes les lettres à la Grotte Mirage, le I et le V dans toutes les ruines en 2G (`isDullUnown`), où les deux signes
+  // n'existaient pas encore ; dans celles des autres jeux, elles changent selon la salle.
+  ...Object.fromEntries(Object.entries(TANOBY).flatMap(([room, letters]) => Object.entries(letters).map(([letter, chance]) => [
+    `v-unown-${letter}`, { oras: EVERYWHERE, frlg: { only: [room], chance }, ...('iv'.includes(letter) && { gsc: { chance: 0 } }), ...(letter.length > 1 && { gsc: null }) }
+  ]))),
   // Deoxys : sa forme dépend de la version.
   'v-deoxys-attack': { frlg: { version: 0 }, rse: null }, 'v-deoxys-defense': { frlg: { version: 1 }, rse: null }, 'v-deoxys-speed': { frlg: null },
   'v-shellos-east': {
@@ -76,18 +100,29 @@ export const VARIANT_PLACES = {
     swsh: { version: 1, both: LAIR }, pla: null
   },
   'v-basculin-white-striped': { bw: null, b2w2: null, xy: null, usum: null, swsh: null },
-  // Vivaldaim et Haydaim : les quatre saisons à Unys, seulement la forme Printemps ensuite.
-  ...same('deerling', SEASONS, { bw: EVERYWHERE, b2w2: EVERYWHERE, oras: NOWHERE }),
-  ...same('sawsbuck', SEASONS, { bw: EVERYWHERE, b2w2: EVERYWHERE, xy: NOWHERE }),
+  // Vivaldaim et Haydaim : à Unys, la forme de la saison en cours ; seulement la forme Printemps ensuite.
+  'v-deerling-summer': { ...inUnova({ when: 'en été' }), oras: NOWHERE },
+  'v-deerling-autumn': { ...inUnova({ when: 'en automne' }), oras: NOWHERE },
+  'v-deerling-winter': { ...inUnova({ when: 'en hiver' }), oras: NOWHERE },
+  'v-sawsbuck-summer': { ...inUnova({ ...OUT_OF_WINTER, when: 'en été' }), xy: NOWHERE },
+  'v-sawsbuck-autumn': { ...inUnova({ ...OUT_OF_WINTER, when: 'en automne' }), xy: NOWHERE },
+  'v-sawsbuck-winter': { ...inUnova({ chance: 30, when: 'en hiver' }), xy: NOWHERE },
   ...same('vivillon', PATTERNS, { xy: EVERYWHERE, za: null }),
   'v-vivillon-garden': { xy: EVERYWHERE },
   'v-vivillon-fancy': { xy: null, usum: null, za: null },
-  ...same('flabebe', ['orange', 'white'], { xy: EVERYWHERE, usum: CALLED }),
-  'v-flabebe-yellow': { xy: EVERYWHERE, usum: EVERYWHERE }, 'v-flabebe-blue': { xy: { only: ['Route 7'] }, usum: NOWHERE },
+  // Flabébé : dans les fleurs de sa couleur ; les rares Orange et Blanc partout.
+  'v-flabebe-orange': { xy: { chance: 4 }, usum: CALLED }, 'v-flabebe-white': { xy: { chance: 1 }, usum: CALLED },
+  'v-flabebe-yellow': { xy: { exceptModes: ['walk', 'red-flowers', 'purple-flowers'], chance: 30 }, usum: EVERYWHERE },
+  'v-flabebe-blue': { xy: { exceptModes: ['walk', 'red-flowers', 'yellow-flowers'], chance: 30 }, usum: NOWHERE },
   ...same('floette', ['orange', 'white'], { xy: NOWHERE, usum: CALLED }),
   'v-floette-yellow': { xy: EVERYWHERE, usum: NOWHERE }, 'v-floette-blue': { xy: EVERYWHERE, usum: { only: ['Jardin de Poni'] } },
   // Pitrouille et Banshitrouye : au Safari des Amis et dans la plupart des raids, toujours la taille moyenne.
-  ...same('pumpkaboo', SIZES, { xy: { only: ['Route 16'] }, swsh: { only: ['Route 4', 'Miroir du Géant', 'Plateau de Kickenham', 'Bois de Clairjour'] } }),
+  'v-pumpkaboo-small': {
+    xy: { only: ['Route 16'], chance: 20 },
+    swsh: { only: SIZED_PUMPKINS, chance: { 'Route 4': 5, 'Miroir du Géant': 10, 'Plateau de Kickenham': 10 } }
+  },
+  'v-pumpkaboo-large': { xy: { only: ['Route 16'], chance: 10 }, swsh: { only: SIZED_PUMPKINS, chance: 5 } },
+  'v-pumpkaboo-super': { xy: { only: ['Route 16'], chance: 1 }, swsh: { only: SIZED_PUMPKINS, chance: 1, when: '' } },
   ...same('gourgeist', SIZES, { swsh: { only: ['Plage de l\'Épreuve', 'Caverne Pugnacité', 'Mer Align\'Îlots'] } }),
   'v-oricorio-pom-pom': oricorio('Jardin de Mele-Mele'), 'v-oricorio-pau': oricorio('Route 6'), 'v-oricorio-sensu': oricorio('Jardin de Poni'),
   // Rocabot Tempo Perso et Lougaroc Crépusculaire : inconnus de Soleil / Lune, offerts ou nés d'un œuf ensuite, en raid dans Épée / Bouclier.
@@ -96,15 +131,19 @@ export const VARIANT_PLACES = {
   'v-lycanroc-midnight': { sm: EVERYWHERE, usum: EVERYWHERE, swsh: { version: { 'max-raid': 1 }, both: [TRIAL_ROAD] } },
   ...same('minior', [...CORES, ...CORES.slice(1).map(c => `${c}-meteor`)], { sm: EVERYWHERE, usum: EVERYWHERE }),
   'v-toxtricity-low-key': { swsh: { version: 1, only: ['Plaine Granfroy', 'Repos du Géant', 'Mer Banquise', 'Croisée Trois-Voies', 'Lac Poké Ball'] } },
-  'v-sinistea-antique': { swsh: { only: ['Forêt de Lumirinth', ...OLD_TEA] } },
+  'v-sinistea-antique': { swsh: { only: ['Forêt de Lumirinth', ...OLD_TEA], chance: 1, when: '' } },
   'v-polteageist-antique': { swsh: { only: OLD_TEA, exceptModes: ['wanderer'] } },
   // Charmilly : les raids n'ont que « Lait Vanille, Sucre Fraise », la fiche de l'espèce ; l'évolution de Crèmy donne les autres.
   ...same('alcremie', CREAMS.flatMap(c => SWEETS.map(s => `${c}-${s}-sweet`)).slice(1), { swsh: NOWHERE, sv: NOWHERE }),
   // Formes distribuées ou offertes une seule fois, jamais shiny : elles n'ont pas les lieux de leur espèce.
   'v-pichu-spiky-eared': Object.fromEntries(['za', 'sv', 'pla', 'bdsp', 'swsh', 'usum', 'sm', 'oras', 'xy', 'dpp', 'rse', 'frlg', 'gsc'].map(g => [g, null])),
   'v-greninja-battle-bond': { za: NOWHERE, usum: NOWHERE, xy: null }, 'v-vivillon-poke-ball': { xy: NOWHERE },
-  'v-floette-eternal': { sv: null, usum: null, xy: null }, 'v-magearna-original': { usum: null, sm: null }, 'v-ursaluna-bloodmoon': { pla: null }
+  'v-floette-eternal': { sv: null, usum: null, xy: null }, 'v-magearna-original': { usum: null, sm: null }, 'v-ursaluna-bloodmoon': { pla: null },
+  'v-gimmighoul-roaming': { za: null }
 };
+
+/** Espèce dont la fiche n'a que les lieux d'une version (VARIANT_PLACES) → la forme que l'autre version a à sa place. */
+export const OTHER_VERSION_FORM = { 550: 'v-basculin-blue-striped', 678: '678-f', 876: '876-f' };
 
 /** Espèces dont la forme se change après la capture (objet, attaque, coupe, nectar…) : on chasse l'espèce. D'après PKHeX (FormInfo). */
 export const CHANGES_FORM = new Set([412, 479, 483, 484, 487, 492, 493, 641, 642, 645, 646, 647, 649, 676, 718, 720, 741, 773, 800, 898, 905, 1017]);

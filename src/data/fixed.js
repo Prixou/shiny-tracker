@@ -1,10 +1,27 @@
 // Rencontres uniques et cadeaux à part : jamais shiny (ou à l'ID d'un autre Dresseur), shiny à coup sûr, ou réservés à un objet.
 // D'après les tables de PKHeX. Les espèces toujours bloquées dans un jeu sont dans games.js (GAME_LOCKS).
 
-/** Rubis / Saphir / Émeraude : Mew, Lugia, Ho-Oh, Latias et Latios de l'Île du Sud, Deoxys. Il fallait un ticket, distribué à l'époque. */
-const OLD_TICKETS = ['151', '249', '250', '380', '381', '386'];
-/** Rencontre possible en shiny, mais au bout d'un ticket qui n'est plus distribué. @param {string} gameId @param {string} mode @param {string} key */
-export const needsOldTicket = (gameId, mode, key) => gameId === 'rse' && mode === 'static' && OLD_TICKETS.includes(key);
+/**
+ * Rencontres au bout d'un cadeau distribué à l'époque seulement : le shiny y était possible au taux normal, mais plus
+ * personne ne peut y aller sans l'avoir gardé. Jeu → ce qu'il faut, et pour quels Pokémon.
+ * @type {Record<string, { gift: string, keys: string[] }>}
+ */
+const OLD_GIFTS = {
+  // Mew, Lugia, Ho-Oh, Latias et Latios de l'Île du Sud, Deoxys.
+  rse: { gift: 'ticket', keys: ['151', '249', '250', '380', '381', '386'] },
+  // Ruines Sinjoh : Dialga, Palkia ou Giratina, offert à qui vient avec un Arceus d'évènement.
+  hgss: { gift: 'Arceus d\'évènement', keys: ['483', '484', '487'] },
+  // Platine : Carte Membre (Darkrai) et Lettre Chen (Shaymin).
+  dpp: { gift: 'objet', keys: ['491', '492'] }
+};
+/**
+ * Ce qu'il faut pour cette rencontre, et qui n'est plus distribué (null : rien de tel).
+ * @param {string} gameId
+ * @param {string} mode
+ * @param {string} key
+ * @returns {string | null}
+ */
+export const oldGift = (gameId, mode, key) => (mode === 'static' && OLD_GIFTS[gameId]?.keys.includes(key) ? OLD_GIFTS[gameId].gift : null);
 
 /**
  * Lignes à ne jamais chasser, alors que l'espèce se trouve autrement dans le jeu : jeu → mode de rencontre → clés
@@ -14,8 +31,7 @@ export const needsOldTicket = (gameId, mode, key) => gameId === 'rse' && mode ==
 const NEVER_SHINY = {
   // Piafabec et Caratroc : offerts par un autre Dresseur, à son nom et à son ID.
   gsc: { gift: ['21', '213'] },
-  hgss: { gift: ['21', '213'], static: ['483', '484', '487'] },
-  rse: { static: OLD_TICKETS },
+  hgss: { gift: ['21', '213'] },
   bw: { gift: ['570'], static: ['571'] },
   b2w2: { gift: ['133', '570', '585'] },
   xy: { static: ['143'], gift: ['448'] },
@@ -30,7 +46,7 @@ const NEVER_SHINY = {
 };
 
 /**
- * Cette rencontre est-elle toujours non shiny ?
+ * Cette rencontre est-elle à ne jamais chasser : toujours non shiny, ou hors d'atteinte aujourd'hui (`oldGift`) ?
  * @param {string} gameId
  * @param {string} mode
  * @param {string} key
@@ -38,7 +54,7 @@ const NEVER_SHINY = {
  */
 export const neverShiny = (gameId, mode, key) => {
   const keys = NEVER_SHINY[gameId]?.[mode];
-  return keys === '*' || !!keys?.includes(key);
+  return keys === '*' || !!keys?.includes(key) || !!oldGift(gameId, mode, key);
 };
 
 /**

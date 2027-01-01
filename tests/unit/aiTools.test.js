@@ -72,6 +72,16 @@ describe('outils de l\'assistant', () => {
     expect(out.resultats[0]).toMatchObject({ cle: '25', shiny_capture: true, exemplaires: 2 });
   });
 
+  it('chercher_pokemon : la fiche de base dit sa forme, et les autres fiches de l\'espèce sont citées', async () => {
+    const search = async nom => (await call('chercher_pokemon', { nom })).out;
+    const flabebe = await search('Flabébé');
+    expect(flabebe.resultats.map(r => [r.cle, r.forme])).toEqual([['669', 'Fleur Rouge']]);
+    expect(flabebe.autres_formes).toBe('v-flabebe-blue (Flabébé Bleu), v-flabebe-orange (Flabébé Orange), v-flabebe-white (Flabébé Blanc), v-flabebe-yellow (Flabébé Jaune)');
+    expect((await search('Zarbi')).autres_formes).toMatch(/^v-unown-\S+ \(Zarbi .\).* et 21 autres$/);
+    // Une seule fiche, ou plusieurs espèces trouvées : rien à citer.
+    for (const nom of ['Ponchiot', 'nidoran']) expect((await search(nom)).autres_formes, nom).toBeUndefined();
+  });
+
   it('meilleures_options limite aux jeux possédés et indique le transfert HOME', async () => {
     const s = store({ settings: { charm: true, myGames: ['xy', 'sv'], charmGames: {} } });
     const { out } = await call('meilleures_options', { pokemon: 'Évoli' }, s);
@@ -299,7 +309,11 @@ describe('outils de l\'assistant', () => {
       ['Lucario', 'usum', 'radar', /n'existe pas dans USUL/],
       ['Ponchiot', 'xy', 'chasse au trésor', /Méthode inconnue.*friend_safari/],
       ['Artikodin', 'swsh', 'œufs', /ne se reproduit pas/],
-      ['Métamorph', 'Violet', 'masuda', /Métamorph ne se reproduit pas/]
+      ['Métamorph', 'Violet', 'masuda', /Métamorph ne se reproduit pas/],
+      // Cadeau jamais shiny, ticket de l'époque : la raison de « Nouvelle chasse », puis la vraie chasse.
+      ['Pikachu', 'swsh', 'Soft Reset', /dans EB, Pikachu n'est jamais shiny en cadeau.*Possible : swsh · masuda/],
+      ['Deoxys', 'rse', 'reset', /dans RSE, Deoxys demande un ticket qui n'est plus distribué\. Possible : frlg · reset/],
+      ['Darkrai', 'dpp', '', /^Dans DPPt, Darkrai demande un objet qui n'est plus distribué\. Possible : bdsp · reset/]
     ])('%s en %s, « %s » : refusé', async (pokemon, jeu, methode, message) => {
       await expect(call('proposer_chasse', { pokemon, jeu, methode })).rejects.toThrow(message);
     });
@@ -316,7 +330,7 @@ describe('outils de l\'assistant', () => {
     });
 
     it('méthode que l\'app ne peut pas vérifier : acceptée, mais signalée au modèle et sur la carte', async () => {
-      const { out, actions } = await call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'swsh', methode: 'Soft Reset' });
+      const { out, actions } = await call('proposer_chasse', { pokemon: 'Minidraco', jeu: 'swsh', methode: 'Soft Reset' });
       expect(out.confirmee).toBe(false);
       expect(out.a_savoir).toMatch(/pas confirmée/);
       expect(actions[0].confirmed).toBe(false);
@@ -384,6 +398,17 @@ describe('outils de l\'assistant', () => {
       expect((await call('meilleures_options', { pokemon: 'v-rotom-wash' })).out.a_savoir).toMatch(/^Sa forme se change après la capture/);
       // Bargantua Bleu : ses propres lieux sont connus, rien à prévenir.
       expect((await call('meilleures_options', { pokemon: 'v-basculin-blue-striped' })).out.a_savoir).toBeUndefined();
+    });
+
+    it('forme tirée au hasard à la rencontre : le taux du jeu, et la part des individus qui conviennent', async () => {
+      const letter = (await call('meilleures_options', { pokemon: 'v-unown-b' })).out.options;
+      expect(letter[0]).toMatchObject({ jeu_id: 'pla', methode_id: 'pla_mmo', remarque: expect.stringContaining('parmi les 28') });
+      expect(letter.map(o => o.remarque).every(x => /lettre/.test(x))).toBe(true);
+      expect((await call('proposer_chasse', { pokemon: 'v-unown-b', jeu: 'pla' })).out.remarque).toBe(letter[0].remarque);
+      // Météno d'une couleur : l'œuf du bon parent d'abord ; la rencontre sauvage, citée en une ligne, dit sa part.
+      const [core] = (await call('meilleures_options', { pokemon: 'v-minior-blue' })).out.options;
+      expect(core).toMatchObject({ jeu_id: 'sv', methode_id: 'masuda', remarque: 'Prends un parent de cette forme.' });
+      expect(core.autres_methodes).toEqual([expect.stringMatching(/ \(1\/\d+, un shiny sur 7 convient\)$/)]);
     });
 
     it('œufs sans Masuda : possibles pour tout Pokémon qui se reproduit', async () => {

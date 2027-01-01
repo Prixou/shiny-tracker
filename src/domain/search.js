@@ -1,5 +1,6 @@
 // Recherche d'un Pokémon par son nom ou son numéro : une seule règle pour le Pokédex, le Journal et le choix d'un Pokémon.
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { BASE_FORMS, FORM_WORDS, fullName } from '../data/formNames.js';
 import { getPokemon } from '../data/pokedex.js';
 import { normalize } from '../lib/text.js';
 
@@ -12,34 +13,49 @@ const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
   [/\bpaldea\b/, 'paldean'],
   [/\bgmax\b/, 'gigantamax'],
   [/♀/, '♀ femelle female'],
-  [/♂/, MALE]
+  [/♂/, MALE],
+  // Accord du nom officiel : « Flabébé Bleu » a la Fleur Bleue, « Giratina Originel » est la Forme Originelle.
+  [/\bbleu\b/, 'bleue'],
+  [/\bblanc\b/, 'blanche'],
+  [/\boriginel\b/, 'originelle'],
+  [/\beternel\b/, 'eternelle'],
+  [/\balternative\b/, 'alternatif']
 ]);
 
-// La forme de base n'a pas de nom de forme : « Zarbi » est la lettre A, « Flabébé » a une fleur rouge.
-const BASE_FORMS = /** @type {Record<string, string>} */ ({
-  201: 'a', 386: 'normale', 412: 'plante', 413: 'plante', 422: 'occident', 423: 'occident', 493: 'normal', 550: 'rouge', 585: 'printemps',
-  586: 'printemps', 666: 'floraison', 669: 'rouge', 670: 'rouge', 671: 'rouge', 741: 'flamenco', 745: 'diurne', 773: 'normal', 931: 'vert'
-});
-
-/** @type {WeakMap<Pokemon, string>} */
-const texts = new WeakMap();
+/**
+ * Mots d'un Pokémon, sans accents ni majuscules.
+ * @typedef {object} Wording
+ * @property {string} text Noms, numéro et mots équivalents, entre deux espaces.
+ * @property {string} look Mots de sa forme que sa fiche n'affiche pas (« rouge » pour Flabébé), entre deux espaces.
+ * @property {string[]} kinds Mots qui ne disent pas laquelle des formes : « forme », « motif », « fleur »…
+ * @property {string[]} names Noms entiers : anglais, français, puis français avec la forme de base (« Salarsen Forme Aigüe »).
+ */
+/** @type {WeakMap<Pokemon, Wording>} */
+const wordings = new WeakMap();
 
 /**
- * Texte où chercher un Pokémon : noms français et anglais, numéro et mots équivalents.
  * @param {Pokemon} p
- * @returns {string}
+ * @returns {Wording}
  */
-function searchableText(p) {
-  let text = texts.get(p);
-  if (text === undefined) {
-    const words = OTHER_WORDS.filter(([when]) => when.test(p.search)).map(([, w]) => w);
+function wordingOf(p) {
+  let known = wordings.get(p);
+  if (!known) {
+    // « Motif Rouge » : chaque forme de l'espèce a un motif, mais seule celle de base est rouge.
+    const [first, ...rest] = normalize(BASE_FORMS[p.baseId]).split(' ');
+    const kinds = ['forme', FORM_WORDS[p.baseId] ?? (rest.length ? first : '')];
+    const look = normalize(BASE_FORMS[p.key]).split(' ').filter(w => !kinds.includes(w)).join(' ');
+    const words = OTHER_WORDS.filter(([when]) => when.test(`${p.search} ${look}`)).map(([, w]) => w);
     // Quand la femelle a sa fiche, celle de l'espèce est la fiche du mâle.
     if (getPokemon(`${p.key}-f`)) words.push(MALE);
-    if (BASE_FORMS[p.key]) words.push(BASE_FORMS[p.key]);
-    text = [p.search, ...words].join(' ');
-    texts.set(p, text);
+    known = {
+      text: ` ${[p.search, ...words].join(' ')} `,
+      look: ` ${look} `,
+      kinds,
+      names: [p.enName, p.name, fullName(p)].map(normalize)
+    };
+    wordings.set(p, known);
   }
-  return text;
+  return known;
 }
 
 // « #25 », « n° 25 » et « 0025 » désignent un seul numéro ; « 25 » trouve aussi 125 ou 250, comme un morceau de nom.
@@ -66,11 +82,16 @@ export function pokemonSearch(query = '') {
   // Parmi plusieurs mots, un mot d'une ou deux lettres (« zarbi b », « ho oh ») doit commencer un mot : ailleurs, il se
   // trouverait presque partout. « male » aussi, sinon « female » le contient.
   const several = words.length + numbers.length > 1;
-  const parts = words.map(w => ((several && w.length < 3) || w === 'male' ? ` ${w}` : w));
+  const parts = words.map(w => ({ w, part: (several && w.length < 3) || w === 'male' ? ` ${w}` : w }));
   return (p, ...extra) => {
     const own = extra.map(normalize).join(' ');
-    const text = ` ${searchableText(p)} ${own}`;
-    return numbers.every(n => p.id === n.id || (!!n.text && own.includes(n.text))) && parts.every(w => text.includes(w));
+    const { text, look, kinds } = wordingOf(p);
+    // Un mot que la fiche n'affiche pas se tape depuis son début : « trèf » n'est pas « contrefaçon ».
+    const missing = parts.filter(({ w, part }) => !`${text}${own}`.includes(part) && !look.includes(` ${w}`));
+    // « Flabébé fleur bleue » : « fleur » ne compte que si un autre mot, en entier, désigne déjà ce Pokémon.
+    return numbers.every(n => p.id === n.id || (!!n.text && own.includes(n.text)))
+      && missing.every(({ w }) => w.length > 2 && kinds.some(k => k.startsWith(w)))
+      && (!missing.length || words.some(w => w.length > 2 && `${text}${look}`.includes(` ${w} `)));
   };
 }
 
@@ -89,8 +110,10 @@ export function searchPokemon(list, query) {
   const hasWords = name => { const words = name.split(' '); return typed.every(w => words.includes(w)); };
   /** @param {Pokemon} p */
   const rank = p => {
-    const names = [normalize(p.name), normalize(p.enName)];
-    return names.includes(q) ? 0 : names[0].startsWith(q) ? 1 : names[1].startsWith(q) ? 2 : names.some(hasWords) ? 3 : 4;
+    // Un mot seul (« rouge ») : les fiches qui l'affichent passent avant la forme de base, qui ne le dit pas.
+    const names = wordingOf(p).names.slice(0, typed.length > 1 ? undefined : 2);
+    const [english, ...french] = names;
+    return q === french[0] || q === english ? 0 : french.some(n => n.startsWith(q)) ? 1 : english.startsWith(q) ? 2 : names.some(hasWords) ? 3 : 4;
   };
   return list.filter(p => matches(p))
     .map(p => ({ p, rank: rank(p) }))
@@ -126,7 +149,7 @@ const typosIn = name => (name.length > 5 ? 2 : name.length > 2 ? 1 : 0);
 export function closestNames(list, query) {
   const q = normalize(query);
   const close = list
-    .map(p => ({ p, gap: Math.min(distance(q, normalize(p.name)), distance(q, normalize(p.enName))) }))
+    .map(p => ({ p, gap: Math.min(...wordingOf(p).names.map(n => distance(q, n))) }))
     .filter(c => c.gap <= typosIn(q))
     .sort((a, b) => a.gap - b.gap);
   return close.filter((c, i) => close.findIndex(o => o.p.id === c.p.id) === i).slice(0, 3).map(c => c.p);

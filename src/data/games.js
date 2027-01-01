@@ -162,8 +162,9 @@ const GAME_LOCKS = {
   b2w2: { ids: [641, 642, 643, 644, 645] },
   bw: { ids: [643, 644] },
   hgss: { mythicals: [489] },
-  dpp: { mythicals: [489] },
-  // Deoxys : Ticketaurora, offert dans la version Switch. Dans Émeraude, Mew et lui demandaient un ticket de l'époque (fixed.js).
+  // Darkrai et Shaymin dans Platine, Mew et Deoxys dans Émeraude : il fallait un cadeau de l'époque (`oldGift`, fixed.js).
+  dpp: { mythicals: [489, 491, 492] },
+  // Deoxys : Ticketaurora, offert dans la version Switch.
   frlg: { mythicals: [386] },
   rse: { mythicals: [151, 386] },
   // Celebi : Cristal de la Console virtuelle.

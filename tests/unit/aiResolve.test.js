@@ -18,6 +18,11 @@ describe('assistant : Pokémon nommé', () => {
   ])('« %s »', (name, key) => expect(resolveOne(name).key).toBe(key));
 
   it.each([
+    ['Salarsen Forme Aigüe', '849'], ['shifours style poing final', '892'], ['Nigirigon Forme Courbée', '978'], ['Flabébé Fleur Bleue', 'v-flabebe-blue'],
+    ['Flabébé Fleur Rouge', '669'], ['Lougaroc Forme Diurne', '745'], ['Prismillon Motif Floraison', '666'], ['Arceus type Feu', 'v-arceus-fire']
+  ])('nom officiel « %s »', (name, key) => expect(resolveOne(name).key).toBe(key));
+
+  it.each([
     ['Pikachu', 'f', '25-f'], ['#25', 'f', '25-f'], ['25-f', 'f', '25-f'], ['25-f', 'm', '25'], ['Pikachu femelle', undefined, '25-f'], ['Pikachu', 'm', '25'],
     ['Nidoran', 'f', '29'], ['Nidoran', 'm', '32'], ['Nidoran mâle', 'm', '32'], ['Gardevoir', 'f', '282'], ['Zarbi', 'f', '201'], ['Farfuret de Hisui', 'f', '215-hisui']
   ])('« %s », sexe %s : la bonne fiche', (name, sex, key) => expect(resolveWithSex(name, sex).p.key).toBe(key));
@@ -26,7 +31,13 @@ describe('assistant : Pokémon nommé', () => {
     expect(() => resolveOne('Tauros de Paldea')).toThrow(/Pokémon à préciser : « Tauros de Paldea » peut être 128-paldea-aqua \(.+\), 128-paldea-blaze \(.+\), 128-paldea-combat \(.+\)\./);
     expect(() => resolveOne('Nidoran')).toThrow('29 (Nidoran♀), 32 (Nidoran♂)');
     expect(() => resolveOne('Méga-Dracaufeu')).toThrow('v-charizard-mega-x (Méga-Dracaufeu X), v-charizard-mega-y (Méga-Dracaufeu Y)');
-    expect(() => resolveOne('Charmilly Fraise')).toThrow(/peut être (v-alcremie-[\w-]+ \([^)]+\), ){5}v-alcremie-[\w-]+ \([^)]+\) et \d+ autres\./);
+    // La forme de base y a son nom officiel : « Charmilly » seul n'expliquerait pas pourquoi elle convient.
+    expect(() => resolveOne('Charmilly Fraise')).toThrow(/peut être 869 \(Charmilly Lait Vanille Fraise en Sucre\), (v-alcremie-[\w-]+ \([^)]+\), ){4}v-alcremie-[\w-]+ \([^)]+\) et \d+ autres\./);
+  });
+
+  it('seules ses Méga-Évolutions ou sa Gigamax répondent aussi : c\'est le Pokémon lui-même, sauf si on les nomme', () => {
+    for (const [query, key] of [['nigirigon courbé', '978'], ['salarsen aigüe', '849'], ['dracauf', '6']]) expect(resolveOne(query).key, query).toBe(key);
+    expect(() => resolveOne('méga dracaufeu')).toThrow(/à préciser.*Méga-Dracaufeu X.*Méga-Dracaufeu Y/);
   });
 
   it('aucun Pokémon', () => {

@@ -31,6 +31,22 @@ test('Femelle : la fiche dit combien de shiny en sont, et la chasse le rappelle 
   await expect(page.getByText('Un shiny sur 8 est une femelle.')).toBeVisible();
 });
 
+test('Forme tirée au hasard : la fiche, « Nouvelle chasse » et la chasse disent combien de shiny l\'ont', async ({ page }) => {
+  const section = best(await openSheet(page, 'Zarbi B'));
+  await expect(section).toContainText('La lettre est tirée au hasard parmi les 28.');
+  await section.getByRole('button', { name: 'Chasser avec ces réglages' }).first().click();
+  const hunt = page.getByRole('dialog', { name: 'Nouvelle chasse' });
+  await expect(hunt.getByText('Un shiny sur 28 a cette forme.')).toBeVisible();
+  // Autre jeu, autre tirage.
+  const brilliant = hunt.getByRole('region', { name: 'Meilleures options' }).getByRole('button', { name: /Diamant Étincelant/ });
+  await expect(brilliant).toContainText('un shiny sur 20 convient');
+  await brilliant.click();
+  await expect(hunt.getByText('Un shiny sur 20 a cette forme.')).toBeVisible();
+  await hunt.getByRole('button', { name: 'Lancer la chasse' }).click();
+  await expect(page.getByRole('heading', { name: 'Zarbi B' })).toBeVisible();
+  await expect(page.locator('main').getByText('Un shiny sur 20 a cette forme.')).toBeVisible();
+});
+
 test('Fiche : lieux repliés, autres méthodes du jeu et condition à connaître', async ({ page, seed }) => {
   await seed({ settings: { myGames: ['usum'] } });
   const section = best(await openSheet(page, 'Évoli'));

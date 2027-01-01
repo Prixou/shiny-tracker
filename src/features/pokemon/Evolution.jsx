@@ -1,19 +1,24 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, TrendingUp } from 'lucide-react';
-import { useActions, useCatchesByKey } from '../../state/StoreProvider.jsx';
+import { ChevronDown, ChevronRight, Star, TrendingUp } from 'lucide-react';
+import { useActions, useAppState, useCatchesByKey } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
+import { fullName } from '../../data/formNames.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { evolutionsOf } from '../../domain/family.js';
 import { spareFor } from '../../domain/spares.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite } from '../../ui/index.js';
 
-/** « Il a évolué » : l'exemplaire passe à son évolution (à choisir quand il y en a plusieurs), dont la fiche s'ouvre. */
+/** « Prismillon Motif Floraison » quand d'autres motifs sont au choix, sinon le nom de la fiche. */
+const nameAmong = (p, choices) => (choices.some(q => q !== p && q.baseId === p.baseId) ? fullName(p) : p.name);
+
+/** « Il a évolué » : l'exemplaire passe à son évolution (à choisir quand il y en a plusieurs, objectifs d'abord), dont la fiche s'ouvre. */
 export function EvolveCopy({ copy }) {
   const { evolveCatch } = useActions();
   const { openPokemon } = useNav();
+  const wishlist = useAppState(s => s.wishlist);
   const [open, setOpen] = useState(false);
-  const next = evolutionsOf(getPokemon(copy.key));
+  const next = evolutionsOf(getPokemon(copy.key), copy.gender).sort((a, b) => Number(!!wishlist[b.key]) - Number(!!wishlist[a.key]));
   if (!next.length) return null;
   const evolve = p => {
     evolveCatch(copy.id, p.key);
@@ -31,9 +36,10 @@ export function EvolveCopy({ copy }) {
       {open && (
         <div className="grid grid-cols-3 gap-2">
           {next.map(p => (
-            <button key={p.key} onClick={() => evolve(p)} aria-label={`Il a évolué en ${p.name}`} className="flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-900 border border-slate-800 active:bg-slate-800">
+            <button key={p.key} onClick={() => evolve(p)} aria-label={`Il a évolué en ${nameAmong(p, next)}${wishlist[p.key] ? ' (objectif)' : ''}`} className="relative flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-900 border border-slate-800 active:bg-slate-800">
+              {wishlist[p.key] && <Star className="absolute top-1.5 right-1.5 w-4 h-4 text-amber-400 fill-amber-400" />}
               <Sprite pokemon={p} className="w-14 h-14" alt="" />
-              <span className="w-full text-[11px] font-bold text-slate-300 text-center leading-tight line-clamp-2">{p.name}</span>
+              <span className="w-full text-[11px] font-bold text-slate-300 text-center leading-tight break-words">{nameAmong(p, next)}</span>
             </button>
           ))}
         </div>

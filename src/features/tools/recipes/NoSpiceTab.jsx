@@ -4,7 +4,7 @@ import { ENCOUNTER_SANDWICHES, EGG_SANDWICHES } from '../../../data/sandwiches.j
 import { hasCharm } from '../../../domain/settings.js';
 import { TypeBadge } from '../../../ui/index.js';
 import { outbreakOdds } from '../../../domain/recipes.js';
-import { Ingredients, Powers, RecipeName, SourceBadge, charmNote, matches } from './parts.jsx';
+import { Ingredients, NoRecipe, Powers, RecipeName, SourceBadge, charmNote, matches } from './parts.jsx';
 
 /** Une recette (du jeu, ou libre) avec sa provenance. */
 function Recipe({ recipe, target }) {
@@ -38,6 +38,7 @@ export default function NoSpiceTab({ query }) {
           validée sur 147 sandwichs réels, avec le même résultat si un morceau ou le pain tombe.
         </p>
       </div>
+      {!list.length && <NoRecipe />}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {list.map(e => (
           <article key={e.type} className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3" aria-label={`Rencontre ${TYPE_BY_ID[e.type].name}`}>

@@ -89,6 +89,27 @@ test('Choix du Pokémon : un nom mal écrit trouve quand même, et le lecteur d\
   await expect(sheet(page).getByText('Lokhlass', { exact: true })).toBeFocused();
 });
 
+test('Un shiny sur 100 seulement est le bon : dit sur la fiche, à la préparation et pendant la chasse', async ({ page, seed }) => {
+  await seed({ settings: { defaultGame: 'sv', myGames: ['sv'] } });
+  await page.goto('/');
+  await page.getByLabel('Rechercher un Pokémon').fill('Famignol');
+  await page.getByRole('button', { name: /^Famignol, / }).first().click();
+  await page.getByRole('dialog', { name: 'Famignol', exact: true }).getByRole('button', { name: 'Famignol Famille de Trois' }).click();
+  const three = page.getByRole('dialog', { name: 'Famignol Famille de Trois' });
+  await three.getByRole('button', { name: /autres? méthodes? dans ce jeu/ }).first().click();
+  await three.getByRole('button', { name: /^Méthode Masuda.*un shiny sur 100 convient/ }).click();
+
+  const only = /Un Compagnol sur 100 seulement devient une Famille de Trois/;
+  await expect(method(page)).toHaveValue('masuda');
+  await expect(sheet(page).getByText(only)).toBeVisible();
+  // Le raid, lui, montre déjà la bonne forme.
+  await method(page).selectOption('raid');
+  await expect(sheet(page).getByText(only)).toHaveCount(0);
+  await method(page).selectOption('masuda');
+  await sheet(page).getByRole('button', { name: 'Lancer la chasse' }).click();
+  await expect(page.locator('main').getByText(only)).toBeVisible();
+});
+
 test('« Changer de Pokémon » puis Retour : le choix précédent est intact', async ({ page }) => {
   await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
   await pick(page, 'Évoli');

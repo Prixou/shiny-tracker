@@ -242,7 +242,11 @@ describe('femelle à l\'apparence différente', () => {
     expect(option('133', 'xy').share).toBeUndefined();
     // Celles qui ne sont pas à une sur deux, d'après le Pokédex de PokéAPI (les autres sont des moitiés).
     const uneven = POKEDEX.filter(p => p.variantKind === 'gender' && all(p.key).some(o => o.share && o.share !== 2)).map(p => p.id);
-    expect(uneven).toEqual([3, 64, 65, 133, 154, 255, 256, 257, 369, 415, 668]);
+    // Charmillon et Papinox aussi : une moitié de femelles, mais un Chenipotte sur deux seulement devient l'un, et l'autre moitié l'autre.
+    expect(uneven).toEqual([3, 64, 65, 133, 154, 255, 256, 257, 267, 269, 369, 415, 668]);
+    expect(only('267-f', 'swsh', 'masuda') || only('267-f', 'bdsp', 'masuda')).toMatchObject({
+      share: 4, note: expect.stringMatching(/Un Chenipotte sur 2 devient Armulys.: c'est fixé d'avance\. Il faut aussi que ce soit une femelle \(1 sur 2\)\.$/)
+    });
   });
 
   it('genre imposé par le jeu : la bonne version, et rien à partager', () => {

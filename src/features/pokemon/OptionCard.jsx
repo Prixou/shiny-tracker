@@ -4,6 +4,7 @@ import { GAME_BY_ID } from '../../data/games.js';
 import { charmAvailable } from '../../data/odds.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { actionOdds, perAction } from '../../domain/bestOptions.js';
+import { shareText } from '../../domain/shares.js';
 import { fmtOdds } from '../../lib/format.js';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -41,11 +42,14 @@ export function OptionOdds({ option, className = '' }) {
   );
 }
 
+/** Sur une ligne, sans sa remarque : « Méthode Masuda · un shiny sur 100 convient » */
+export const describeInLine = o => [describeOption(o), shareText(o.share)].filter(Boolean).join(' · ');
+
 /** Option sur une ligne (autre méthode, jeu non possédé, Pokémon GO) : un appui prépare la chasse. */
 export function OptionRow({ option, onHunt, title = null }) {
   return (
     <button onClick={() => onHunt(option)} className="w-full flex items-center justify-between gap-3 px-3 py-2 min-h-11 rounded-2xl bg-slate-900 border border-slate-800 text-left active:bg-slate-800">
-      <span className="text-xs text-slate-300 min-w-0">{title && <strong className="text-slate-100">{title} · </strong>}{describeOption(option)}</span>
+      <span className="text-xs text-slate-300 min-w-0">{title && <strong className="text-slate-100">{title} · </strong>}{describeInLine(option)}</span>
       <OptionOdds option={option} className="text-sm text-slate-200" />
     </button>
   );

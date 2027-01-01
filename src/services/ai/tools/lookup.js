@@ -1,5 +1,6 @@
 // Recherche et descriptions partagées par les outils de l'assistant.
 /** @import { Pokemon } from '../../../data/pokedex.js' */
+import { BASE_FORMS, fullName } from '../../../data/formNames.js';
 import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID, unitOf } from '../../../data/methods.js';
@@ -25,7 +26,8 @@ export function splitSex(query) {
 }
 
 /**
- * Pokémon désignés par leur clé, leur numéro (l'espèce d'abord) ou leur nom exact, français ou anglais.
+ * Pokémon désignés par leur clé, leur numéro (l'espèce d'abord) ou leur nom exact : français, anglais, ou officiel pour une
+ * forme de base (« Salarsen Forme Aigüe »).
  * @param {string} q
  * @param {Pokemon[]} pool
  * @returns {Pokemon[]}
@@ -39,7 +41,8 @@ function named(q, pool) {
   // « Zarbi ? » et « Zarbi ! » ne se distinguent de « Zarbi » que par leur ponctuation.
   const typed = s => s.toLowerCase().replace(/\s/g, '');
   const same = found.filter(p => typed(p.name) === typed(q));
-  return same.length ? same : found;
+  if (found.length) return same.length ? same : found;
+  return pool.filter(p => normalize(fullName(p)) === n);
 }
 
 /**
@@ -53,9 +56,11 @@ function look(query, pool) {
   const exact = named(q, pool);
   if (exact.length) return { found: exact, sure: true };
   const found = searchPokemon(pool, q);
+  // Une Méga-Évolution ou une Gigamax se nomme : sans ce mot, « Nigirigon courbé » est Nigirigon.
+  const plain = found.filter(p => p.variantKind !== 'mega' && p.variantKind !== 'gmax');
   // Peu de femelles ont leur propre fiche : pour les autres, le sexe ne change pas le Pokémon.
   const { name, sex } = splitSex(q);
-  return found.length || !sex ? { found, sure: false } : look(name, pool);
+  return found.length || !sex ? { found, sure: plain.length === 1 && plain[0] === found[0] } : look(name, pool);
 }
 
 /** Retrouve un Pokémon à partir d'un nom (FR ou EN), d'un numéro ou d'une clé interne. */
@@ -63,8 +68,9 @@ export const findPokemon = (query, { all = false } = {}) => look(query, all ? PO
 
 /** Pokémon cités au plus quand un nom peut en désigner plusieurs. */
 const MAX_CITED = 6;
-/** @param {Pokemon[]} list */
-const cite = list => list.map(p => `${p.key} (${p.name})`).join(', ');
+/** « 29 (Nidoran♀), 32 (Nidoran♂) » : les premiers de la liste, puis combien il en reste. @param {Pokemon[]} list */
+export const cite = list => list.slice(0, MAX_CITED).map(p => `${p.key} (${fullName(p)})`).join(', ')
+  + (list.length > MAX_CITED ? ` et ${countOf(list.length - MAX_CITED, 'autres')}` : '');
 
 /** Que faire d'un nom que l'app ne connaît pas. @param {string} query */
 export function adviseName(query) {
@@ -81,8 +87,7 @@ export function resolveOne(query) {
   const { found, sure } = look(query, POKEDEX);
   if (!found.length) throw new Error(`Pokémon introuvable : « ${query} ». ${adviseName(query)}`);
   if (sure || found.length === 1) return found[0];
-  const others = found.length > MAX_CITED ? ` et ${countOf(found.length - MAX_CITED, 'autres')}` : '';
-  throw new Error(`Pokémon à préciser : « ${query} » peut être ${cite(found.slice(0, MAX_CITED))}${others}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
+  throw new Error(`Pokémon à préciser : « ${query} » peut être ${cite(found)}. Demande lequel à l'utilisateur s'il ne l'a pas dit.`);
 }
 
 /**
@@ -107,6 +112,7 @@ export function describePokemon(p, s) {
     cle: p.key,
     nom: p.name,
     nom_anglais: p.enName,
+    forme: BASE_FORMS[p.key],
     numero: p.id,
     types: typeNames(p.types),
     region: regionName(p.region),

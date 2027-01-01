@@ -8,6 +8,7 @@ import { isDynamic, nextTier, oddsContext } from '../../data/odds.js';
 import { huntElapsed, huntTotal } from '../../domain/hunt.js';
 import { countOf, fmtNumber } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
+import { useHeightVar } from '../../lib/hooks.js';
 import { keyboardTarget } from '../../lib/keyboard.js';
 import PhaseList from './PhaseList.jsx';
 import FoundSheet from './FoundSheet.jsx';
@@ -23,6 +24,12 @@ import IdleNotice from './IdleNotice.jsx';
 
 export const EGGS_PER_BOX = 30;
 
+/**
+ * « Shiny trouvé ! » et ses voisins, accrochés au-dessus de la barre du bas quand même un petit compteur ne leur laisse pas
+ * la place (texte agrandi, police large). Jamais en paysage, où ils cacheraient la fiche.
+ */
+const DOCKED = 'max-md:[@media(min-height:560px)]:sticky z-10 bottom-[calc(var(--nav-h)+var(--safe-bottom)+0.25rem)]';
+
 /** « 2 boîtes + 14 œufs » */
 const boxesText = n => {
   const boxes = Math.floor(n / EGGS_PER_BOX);
@@ -37,6 +44,7 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
   const guide = guideForMethod(hunt.method);
   const [sheet, setSheet] = useState(null);
   const [bump, setBump] = useState(0);
+  const above = useHeightVar('--above');
   const method = METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other;
   const dynamic = isDynamic(oddsContext(hunt));
   const unit = unitOf(hunt);
@@ -78,20 +86,23 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
 
   return (
     <div className="space-y-3">
-      <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
-      <IdleNotice hunt={hunt} />
+      <div ref={above} className="space-y-3">
+        <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
+        <IdleNotice hunt={hunt} />
+      </div>
 
-      <CountButton onCount={plus} onTakeBack={minus} hasNotice={!!hunt.idleMs} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
+      <CountButton onCount={plus} onTakeBack={minus} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
         {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">{dynamic ? 'Chaîne n°' : 'Phase'} {hunt.phases.length + 1}</span>}
-        {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, même avec un texte agrandi. */}
+        {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, avec les lignes qui l'entourent. */}
         <span key={bump} style={{ '--chars': count.length }}
-          className="text-[min(9rem,24vw,11dvh,130vw/var(--chars))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
+          className="text-[min(9rem,24vw,11dvh,130vw/var(--chars),max(3.25rem,var(--room)-5.5rem))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
         <span className="text-sm font-black uppercase tracking-wider">{dynamic ? method.chainName : unit} · toucher pour +{hunt.step}</span>
         {method.eggs && hunt.count >= EGGS_PER_BOX && <span className="text-xs font-bold">{boxesText(hunt.count)}</span>}
         {hunt.phases.length > 0 && <span className="text-xs font-bold">Total&nbsp;: {fmtNumber(total)}</span>}
       </CountButton>
 
-      <div className="grid grid-cols-4 gap-2">
+      {/* Question sur le chrono affichée : ils cacheraient le compteur, ils restent dessous. */}
+      <div className={`${hunt.idleMs ? '' : DOCKED} grid grid-cols-4 gap-2`}>
         <button onClick={minus} disabled={hunt.count <= 0} className="btn-secondary flex-col gap-0.5 min-h-16 px-1" aria-label={`Retirer ${hunt.step}`}>
           <Minus className="w-5 h-5" /><span className="text-[11px]">−{hunt.step}</span>
         </button>

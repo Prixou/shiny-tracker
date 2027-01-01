@@ -28,7 +28,7 @@ export function BarRow({ label, icon, value, total, max }) {
       <span className="w-5 flex justify-center shrink-0">{icon}</span>
       <div className="flex-1 min-w-0">
         <div className="flex justify-between text-xs mb-1">
-          <span className="font-semibold text-slate-300 truncate">{label}</span>
+          <span className="font-semibold text-slate-300 min-w-0 break-words">{label}</span>
           <span className="font-mono font-bold text-slate-200 shrink-0 ml-2">
             {value}{total ? <span className="text-slate-400">/{total}</span> : null}
           </span>

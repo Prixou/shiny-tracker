@@ -105,17 +105,20 @@ export default function DexView() {
           </button>
         </div>
 
-        <Segmented
-          size="sm"
-          value={filters.status}
-          onChange={status => setFilters({ status })}
-          options={[
-            { id: 'all', label: 'Tous' },
-            { id: 'caught', label: 'Capturés' },
-            { id: 'missing', label: 'Manquants' },
-            { id: 'wish', label: 'Objectifs', icon: <Star className="w-3.5 h-3.5" /> }
-          ]}
-        />
+        {/* Texte agrandi : l'étoile laisse sa place, les quatre onglets restent entiers. */}
+        <div className="@container">
+          <Segmented
+            size="sm"
+            value={filters.status}
+            onChange={status => setFilters({ status })}
+            options={[
+              { id: 'all', label: 'Tous' },
+              { id: 'caught', label: 'Capturés' },
+              { id: 'missing', label: 'Manquants' },
+              { id: 'wish', label: 'Objectifs', icon: <Star className="w-3.5 h-3.5 @max-[19rem]:hidden" /> }
+            ]}
+          />
+        </div>
 
         {activeChips.length > 0 && (
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">

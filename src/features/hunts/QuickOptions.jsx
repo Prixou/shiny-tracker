@@ -1,7 +1,7 @@
 import { Trophy } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { sameHuntConfig } from '../../domain/newHunt.js';
-import { OptionOdds, describeOption } from '../pokemon/OptionCard.jsx';
+import { OptionOdds, describeInLine } from '../pokemon/OptionCard.jsx';
 
 /**
  * Meilleures options du Pokémon choisi : un appui remplit le jeu, la méthode et les réglages. Celle d'une pré-évolution
@@ -24,7 +24,7 @@ export default function QuickOptions({ choices, value, onPick }) {
             <span className="w-6 text-center text-xl leading-none shrink-0" aria-hidden="true">{game?.icon}</span>
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-black text-slate-100 leading-snug">{game?.name}</span>
-              <span className="block text-xs text-slate-400 leading-snug">{describeOption(o)}</span>
+              <span className="block text-xs text-slate-400 leading-snug">{describeInLine(o)}</span>
             </span>
             <OptionOdds option={o} className="text-base text-amber-300" />
           </button>

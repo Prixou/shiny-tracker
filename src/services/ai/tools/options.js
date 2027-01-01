@@ -5,6 +5,7 @@
 import { charmAvailable } from '../../../data/odds.js';
 import { getPokemon } from '../../../data/pokedex.js';
 import { actionOdds, bestOptions, huntOptions, perAction } from '../../../domain/bestOptions.js';
+import { shareText } from '../../../domain/shares.js';
 import { formCaution } from '../../../domain/tips.js';
 import { fmtOdds } from '../../../lib/format.js';
 
@@ -54,8 +55,8 @@ export const ratesOf = o => ({
   ...(perAction(o) > 1 ? { pokemon_par_rencontre: perAction(o), taux_par_rencontre: fmtOdds(actionOdds(o)) } : {})
 });
 
-/** Le même taux que sur les écrans : « 1/512 », « 1/820 par horde ». @param {HuntOption} o */
-export const rateText = o => `${fmtOdds(actionOdds(o))}${perAction(o) > 1 ? ' par horde' : ''}`;
+/** Le même taux que sur les écrans : « 1/512 », « 1/820 par horde », « 1/512, un shiny sur 7 convient ». @param {HuntOption} o */
+export const rateText = o => [`${fmtOdds(actionOdds(o))}${perAction(o) > 1 ? ' par horde' : ''}`, shareText(o.share)].filter(Boolean).join(', ');
 
 /** Le Charme Chroma change-t-il le taux de cette chasse ? Jamais pour un Pokémon offert, par exemple. @param {OddsConfig} cfg */
 export const charmCounts = cfg => !!cfg.charm && charmAvailable(cfg.game, cfg.method, cfg.opts);

@@ -30,13 +30,19 @@ test('Carte : noms, chance, condition et version entiers, à 360 px', async ({ p
   await expect(page.getByText('Tunnel Ruinemaniac')).toBeVisible();
   expect(await cut(page.getByRole('listitem').locator('span'))).toEqual([]);
 
-  for (const [game, name] of [['usum', 'Route 1'], ['sv', 'Désert Rôtissable']]) { // « Tauros de Paldea (Flamboyante) »
+  // « Tauros de Paldea (Flamboyante) » ; puis un Pokémon dont chaque version a une forme.
+  const zones = [
+    ['usum', 'Route 1', 20, 'Nv.'], ['sv', 'Désert Rôtissable', 20, 'Flamboyante'],
+    ['swsh', 'Forêt de Lumirinth', 10, 'Épée (dans Bouclier\u00a0: Wimessir ♀)']
+  ];
+  for (const [game, name, many, text] of zones) {
     await page.getByRole('combobox', { name: 'Jeu' }).selectOption(game);
     await page.getByLabel('Rechercher une zone').fill(name);
     await page.getByRole('button', { name: new RegExp(`^${name} \\d+ ✨`) }).click();
     const lines = page.getByRole('dialog', { name }).getByRole('listitem');
     await expect(lines.first()).toBeVisible();
-    expect(await lines.count()).toBeGreaterThan(20);
+    expect(await lines.count()).toBeGreaterThan(many);
+    await expect(lines.filter({ hasText: text })).not.toHaveCount(0);
     expect(await cut(lines.locator('span'))).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);

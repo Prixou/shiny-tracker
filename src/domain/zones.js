@@ -2,13 +2,15 @@
 /** @import { Catch, EncounterData, OddsConfig } from './types.js' */
 /** @import { Settings } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+/** @import { Place } from './places.js' */
 import { getPokemon } from '../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { encounterMethodName } from '../data/encounterMethods.js';
+import { OTHER_VERSION_FORM } from '../data/variantPlaces.js';
 import { collator, normalize } from '../lib/text.js';
 import { directOption } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';
-import { canShine, versionsOf } from './places.js';
+import { canShine, placesOf, versionsOf } from './places.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
 /**
@@ -22,6 +24,7 @@ import { hasCharm, huntPrefs } from './settings.js';
  * @property {string} when Quand cette probabilité est vraie (« la nuit »…), vide si c'est le cas ordinaire.
  * @property {boolean} huntable Un shiny à soi y est possible (ni Shiny Lock, ni échange en jeu…).
  * @property {string[] | null} versions Versions concernées (null : toutes).
+ * @property {{ name: string, versions: string[] } | null} other Ce que l'autre version a ici à sa place : sa femelle, son autre motif.
  */
 
 /**
@@ -52,6 +55,13 @@ export function gamesWithZones(data) {
   return new Set([...used].filter(canHuntIn));
 }
 
+/** @param {EncounterData} data @param {string} gameId @param {string} zone @param {string} key @returns {ZoneEncounter['other']} */
+function otherForm(data, gameId, zone, key) {
+  const form = getPokemon(OTHER_VERSION_FORM[key]);
+  const versions = form && versionsOf(gameId, (placesOf(data, form)[gameId] || []).filter(x => x.name === zone));
+  return versions ? { name: form.name, versions } : null;
+}
+
 /**
  * Zones d'un jeu, triées par nom (« Route 2 » avant « Route 10 »).
  * @param {EncounterData} data
@@ -64,22 +74,20 @@ export function zonesOf(data, gameId) {
   if (!byGame) cache.set(data, (byGame = new Map()));
   if (byGame.has(gameId)) return byGame.get(gameId);
 
-  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, when: string, shine: boolean, rows: Array<{ versions: number }> }>>} */
+  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, when: string, shine: boolean, rows: Place[] }>>} */
   const places = new Map();
-  for (const [key, rows] of Object.entries(data.encounters)) {
-    for (const [g, loc, m, min, max, chance, versions, condition] of rows) {
-      if (data.games[g] !== gameId) continue;
-      const name = data.locations[loc];
+  for (const key of Object.keys(data.encounters)) {
+    for (const row of placesOf(data, getPokemon(key))[gameId] || []) {
+      const { name, mode, min, max, chance, when } = row;
       if (!places.has(name)) places.set(name, new Map());
       const zone = places.get(name);
       const e = zone.get(key) || { methods: new Set(), minLevel: min, maxLevel: max, chance: 0, when: '', shine: false, rows: [] };
-      e.methods.add(encounterMethodName(data.methods[m]));
+      e.methods.add(encounterMethodName(mode));
       e.minLevel = Math.min(e.minLevel, min);
       e.maxLevel = Math.max(e.maxLevel, max);
-      const when = data.conditions?.[condition] || '';
       if (chance > e.chance || (chance === e.chance && !when)) Object.assign(e, { chance, when });
-      e.shine ||= canShine(gameId, data.methods[m], key);
-      e.rows.push({ versions: versions || 0 });
+      e.shine ||= canShine(gameId, mode, key);
+      e.rows.push(row);
       zone.set(key, e);
     }
   }
@@ -88,7 +96,8 @@ export function zonesOf(data, gameId) {
     name,
     encounters: [...entries].map(([key, { methods, shine, rows, ...e }]) => {
       const p = getPokemon(key);
-      return { ...e, p, methods: [...methods], huntable: shine && !isLockedIn(p, gameId), versions: versionsOf(gameId, rows) };
+      const versions = versionsOf(gameId, rows);
+      return { ...e, p, methods: [...methods], huntable: shine && !isLockedIn(p, gameId), versions, other: versions && otherForm(data, gameId, name, key) };
     }).sort((x, y) => x.p.id - y.p.id || x.p.key.localeCompare(y.p.key))
   })).sort((x, y) => collator.compare(x.name, y.name));
   byGame.set(gameId, zones);

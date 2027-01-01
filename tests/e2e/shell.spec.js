@@ -138,6 +138,8 @@ test('Fin de page dégagée du bouton de l\'assistant, sur tous les onglets', as
   };
   for (const name of ['Pokédex', 'Journal', 'Stats']) {
     await tab(page, name).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText([name]);
+    await expect(page.locator('main .animate-spin')).toHaveCount(0); // l'écran lui-même, pas son chargement
     await expect(fab).toBeVisible();
     expect(await covered(), name).toEqual([]);
   }

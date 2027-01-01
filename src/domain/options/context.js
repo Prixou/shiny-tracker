@@ -5,6 +5,7 @@
 /** @import { Place } from '../places.js' */
 import { femaleNote, femaleShare, femaleVersions } from '../../data/females.js';
 import { alwaysShiny, neverShiny } from '../../data/fixed.js';
+import { formDraw } from '../../data/formDraws.js';
 import { isLockedIn } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { oddsAt } from '../../data/odds.js';
@@ -22,7 +23,7 @@ import { placeKey, placeNames, placesOf, versionNames, versionsOf } from '../pla
  * @property {string[] | null} [versions]
  * @property {string | null} [note]
  * @property {number} [chain] Chaîne retenue pour le taux affiché (par défaut : la meilleure).
- * @property {number} [share] Un individu sur combien convient (genre).
+ * @property {number} [share] Un individu sur combien convient (genre, évolution au hasard).
  * @property {number} [perHour] Essais par heure, quand ils sont bien plus lents que d'habitude avec cette méthode.
  * @property {boolean} [guaranteed]
  * @property {boolean} [aside]
@@ -68,11 +69,13 @@ export function optionContext(p, data, prefs) {
       if (imposed === 0) return; // toujours un mâle
       const only = imposed ? versionNames(game, imposed) : versions || (found.length ? versionsOf(game, found) : null);
       const females = femaleShare(p, full);
-      const text = [note, formNoteIn(p, game), females > 1 && femaleNote(females)].filter(Boolean).join(' ');
+      const draw = formDraw(p, full);
+      const share = (flags.share || 1) * females * (draw?.share || 1);
+      const text = [note, formNoteIn(p, game), draw?.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ');
       options.push({
         game, cfg: full, odds: oddsAt(full, chain ?? METHOD_BY_ID[full.method]?.chain ?? 0), label: frSpaces(label),
         locations: locations || placeNames(game, found), note: frSpaces(text) || null, ...(only ? { versions: only } : {}), ...flags,
-        ...(females > 1 ? { share: (flags.share || 1) * females } : {})
+        ...(share > 1 ? { share } : {})
       });
     }
   };

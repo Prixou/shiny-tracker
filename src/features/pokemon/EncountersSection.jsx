@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MapPin, ChevronDown, ChevronRight } from 'lucide-react';
 import { encounterMethodName } from '../../data/encounterMethods.js';
-import { alwaysShiny, needsOldTicket } from '../../data/fixed.js';
+import { alwaysShiny, oldGift } from '../../data/fixed.js';
 import { GAME_BY_ID } from '../../data/games.js';
 import { canShine, placeKey, placesOf, versionNames } from '../../domain/places.js';
 import { fmtLevels } from '../../lib/format.js';
@@ -34,6 +34,7 @@ export default function EncountersSection({ pokemon }) {
       ) : games.map(g => {
         const list = [...byGame[g]].sort((a, b) => b.chance - a.chance || collator.compare(a.name, b.name));
         const open = openGame === g;
+        const never = mode => (oldGift(g, mode, placeKey(pokemon)) ? `${oldGift(g, mode, placeKey(pokemon))} plus distribué` : 'jamais shiny');
         return (
           <div key={g} className="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden">
             <button onClick={() => setOpenGame(open ? null : g)} className="w-full flex items-center justify-between gap-2 px-3 py-2 min-h-11 text-sm font-bold leading-snug text-left text-slate-200" aria-expanded={open}>
@@ -52,9 +53,7 @@ export default function EncountersSection({ pokemon }) {
                       <span className="min-w-0">
                         <span className="block font-semibold text-slate-200">{r.name}</span>
                         <span className="text-slate-400">{describe(g, r)}</span>
-                        {!canShine(g, r.mode, placeKey(pokemon)) && (
-                          <span className="ml-1.5 text-rose-300">{needsOldTicket(g, r.mode, placeKey(pokemon)) ? 'ticket plus distribué' : 'jamais shiny'}</span>
-                        )}
+                        {!canShine(g, r.mode, placeKey(pokemon)) && <span className="ml-1.5 text-rose-300">{never(r.mode)}</span>}
                         {alwaysShiny(g, r.mode, placeKey(pokemon), r.name) && <span className="ml-1.5 text-amber-300">toujours shiny</span>}
                       </span>
                       <span className="shrink-0 flex items-center gap-1 text-slate-400">

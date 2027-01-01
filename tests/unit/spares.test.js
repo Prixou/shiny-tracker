@@ -55,6 +55,9 @@ describe('doublons à faire évoluer', () => {
     // Gallame : seulement un mâle, on ne le propose pas d'office.
     expect(spareFor(getPokemon('475'), have('281', '281'))).toBeNull();
     expect(spareFor(getPokemon('282'), have('281', '281'))).toMatchObject({ copies: 2 });
+    // Armulys ou Blindalys : un Chenipotte sur deux chacun, fixé dès sa rencontre. Pareil pour Charmillon, tant qu'on ne sait pas.
+    for (const key of ['266', '268', '267', '269']) expect(spareFor(getPokemon(key), have('265', '265')), key).toBeNull();
+    expect(spareFor(getPokemon('267'), have('266', '266'))).toMatchObject({ copies: 2 });
   });
 
   it('collection avec tout en double : chaque évolution manquante est trouvée une seule fois, sans boucle', () => {
@@ -91,5 +94,18 @@ describe('« il a évolué »', () => {
       expect(store.getState().catches).toEqual([]);
       expect(store.getState().wishlist).toEqual(wishlist);
     }
+  });
+
+  it('un autre exemplaire reste : c\'est lui qui se souvient de l\'objectif atteint', () => {
+    const store = createAppStore({ catches: [createCatch('148', { id: 'b' }), createCatch('148', { id: 'a', wished: true })], wishlist: {} });
+    store.getState().actions.evolveCatch('a', '149');
+    expect(store.getState().catches).toMatchObject([{ id: 'b', key: '148', wished: true }, { id: 'a', key: '149' }]);
+    expect(store.getState().catches[1].wished).toBeUndefined();
+    store.getState().actions.removeCatch('b');
+    expect(store.getState().wishlist).toEqual({ 148: true });
+    store.getState().actions.undo();
+    store.getState().actions.undo();
+    expect(store.getState().catches).toMatchObject([{ id: 'b', key: '148' }, { id: 'a', key: '148', wished: true }]);
+    expect(store.getState().catches[0].wished).toBeUndefined();
   });
 });

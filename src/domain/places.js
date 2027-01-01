@@ -5,7 +5,7 @@
 import { NO_SHINY_MODES } from '../data/encounterMethods.js';
 import { neverShiny } from '../data/fixed.js';
 import { GAME_BY_ID } from '../data/games.js';
-import { VARIANT_PLACES } from '../data/variantPlaces.js';
+import { CHANGES_FORM, VARIANT_PLACES } from '../data/variantPlaces.js';
 
 /**
  * @typedef {object} Place
@@ -31,6 +31,18 @@ export const placeKey = p => (p.isForm ? p.key : String(p.baseId));
 export const knowsPlaces = (data, p, gameId) => !!data?.forms?.[p.key]?.[gameId] || gameId in (VARIANT_PLACES[p.key] || {});
 
 /**
+ * La chance d'une forme dans un lieu de son espèce : la sienne, si elle en a une. Une chance inconnue le reste.
+ * @param {Place} place
+ * @param {VariantRule} rule
+ * @returns {Place}
+ */
+function ownChance(place, { chance = place.chance, when = place.when }) {
+  if (!place.chance) return place;
+  const own = typeof chance === 'number' ? chance : chance[place.name] || 0;
+  return { ...place, chance: own, when: own ? when : '' };
+}
+
+/**
  * Un lieu de l'espèce, vu par une forme qui n'est pas partout.
  * @param {string} gameId
  * @param {Place} place
@@ -38,11 +50,12 @@ export const knowsPlaces = (data, p, gameId) => !!data?.forms?.[p.key]?.[gameId]
  * @returns {Place | null} null : elle n'y est pas.
  */
 function ownPlace(gameId, place, rule) {
-  if (!rule || rule.except?.includes(place.name) || rule.exceptModes?.includes(place.mode) || (rule.only && !rule.only.includes(place.name))) return null;
+  const never = Array.isArray(rule?.exceptModes) ? rule.exceptModes : rule?.exceptModes?.[place.name];
+  if (!rule || rule.except?.includes(place.name) || never?.includes(place.mode) || (rule.only && !rule.only.includes(place.name))) return null;
   const rank = typeof rule.version === 'object' ? rule.version[place.mode] : rule.version;
-  if (rank === undefined || rule.both?.includes(place.name)) return place;
+  if (rank === undefined || rule.both?.includes(place.name)) return ownChance(place, rule);
   const versions = (place.versions || allVersions(gameId)) & (1 << rank);
-  return versions ? { ...place, versions } : null;
+  return versions ? { ...ownChance(place, rule), versions } : null;
 }
 
 /** @param {EncounterData} data @param {PlaceRow} row @returns {Place} */
@@ -71,14 +84,17 @@ export function placesOf(data, p) {
   }
   const rules = VARIANT_PLACES[p.key] || {};
   const own = data.forms?.[p.key] || {};
-  if (!Object.keys(rules).length && !Object.keys(own).length) return cache.get(key);
+  // Forme dont l'app ne connaît que les lieux de l'espèce : la chance de l'espèce n'est pas la sienne.
+  const unsure = p.variantKind === 'form' && !CHANGES_FORM.has(p.baseId);
+  if (!unsure && !Object.keys(rules).length && !Object.keys(own).length) return cache.get(key);
   const ownKey = `${p.key} seulement`; // à part de `key` : la fiche de l'espèce peut avoir une règle aussi
   if (!cache.has(ownKey)) {
     /** @type {Record<string, Place[]>} */
     const byGame = {};
     for (const [game, places] of Object.entries(cache.get(key))) {
       const found = own[game] ? own[game].map(row => readRow(data, row))
-        : game in rules ? places.map(x => ownPlace(game, x, rules[game])).filter(Boolean) : places;
+        : game in rules ? places.map(x => ownPlace(game, x, rules[game])).filter(Boolean)
+          : unsure ? places.map(x => ownChance(x, { chance: 0 })) : places;
       if (found.length) byGame[game] = found;
     }
     cache.set(ownKey, byGame);

@@ -132,13 +132,15 @@ Chaque couche n'importe que les couches inférieures (vérifié par ESLint). Les
 - **Unitaires** (`tests/unit`, Vitest, quelques secondes) : taux publiés de chaque méthode, meilleures options et disponibilité de chaque Pokémon, recettes et tutos, Banque, « Que chasser ce soir ? », boîtes HOME, journal et statistiques, store (annulation, sauvegarde automatique, import, points de restauration), synchro entre plusieurs appareils simulés, outils de l'assistant et dialogue avec Gemini et Claude (réseau simulé), images, textes de tous les écrans (typographie, contraste).
 - **De bout en bout** (`tests/e2e`, Playwright) : l'app de production tourne dans Chromium en **412 × 915, tactile, en français**, sans réseau extérieur. Chaque parcours vérifie aussi l'absence d'erreur JavaScript et de défilement horizontal ; `screens.spec.js` mesure chaque écran (zones à toucher d'au moins 44 px, contraste).
 - Première fois : `npx playwright install chromium` (ou `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/chemin/vers/chrome` pour utiliser un navigateur déjà installé).
-- Le workflow `.github/workflows/ci.yml` lance le lint, la vérification des types et tous les tests sur chaque pull request, et de nouveau avant chaque mise en ligne.
+- Le workflow `.github/workflows/ci.yml` lance le lint, la vérification des types et tous les tests sur chaque pull request, et de nouveau avant la mise en ligne sur GitHub Pages.
 
 ## Déploiement (GitHub Pages)
 
-À chaque push sur `main`, le workflow `.github/workflows/deploy.yml` lance tous les tests, écrans de téléphone compris, puis construit et publie l'app. Si un seul test échoue, la version en ligne ne change pas.
+À chaque push sur `main`, le workflow `.github/workflows/deploy.yml` lance tous les tests, écrans de téléphone compris, puis construit et publie l'app. Si un seul test échoue, cette version en ligne ne change pas.
 Dans **Settings → Pages**, choisir la source **GitHub Actions**. L'app sera disponible sur
 `https://<utilisateur>.github.io/shiny-tracker/` ; sur le téléphone, ouvrir ce lien puis « Ajouter à l'écran d'accueil » / « Installer ».
+
+Le dépôt est aussi relié à Vercel et à Netlify, qui publient l'app de leur côté sans attendre les tests : ne fusionner une pull request qu'une fois ses tests passés.
 
 ## Synchronisation cloud (Supabase, optionnel)
 

@@ -4,7 +4,7 @@ import { timestampFromIso } from '../lib/format.js';
 import { sameJson } from '../lib/json.js';
 import { mergeChanges } from '../lib/merge.js';
 import { isEmptyData } from './appData.js';
-import { withoutReached } from './goals.js';
+import { goalsOf, settleGoals } from './goals.js';
 import { mergeHunt } from './huntMerge.js';
 
 /**
@@ -102,11 +102,14 @@ function mergeItem(slice, mine, theirs, was, now) {
 
 /** Chrono d'une chasse et date qui va avec : à lui seul, il ne retient pas une chasse supprimée ailleurs. */
 const TIMER = ['startedAt', 'elapsedMs', 'idleMs', 'updatedAt'];
+/** De même pour l'objectif confié à une capture (goals.js). Sa date seule compte, elle : c'est une suppression annulée. */
+const ENTRUSTED = ['wished', 'updatedAt'];
 /** L'élément contient-il quelque chose de plus que la version commune, à garder même s'il a été supprimé ailleurs ? */
 function isKept(slice, x, was) {
   if (was === undefined) return true;
-  const isHunt = slice === 'hunts' && typeof was === 'object';
-  return isChanged(isHunt ? { ...x, ...Object.fromEntries(TIMER.map(f => [f, was[f]])) } : x, was);
+  if (typeof was !== 'object') return isChanged(x, was);
+  const minor = slice === 'hunts' ? TIMER : slice === 'catches' && !x.wished !== !was.wished ? ENTRUSTED : [];
+  return isChanged({ ...x, ...Object.fromEntries(minor.map(f => [f, was[f]])) }, was);
 }
 
 /** @type {<T extends Item>(items: T[]) => Map<string, T>} */
@@ -200,13 +203,29 @@ function recognized(mine, incoming) {
   return { ...theirs, catches: withoutTwins(mine.catches, theirs) };
 }
 
+/**
+ * Pokémon voulus dans la version commune. D'une capture, elle n'a parfois gardé que la date : inchangée, la capture l'est aussi.
+ * @param {SyncBase | null} base
+ * @param {AppData[]} sides
+ */
+function goalsBefore(base, sides) {
+  const was = versionsOf(base?.catches);
+  const whole = /** @type {Catch[]} */ ([...was.values()].filter(c => typeof c === 'object'));
+  const same = sides.flatMap(s => s.catches).filter(c => was.has(c.id) && was.get(c.id) === c.updatedAt);
+  return goalsOf([...whole, ...same], base?.wishlist || {});
+}
+
 /** @type {(mine: AppData, theirs: AppData, base: SyncBase | null, now: number) => AppData} */
 const merge = (mine, theirs, base, now) => {
-  const catches = mergeItems('catches', mine.catches, theirs.catches, base?.catches, now);
+  const sides = [mine, theirs];
+  const [here, there] = sides.map(s => goalsOf(s.catches, s.wishlist));
+  const collection = {
+    catches: mergeItems('catches', mine.catches, theirs.catches, base?.catches, now),
+    wishlist: mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist)
+  };
   return {
-    catches,
+    ...settleGoals(collection, sides, mergeKeys(here, there, goalsBefore(base, sides)), now),
     hunts: mergeItems('hunts', mine.hunts, theirs.hunts, base?.hunts, now),
-    wishlist: withoutReached(mergeKeys(mine.wishlist, theirs.wishlist, base?.wishlist), catches, [mine, theirs]),
     lists: mergeItems('lists', mine.lists, theirs.lists, base?.lists, now)
   };
 };

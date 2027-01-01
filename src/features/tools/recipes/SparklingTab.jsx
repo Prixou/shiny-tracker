@@ -4,7 +4,7 @@ import { SPARKLING_SANDWICHES } from '../../../data/sandwiches.js';
 import { hasCharm } from '../../../domain/settings.js';
 import { TypeBadge } from '../../../ui/index.js';
 import { outbreakOdds } from '../../../domain/recipes.js';
-import { Powers, charmNote, matches } from './parts.jsx';
+import { NoRecipe, Powers, charmNote, matches } from './parts.jsx';
 
 /** Brillance + Insigne + Rencontre Nv. 3 : 1 garniture + 2 Épices secrètes, avec toutes les paires qui marchent. */
 export default function SparklingTab({ query }) {
@@ -22,6 +22,7 @@ export default function SparklingTab({ query }) {
           même si le pain du dessus tombe. Après avoir mangé, l'écran affiche les auras obtenues.
         </p>
       </div>
+      {!list.length && <NoRecipe />}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {list.map(r => (
           <article key={r.type} className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">

@@ -6,7 +6,9 @@ import HuntCard from '../../src/features/hunts/HuntCard.jsx';
 import HuntStats from '../../src/features/hunts/HuntStats.jsx';
 import OddsConfig from '../../src/features/hunts/OddsConfig.jsx';
 import PhaseList from '../../src/features/hunts/PhaseList.jsx';
+import QuickOptions from '../../src/features/hunts/QuickOptions.jsx';
 import TonightSession from '../../src/features/hunts/TonightSession.jsx';
+import { OptionRow } from '../../src/features/pokemon/OptionCard.jsx';
 import { NavContext } from '../../src/state/nav.jsx';
 import { StoreProvider } from '../../src/state/StoreProvider.jsx';
 import { createAppStore } from '../../src/state/store.js';
@@ -73,6 +75,29 @@ describe('textes des chasses', () => {
     expect(shown({ targetId: '678-f', game: 'swsh', method: 'wild' })).not.toContain('femelle');
     expect(shown({ targetId: '678-f', game: 'swsh', method: 'masuda' })).toContain('Un shiny sur 2 est une femelle.');
     expect(shown({ targetId: '876-f', game: 'swsh', method: 'dynamax' })).not.toContain('femelle'); // Grand Antre : des mâles seulement
+  });
+
+  it('forme tirée au hasard : la part des shiny qui l\'ont, sous la chance cumulée', () => {
+    const hunt = { targetId: 'v-unown-b', game: 'pla', method: 'pla_mmo', opts: {}, charm: true, customOdds: null, count: 100, step: 1, phases: [] };
+    const shown = extra => text(<HuntStats hunt={{ ...hunt, ...extra }} elapsed={0} />);
+    expect(shown({})).toMatch(/Chance cumulée .* Un shiny sur 28 a cette forme\. /);
+    expect(shown({ targetId: 'v-unown-d', game: 'frlg', method: 'wild' })).toContain('30 % des shiny ont cette forme.');
+    expect(shown({ targetId: 'v-minior-blue', game: 'sv', method: 'sv_wild' })).toContain('Un shiny sur 7 a cette forme.');
+    // Toute lettre convient, l'œuf suit son parent, et cette lettre est seule dans sa salle.
+    for (const extra of [{ targetId: '201' }, { targetId: 'v-minior-blue', game: 'sv', method: 'masuda' }, { targetId: 'v-unown-f', game: 'bdsp', method: 'wild' }]) {
+      expect(shown(extra)).not.toContain('cette forme');
+    }
+  });
+
+  it('option sur une ligne : quand une partie seulement des shiny convient, c\'est dit', () => {
+    const wild = { game: 'sv', cfg: { game: 'sv', method: 'sv_wild', opts: {} }, odds: 512, label: 'Sauvage', locations: [], share: 7, note: 'Une couleur sur 7.' };
+    const row = o => text(<OptionRow option={o} onHunt={() => {}} />);
+    const quick = o => text(<QuickOptions choices={{ options: [o], mine: true }} value={{ game: 'xy', method: 'egg' }} onPick={() => {}} />);
+    for (const shown of [row, quick]) {
+      expect(shown(wild)).toContain('Sauvage · un shiny sur 7 convient 1/512');
+      expect(shown({ ...wild, share: 10 / 3 })).toContain('Sauvage · 30 % des shiny conviennent');
+      expect(shown({ ...wild, share: undefined })).not.toMatch(/convient|conviennent/);
+    }
   });
 
   it('« Que chasser ce soir ? » : « +1 autre », « +2 autres »', () => {

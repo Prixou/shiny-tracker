@@ -3,7 +3,7 @@ import { Info, ShieldAlert, Sparkles, Trophy } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { bestOptions } from '../../domain/bestOptions.js';
+import { bestOptions, huntOptions } from '../../domain/bestOptions.js';
 import { optionPlaces } from '../../domain/options/places.js';
 import { bestOptionsPrefs, hasCharm, myGamesSet } from '../../domain/settings.js';
 import { formCaution, whyNoHunt } from '../../domain/tips.js';
@@ -13,6 +13,9 @@ import { RetryNotice } from '../../ui/index.js';
 import OptionCard, { OptionRow } from './OptionCard.jsx';
 
 const SHOWN = 3;
+
+/** Rien à proposer : un réglage le masque-t-il, ou l'app ne connaît-elle aucune chasse ? */
+const noneText = (p, data) => `Aucune chasse connue pour ce Pokémon${huntOptions(p, data).length ? ' avec tes réglages' : ''}.`;
 
 /** Shinies assurés du jeu : un seul par partie, rien à chasser. */
 function SureShiny({ option }) {
@@ -54,14 +57,14 @@ export default function BestOptions({ pokemon, onHunt, provisional = false }) {
           Ton exemplaire est provisoire&nbsp;: chasse-le avec l'une de ces options pour avoir le tien, à ton ID.
         </p>
       )}
-      {caution && main.length > 0 && <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">{caution}</p>}
+      {caution && (main.length > 0 || showOthers) && <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-2xl p-3">{caution}</p>}
 
       {sure.map(o => <SureShiny key={o.game} option={o} />)}
 
       {main.length === 0 ? (
         <p className="flex gap-2 text-sm text-slate-300 leading-relaxed">
           {pokemon.isShinyLocked ? <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" /> : <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />}
-          {others.length ? 'Aucune option dans tes jeux.' : whyNoHunt(pokemon) || 'Aucune chasse connue pour ce Pokémon avec tes réglages.'}
+          {others.length ? 'Aucune option dans tes jeux.' : whyNoHunt(pokemon) || noneText(pokemon, data)}
         </p>
       ) : main.slice(0, showAll ? main.length : SHOWN).map((o, i) => (
         <OptionCard key={o.game} option={o} places={optionPlaces(o, o.via ? getPokemon(o.via) : pokemon, data)} rank={i} onHunt={hunt} />

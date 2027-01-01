@@ -1,10 +1,10 @@
 import { Clock, TrendingUp, Target, Zap } from 'lucide-react';
-import { femaleOdds, femaleShare } from '../../data/females.js';
 import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { oddsContext, isDynamic, oddsAt } from '../../data/odds.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { huntChance, huntLeft, huntLuck, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
+import { shareNotes } from '../../domain/shares.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
 
 /** Sous le compteur : niveau de chance, progression vers le taux, chance cumulée, rythme et temps estimé. */
@@ -18,7 +18,6 @@ export default function HuntStats({ hunt, elapsed }) {
   const hours = elapsed / 3600000;
   const rate = hours > 0.01 ? timedCount(hunt) / hours : 0;
   const left = huntLeft(hunt, 0.9);
-  const females = femaleShare(getPokemon(hunt.targetId), hunt);
 
   return (
     <>
@@ -47,7 +46,7 @@ export default function HuntStats({ hunt, elapsed }) {
           <MiniStat icon={<Clock className="w-4 h-4" />} label="Temps estimé (90&nbsp;%)"
             value={rate && left ? formatDuration((left / rate) * 3600000, { short: true }) : '—'} />
         </div>
-        {females > 1 && <p className="text-xs text-slate-400">{femaleOdds(females)}</p>}
+        {shareNotes(getPokemon(hunt.targetId), hunt).map(note => <p key={note} className="text-xs text-slate-400">{note}</p>)}
         {dynamic && (
           <p className="text-xs text-slate-400">
             Taux dynamique&nbsp;: {fmtOdds(oddsAt(hunt, 0))} au départ, {fmtOdds(oddsAt(hunt, method.chain))} à partir de {method.chain}. {method.note}
@@ -60,7 +59,7 @@ export default function HuntStats({ hunt, elapsed }) {
 
 const MiniStat = ({ icon, label, value, sub }) => (
   <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">{icon}{label}</div>
+    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 [&>svg]:shrink-0">{icon}{label}</div>
     <div className="text-base font-black font-mono text-slate-100 mt-0.5">{value} {sub && <span className="text-[11px] font-sans font-semibold text-slate-400">{sub}</span>}</div>
   </div>
 );

@@ -207,3 +207,42 @@ test('« Shiny trouvé ! » reste au-dessus de la barre du bas : petit écran, t
   await expect(page.getByText('Chrono arrêté')).toBeVisible();
   expect((await measure(412, 915, 100)).room, 'question affichée').toBeGreaterThan(0);
 });
+
+test('Compteur : il prend la place qui reste, et aucun bouton ne couvre ses textes ni la fiche', async ({ page, seed }) => {
+  const phases = [{ count: 212, at: 1 }];
+  const bonus = { method: 'sv_wild', count: 247, opts: { outbreak: true, sparkling: 3 } };
+  await seed({
+    hunts: [hunt('h1', '443', { ...bonus, phases }), hunt('h2', '447', { game: 'usum', count: 614, phases }), hunt('h3', '133', { ...bonus, idleMs: 3600000 })],
+    ui: { activeHuntId: 'h1' }
+  });
+  await page.goto('/?tab=hunts');
+  /** Haut des boutons, bas du dernier texte du compteur et de la fiche, une fois l'écran remis en page. */
+  const layout = async ([width, height, size, wide]) => {
+    await page.setViewportSize({ width, height });
+    return page.evaluate(async ([percent, spacing]) => {
+      Object.assign(document.documentElement.style, { fontSize: `${percent}%`, letterSpacing: spacing });
+      await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+      const counter = document.querySelector('[data-counter]');
+      const found = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Shiny trouvé'));
+      const box = el => el.getBoundingClientRect();
+      return { buttons: box(found).top, text: box(counter.lastElementChild).bottom, counter: box(counter).top, card: box(counter.previousElementSibling).bottom };
+    }, [size, wide ? '0.08em' : '']);
+  };
+  // `wide` : police large, comme certains téléphones en proposent ; les textes de la fiche passent sur plus de lignes.
+  const phones = [[360, 740, 100, true], [412, 732, 100, true], [412, 850, 130], [412, 915, 130], [360, 640, 100]];
+  const check = async screen => {
+    const { buttons, text, counter, card } = await layout(screen);
+    expect(buttons, `textes du compteur, ${screen}`).toBeGreaterThanOrEqual(text);
+    expect(counter, `fiche, ${screen}`).toBeGreaterThanOrEqual(card);
+  };
+  for (const name of ['Griknot', 'Riolu']) {
+    await chips(page).filter({ hasText: name }).click();
+    for (const screen of phones) await check(screen);
+  }
+  // En paysage, ou quand la question sur le chrono prend la place, les boutons restent sous le compteur.
+  for (const screen of [[740, 360, 100], [915, 412, 100]]) await check(screen);
+  await page.setViewportSize({ width: 412, height: 915 });
+  await chips(page).filter({ hasText: 'Évoli' }).click();
+  await expect(page.getByText('Chrono arrêté')).toBeVisible();
+  for (const screen of phones) await check(screen);
+});

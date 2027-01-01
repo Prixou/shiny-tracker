@@ -29,6 +29,10 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
           <Sprite pokemon={p} className="w-16 h-16 drop-shadow-[0_0_10px_rgba(245,158,11,0.4)]" />
         </button>
         <div className="flex-1 min-w-0">
+          {/* Le texte passe sous ce bouton dès qu'il a plus de deux lignes : méthode et taux tiennent sur moins de hauteur. */}
+          <button onClick={onSettings} className="float-right -mt-1 ml-2 icon-btn bg-slate-950 border border-slate-800" aria-label="Paramètres de la chasse">
+            <Settings2 className="w-5 h-5" />
+          </button>
           <h2 className="text-xl font-black text-white leading-tight">{p?.name || 'Pokémon inconnu'}</h2>
           <div className="text-xs text-slate-400 leading-snug mt-0.5">{game?.icon} {game?.short} · {(METHOD_BY_ID[hunt.method] || METHOD_BY_ID.other).icon} {shortMethodName(hunt.method)}</div>
           <div className="text-sm font-mono font-bold text-amber-400 leading-snug mt-0.5">
@@ -36,9 +40,6 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
             {isDynamic(ctx) && <span className="text-xs font-sans font-semibold text-slate-400"> · {chainText(hunt, hunt.count)}{tier ? ` · ${tier === ctx.method.chain ? 'maximum' : 'bonus'}\u00a0à\u00a0${tier}` : ' · au\u00a0maximum'}</span>}
           </div>
         </div>
-        <button onClick={onSettings} className="icon-btn bg-slate-950 border border-slate-800" aria-label="Paramètres de la chasse">
-          <Settings2 className="w-5 h-5" />
-        </button>
       </div>
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

@@ -3,7 +3,8 @@ import { closestNames, pokemonSearch, searchPokemon } from '../../src/domain/sea
 import { filterPokedex, DEFAULT_FILTERS } from '../../src/domain/dexFilter.js';
 import { journalEntries, journalList } from '../../src/domain/journal.js';
 import { createCatch } from '../../src/domain/catch.js';
-import { MAIN_DEX, POKEDEX } from '../../src/data/pokedex.js';
+import { BASE_FORMS, FORM_WORDS, fullName } from '../../src/data/formNames.js';
+import { getPokemon, MAIN_DEX, POKEDEX } from '../../src/data/pokedex.js';
 
 const names = (query, dex = POKEDEX) => dex.filter(p => pokemonSearch(query)(p)).map(p => p.name);
 
@@ -39,6 +40,44 @@ describe('recherche d\'un Pokémon', () => {
     expect(filterPokedex({ filters: DEFAULT_FILTERS, query: 'zarbi a', shinies: {}, catchesByKey: {}, wishlist: {}, lists: [] }).map(p => p.name)).toEqual(['Zarbi']);
   });
 
+  it('nom officiel d\'une forme, tel que le jeu l\'écrit : la bonne fiche, et elle seule', () => {
+    for (const [query, name] of [
+      ['Flabébé Fleur Bleue', 'Flabébé Bleu'], ['flabebe fleur rouge', 'Flabébé'], ['Lougaroc Forme Diurne', 'Lougaroc'], ['lougaroc forme nocturne', 'Lougaroc Forme Nocturne'],
+      ['Prismillon Motif Floraison', 'Prismillon'], ['prismillon motif archipel', 'Prismillon Archipel'], ['Charmilly Lait Vanille Fraise en Sucre', 'Charmilly'],
+      ['Motisma Forme Chaleur', 'Motisma Chaleur'], ['Giratina Forme Originelle', 'Giratina Originel'], ['Tauros Race Combative', 'Tauros de Paldea (Combative)'],
+      ['Couafarel Coupe Cœur', 'Couafarel Cœur'], ['Deusolourdo Forme Double', 'Deusolourdo'], ['Famignol Famille de Quatre', 'Famignol'], ['Arceus type feu', 'Arceus Feu']
+    ]) expect(names(query), query).toEqual([name]);
+  });
+
+  it('« forme », « motif » ou « fleur » ne comptent que si un autre mot, en entier, désigne déjà le Pokémon', () => {
+    expect(names('lougaroc forme')).toEqual(['Lougaroc', 'Lougaroc Forme Crépusculaire', 'Lougaroc Forme Nocturne']);
+    expect(names('prismillon motif')).toHaveLength(20);
+    for (const query of ['motif', 'forme chaleureuse', 'pikachu motif', 'dracaufeu fleur', 'flabé fleur']) expect(names(query), query).toEqual([]);
+    expect(names('fleur')).not.toContain('Flabébé');
+    // Charmilly : le « Lait » est la crème, pas un mot commun à toutes ses formes.
+    expect(names('charmilly lait baie').every(name => /Lait .* Baie/.test(name))).toBe(true);
+    expect(names('charmilly lait')).toContain('Charmilly');
+    expect(names('forme').every(name => /forme/i.test(name))).toBe(true);
+  });
+
+  it('mot de la forme de base, que sa fiche n\'affiche pas : il se tape depuis son début', () => {
+    expect(names('printe')).toEqual(['Vivaldaim', 'Haydaim']);
+    expect(names('tem')).not.toContain('Vivaldaim'); // « printemps »
+    expect(names('trèf').every(name => /Trèfle/.test(name))).toBe(true); // et non Théffroi, « Contrefaçon »
+  });
+
+  it('table des noms officiels : des fiches d\'espèce, et jamais le nom d\'une autre fiche', () => {
+    const named = new Map(POKEDEX.map(p => [p.name, p.key]));
+    const bases = Object.keys(BASE_FORMS).map(key => getPokemon(key));
+    expect(bases.filter(p => !p || p.isVariant)).toEqual([]);
+    // Une forme prise en combat n'a pas de fiche : son nom ne ferait que du bruit (« vert » trouverait Ceriflor, Temps Couvert).
+    expect(bases.filter(p => !POKEDEX.some(x => x.variantKind === 'form' && x.baseId === p.baseId)).map(p => p.name)).toEqual([]);
+    // Zygarde Forme 50 % a deux fiches, une par talent.
+    expect(bases.map(fullName).filter(name => named.has(name))).toEqual(['Zygarde Forme 50\u00a0%']);
+    expect(['720', '849', 'v-flabebe-blue', '25'].map(key => fullName(getPokemon(key)))).toEqual(['Hoopa Enchaîné', 'Salarsen Forme Aigüe', 'Flabébé Bleu', 'Pikachu']);
+    for (const key of Object.keys(FORM_WORDS)) expect(POKEDEX.filter(p => p.baseId === Number(key)).length, key).toBeGreaterThan(1);
+  });
+
   it('« mâle » ne trouve jamais une femelle ; la fiche de base est celle du mâle quand la femelle a la sienne', () => {
     expect(names('nidoran mâle')).toEqual(['Nidoran♂']);
     expect(names('pikachu mâle')).toEqual(['Pikachu']);
@@ -72,6 +111,17 @@ describe('résultats du choix d\'un Pokémon', () => {
     expect(first('charizard')[0]).toBe('Dracaufeu');
     expect(first('#25')[0]).toBe('Pikachu');
     expect(first('0025')[0]).toBe('Pikachu');
+  });
+
+  it('nom officiel de la forme de base : elle d\'abord, sans déplacer le nom exact d\'une autre fiche', () => {
+    expect(first('salarsen forme aigüe')).toEqual(['Salarsen', 'Salarsen Forme Aigüe Gigamax']);
+    expect(first('nigirigon forme courbée')).toEqual(['Nigirigon', 'Méga-Nigirigon Forme Courbée']);
+    for (const p of POKEDEX.filter(x => !/[!?]$/.test(x.name))) expect(searchPokemon(POKEDEX, p.name)[0].name, p.key).toBe(p.name);
+  });
+
+  it('un mot seul : les fiches qui l\'affichent, avant une forme de base qui ne le dit pas', () => {
+    expect(first('rouge').slice(0, 4)).toEqual(['Météno Noyau Rouge', 'Bargantua', 'Passerouge', 'Flabébé']);
+    expect(first('plante')).toEqual(['Arceus Plante', 'Silvallié Plante', 'Cheniti', 'Cheniselle']);
   });
 
   it('chaque mot en entier, avant un nom qui n\'en contient qu\'un morceau', () => {

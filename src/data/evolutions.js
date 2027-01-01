@@ -65,23 +65,40 @@ const NO_TRADE_NEEDED = new Set(['pla', 'za']);
  */
 export const evolvesByTrade = (key, gameId) => TRADES.has(key) && !NO_TRADE_NEEDED.has(gameId);
 
-const CLOAK = { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2). Cheniti prend la cape du lieu de son dernier combat, et Cheniselle la garde.' };
+const CLOAK = { share: 2, gender: 'f', note: 'Seule une femelle évolue ainsi (1 sur 2). Cheniti prend la cape du lieu de son dernier combat, et Cheniselle la garde.' };
 /**
- * Évolutions qui demandent un genre, une nature ou un tirage fixé dès la rencontre : un individu sur `share` convient. Une forme
- * absente d'ici suit la règle de son espèce.
- * @type {Record<string, { share: number, note: string }>}
+ * Évolutions qui demandent un genre (`gender`), une nature, un moment de la journée ou un tirage fixé dès la rencontre : un individu
+ * sur `share` convient. Une forme absente d'ici suit la règle de son espèce.
+ * @type {Record<string, { share: number, note: string, gender?: string }>}
  */
 const SOME_ONLY = {
   'v-wormadam-sandy': CLOAK, 'v-wormadam-trash': CLOAK,
-  'v-dudunsparce-three-segment': { share: 100, note: 'Un Insolourdo sur 100 seulement devient une Forme Triple : c\'est fixé dès sa rencontre.' },
-  'v-maushold-family-of-three': { share: 100, note: 'Un Compagnol sur 100 seulement devient une Famille de Trois : c\'est fixé dès sa rencontre.' },
+  'v-dudunsparce-three-segment': { share: 100, note: 'Un Insolourdo sur 100 seulement devient une Forme Triple : c\'est fixé d\'avance.' },
+  'v-maushold-family-of-three': { share: 100, note: 'Un Compagnol sur 100 seulement devient une Famille de Trois : c\'est fixé d\'avance.' },
   'v-toxtricity-low-key': { share: 1, note: 'La nature de Toxizap décide : 12 natures sur 25 donnent la Forme Grave.' },
-  413: { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2).' }, 414: { share: 2, note: 'Seul un mâle évolue ainsi (1 sur 2).' },
-  416: { share: 8, note: 'Seule une femelle évolue (1 sur 8).' }, 475: { share: 2, note: 'Seul un mâle évolue ainsi (1 sur 2).' },
-  478: { share: 2, note: 'Seule une femelle évolue ainsi (1 sur 2).' }, 758: { share: 8, note: 'Seule une femelle évolue (1 sur 8).' }
+  745: { share: 1, note: 'Rocabot ne devient Diurne que le jour : la nuit, il prend la Forme Nocturne.' },
+  'v-lycanroc-midnight': { share: 1, note: 'Rocabot ne devient Nocturne que la nuit : le jour, il prend la Forme Diurne.' },
+  'v-lycanroc-dusk': { share: 1, note: 'Rocabot Tempo Perso n\'évolue qu\'au crépuscule.' },
+  266: { share: 2, note: 'Un Chenipotte sur 2 devient Armulys : c\'est fixé d\'avance.' },
+  268: { share: 2, note: 'Un Chenipotte sur 2 devient Blindalys : c\'est fixé d\'avance.' },
+  413: { share: 2, gender: 'f', note: 'Seule une femelle évolue ainsi (1 sur 2).' },
+  414: { share: 2, gender: 'm', note: 'Seul un mâle évolue ainsi (1 sur 2).' },
+  416: { share: 8, gender: 'f', note: 'Seule une femelle évolue (1 sur 8).' },
+  475: { share: 2, gender: 'm', note: 'Seul un mâle évolue ainsi (1 sur 2).' },
+  478: { share: 2, gender: 'f', note: 'Seule une femelle évolue ainsi (1 sur 2).' },
+  758: { share: 8, gender: 'f', note: 'Seule une femelle évolue (1 sur 8).' }
 };
-// Écarlate / Violet : les Bargantua de Paldea (Motif Rouge ou Bleu) n'évoluent pas en Paragruel.
-const WHITE_BASCULIN = 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, il vient de Septentria.';
+const SUN = 'Rocabot ne devient Diurne que le jour, dans Soleil ou Ultra-Soleil.';
+const MOON = 'Rocabot ne devient Nocturne que la nuit, dans Lune ou Ultra-Lune.';
+/**
+ * Condition propre à un jeu, à la place de la précédente. Écarlate / Violet : les Bargantua de Paldea (Motif Rouge ou Bleu)
+ * n'évoluent pas en Paragruel.
+ * @type {Record<string, Record<string, string>>}
+ */
+const IN_GAME = {
+  902: { sv: 'Seul un Bargantua à Motif Blanc évolue : dans ce jeu, il vient de Septentria.' },
+  745: { sm: SUN, usum: SUN }, 'v-lycanroc-midnight': { sm: MOON, usum: MOON }
+};
 
 /**
  * Le Pokémon ordinaire de ce jeu peut-il évoluer ainsi ? (Non : il faut une autre de ses formes, EVOLVING_FORM.)
@@ -98,11 +115,16 @@ export const wildEvolvesIn = (key, gameId) => key !== '902' || gameId === 'pla';
  * @param {string} [form] La forme cherchée, si elle a sa propre règle.
  * @returns {string | null}
  */
-export const evolutionNote = (key, gameId, form = key) =>
-  (key === '902' && gameId === 'sv' ? WHITE_BASCULIN : (SOME_ONLY[form] || SOME_ONLY[key])?.note || null);
+export const evolutionNote = (key, gameId, form = key) => {
+  const own = SOME_ONLY[form] || IN_GAME[form] ? form : key;
+  return IN_GAME[own]?.[gameId] || SOME_ONLY[own]?.note || null;
+};
 
 /** Un individu sur combien peut évoluer ainsi ? @param {string} key @param {string} [form] La forme cherchée. */
 export const evolutionShare = (key, form = key) => (SOME_ONLY[form] || SOME_ONLY[key])?.share || 1;
+
+/** Un individu de ce genre peut-il évoluer ainsi ? ('' : genre inconnu.) @param {string} key @param {string} gender */
+export const evolvesAs = (key, gender) => !gender || !SOME_ONLY[key]?.gender || SOME_ONLY[key].gender === gender;
 
 /** Bébés dont l'œuf demande un encens jusqu'à la Gen 8 (sans lui, c'est l'évolution qui éclot). */
 export const INCENSE_BABIES = new Set(['298', '360', '406', '433', '438', '439', '440', '446', '458']);

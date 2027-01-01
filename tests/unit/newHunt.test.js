@@ -5,6 +5,7 @@ import { METHOD_BY_ID } from '../../src/data/methods.js';
 import { MAIN_DEX, getPokemon, isAvailableIn } from '../../src/data/pokedex.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { huntMethodId, huntMethodIndex } from '../../src/domain/huntIndex.js';
+import { placesOf } from '../../src/domain/places.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions, sameHuntConfig } from '../../src/domain/newHunt.js';
 
@@ -79,10 +80,30 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
     for (const g of GAMES) for (const method of g.methods) {
       if (METHOD_BY_ID[method].eggs || g.id === 'rbj') continue;
       const known = index.byId.has(huntMethodId(g.id, method));
-      // Un Pokémon de ce jeu, sans Shiny Lock, qui n'est pas dans la liste de cette méthode.
-      const absent = MAIN_DEX.find(x => isAvailableIn(x, g.id) && !isLockedIn(x, g.id) && !index.byId.get(huntMethodId(g.id, method))?.keys.has(x.key));
+      // Un Pokémon de ce jeu, sans Shiny Lock ni cadeau jamais shiny, qui n'est pas dans la liste de cette méthode.
+      const isOffered = x => (placesOf(data, x)[g.id] || []).some(r => r.mode === 'static' || r.mode.startsWith('gift'));
+      const absent = MAIN_DEX.find(x => isAvailableIn(x, g.id) && !isLockedIn(x, g.id) && !isOffered(x) && !index.byId.get(huntMethodId(g.id, method))?.keys.has(x.key));
       if (absent) expect(canHuntWith(absent, { game: g.id, method }, data), `${g.id} ${method} ${absent.name}`).toBe(known && method !== 'reset' ? false : null);
     }
+  });
+
+  it('Soft Reset : impossible, et dit, quand l\'app sait que tous les cadeaux et rencontres fixes du jeu ne seront jamais shiny', () => {
+    const reset = (key, game) => [canHuntWith(p(key), { game, method: 'reset' }, data), huntWarning(p(key), { game, method: 'reset' }, data)];
+    const why = text => [false, `«\u00a0Soft Reset\u00a0»\u00a0: ${text}`];
+    for (const key of ['151', '249', '250', '386', 'v-deoxys-speed']) expect(reset(key, 'rse'), key).toEqual(why(`dans RSE, ${p(key).name} demande un ticket qui n'est plus distribué.`));
+    for (const key of ['483', '484', '487']) expect(reset(key, 'hgss'), key).toEqual(why(`dans HGSS, ${p(key).name} demande un Arceus d'évènement qui n'est plus distribué.`));
+    for (const key of ['491', '492']) expect(reset(key, 'dpp'), key).toEqual(why(`dans DPPt, ${p(key).name} demande un objet qui n'est plus distribué.`));
+    expect(reset('143', 'xy')).toEqual(why('dans XY, Ronflex n\'est jamais shiny en cadeau ou en rencontre unique.'));
+    expect(reset('1', 'swsh')).toEqual(why('dans EB, Bulbizarre n\'est jamais shiny en cadeau ou en rencontre unique.'));
+    // Un autre lieu convient (Latias errante), le ticket est donné (RFVF), ou l'app ne connaît aucun cadeau : rien à redire.
+    expect([reset('380', 'rse'), reset('386', 'frlg'), reset('491', 'bdsp'), reset('147', 'sv')]).toEqual([[true, ''], [true, ''], [true, ''], [null, '']]);
+    // La chasse préparée repart sur la vraie : Deoxys dans Rouge Feu / Vert Feuille.
+    expect(newHuntConfig(p('386'), context({ defaultGame: 'rse' }))).toMatchObject({ game: 'frlg', method: 'reset' });
+    for (const [key, game] of [['249', 'rse'], ['250', 'rse'], ['483', 'hgss'], ['487', 'hgss'], ['491', 'dpp']]) {
+      const cfg = newHuntConfig(p(key), context({ defaultGame: game }));
+      expect([cfg.game, canHuntWith(p(key), cfg, data)], `${key} ${game}`).toEqual([expect.not.stringMatching(new RegExp(`^${game}$`)), true]);
+    }
+    expect(newHuntConfig(p('151'), context({ defaultGame: 'rse' })).method).toBe('other'); // Mew : aucune chasse
   });
 
   it('Phione : son œuf vient de Manaphy', () => {

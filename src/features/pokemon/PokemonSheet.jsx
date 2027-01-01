@@ -3,9 +3,10 @@ import { Star, Timer, ExternalLink, Sparkles, ShieldAlert, Crown, Trash2, Plus, 
 import { useActions, useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { quickAddFields } from '../../domain/catch.js';
 import { selectCatchesByKey } from '../../state/selectors.js';
+import { otherForms } from '../../domain/family.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { useNav } from '../../state/nav.jsx';
-import { getPokemon, POKEDEX, gamesFor, VARIANT_LABELS } from '../../data/pokedex.js';
+import { getPokemon, gamesFor, VARIANT_LABELS } from '../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../data/games.js';
 import { fmtNumber, ofUnit } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
@@ -54,7 +55,7 @@ function PokemonDetails({ p, titleRef, onClose }) {
   const { openNewHunt, goTo, openPokemon } = useNav();
   const removeCopies = useRemoveCopies();
   const [showLists, setShowLists] = useState(false);
-  const family = POKEDEX.filter(x => x.baseId === p.baseId && x.key !== p.key);
+  const family = otherForms(p);
   const available = gamesFor(p);
 
   const onAdd = () => {
