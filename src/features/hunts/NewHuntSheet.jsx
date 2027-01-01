@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PlusCircle, Sparkles, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
@@ -33,6 +33,9 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
   const [edits, setEdits] = useState(/** @type {any} */ ({}));
   // « Changer de Pokémon », puis Retour : on retrouve celui d'avant.
   useBackClose(picking && !!target, () => setPicking(false));
+  // Pokémon choisi : la liste disparaît avec le bouton touché, le lecteur d'écran continue à partir du nom.
+  const name = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useEffect(() => { if (!picking && document.activeElement === document.body) name.current?.focus({ preventScroll: true }); }, [picking]);
 
   const exact = !!target && target.key === String(initialTarget);
   const proposed = useMemo(() => newHuntConfig(target, { data, settings, preset, exact }), [target, data, settings, preset, exact]);
@@ -85,7 +88,7 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
           <div className="flex items-center gap-3 p-3 rounded-3xl bg-gradient-to-r from-amber-500/10 to-slate-950 border border-amber-500/30">
             <Sprite pokemon={target} className="w-20 h-20" />
             <div className="flex-1 min-w-0">
-              <div className="text-lg font-black text-white leading-tight break-words">{target.name}</div>
+              <div ref={name} tabIndex={-1} className="text-lg font-black text-white leading-tight break-words outline-none">{target.name}</div>
               <div className="flex flex-wrap gap-1 mt-1">{target.types.map(t => <TypeBadge key={t} type={t} small />)}</div>
             </div>
             <button onClick={() => setPicking(true)} className="icon-btn bg-slate-900 border border-slate-800" aria-label="Changer de Pokémon">

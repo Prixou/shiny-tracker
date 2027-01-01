@@ -62,7 +62,7 @@ const CHANGE_TEXT = {
 /** Carte de modification proposée par l'assistant : rien n'est fait avant « Appliquer ». */
 export function ChangeCard({ action, onChange }) {
   const store = useStoreApi();
-  const { setWishes, createList, setInList, toggleTimer } = useActions();
+  const { setWishes, createList, setInList, toggleTimer, stopIdleTimers } = useActions();
   const toast = useToast();
   const text = CHANGE_TEXT[action.kind]?.(action);
   if (!text) return null;
@@ -73,7 +73,10 @@ export function ChangeCard({ action, onChange }) {
       case 'ajouter_objectifs': return setWishes(action.keys, true);
       case 'retirer_objectifs': return setWishes(action.keys, false);
       case 'creer_liste': return createList({ name: action.name, emoji: action.emoji, keys: Object.fromEntries(action.keys.map(k => [k, true])) });
-      case 'pause_chasse': return store.getState().hunts.find(h => h.id === action.huntId)?.startedAt && toggleTimer(action.huntId);
+      case 'pause_chasse':
+        // Chrono oublié (une nuit…) : arrêté comme dans « Chasses », où la chasse propose de retirer ce temps.
+        stopIdleTimers();
+        return store.getState().hunts.find(h => h.id === action.huntId)?.startedAt && toggleTimer(action.huntId);
       default: return setInList(action.listId, action.keys, action.kind === 'ajouter_a_liste');
     }
   };

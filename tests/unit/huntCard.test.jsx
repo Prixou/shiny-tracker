@@ -65,3 +65,26 @@ it('nom qui commence par une voyelle : « le chrono d\'Évoli », « vérifie si
   expect(box.textContent).toContain('le chrono d\'Évoli');
   await act(async () => root.unmount());
 });
+
+it('pause demandée le lendemain : la nuit n\'est pas comptée sans le dire, la chasse propose de la retirer', async () => {
+  const H = 3600000;
+  const now = Date.now();
+  const hunt = ago => ({ id: 'h1', targetId: '133', game: 'sv', method: 'sv_wild', count: 40, status: 'active', startedAt: now - ago - H, updatedAt: now - ago, elapsedMs: 0 });
+  const paused = async ago => {
+    const store = createAppStore({ hunts: [hunt(ago)], settings: { autoPause: false } });
+    const box = document.createElement('div');
+    const root = createRoot(box);
+    const action = { type: 'change', kind: 'pause_chasse', keys: ['133'], huntId: 'h1', label: null };
+    await act(async () => root.render(<StoreProvider store={store}><ToastProvider><ChangeCard action={action} onChange={() => {}} /></ToastProvider></StoreProvider>));
+    await act(async () => [...box.querySelectorAll('button')].find(b => b.textContent.includes('Appliquer')).click());
+    await act(async () => root.unmount());
+    return store.getState().hunts[0];
+  };
+  const night = await paused(8 * H);
+  expect(night.startedAt).toBe(null);
+  expect(Math.round(night.idleMs / H)).toBe(8);
+  // Arrêt ordinaire, en pleine chasse : rien à retirer.
+  const evening = await paused(60000);
+  expect(evening.startedAt).toBe(null);
+  expect(evening.idleMs).toBe(undefined);
+});

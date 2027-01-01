@@ -80,6 +80,15 @@ test('Méthode d\'un tuto qui ne convient pas au Pokémon choisi : une autre est
   await expect(sheet(page).getByText('Une autre méthode')).toHaveCount(0);
 });
 
+test('Choix du Pokémon : un nom mal écrit trouve quand même, et le lecteur d\'écran continue à partir du nom choisi', async ({ page }) => {
+  await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
+  await sheet(page).getByRole('searchbox').fill('loklass');
+  await expect(sheet(page).getByText('Tu cherchais peut-être')).toBeVisible();
+  await sheet(page).getByRole('button', { name: /Lokhlass/ }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Lancer la chasse' })).toBeVisible();
+  await expect(sheet(page).getByText('Lokhlass', { exact: true })).toBeFocused();
+});
+
 test('« Changer de Pokémon » puis Retour : le choix précédent est intact', async ({ page }) => {
   await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
   await pick(page, 'Évoli');

@@ -5,6 +5,7 @@ import { useNav } from '../../state/nav.jsx';
 import { isLockedIn } from '../../data/games.js';
 import { DEFAULT_FILTERS, countActive, filterPokedex, singleGame, usableFilters } from '../../domain/dexFilter.js';
 import { hasDetails, quickAddFields } from '../../domain/catch.js';
+import { closestNames } from '../../domain/search.js';
 import { useDebouncedValue, useProgressiveList } from '../../lib/hooks.js';
 import { feedback } from '../../lib/feedback.js';
 import { plural } from '../../lib/format.js';
@@ -51,9 +52,15 @@ export default function DexView() {
   }, [setUiValue]);
 
   const hunt = useHuntFilter(filters.hunt);
-  const results = useMemo(
-    () => filterPokedex({ filters, query: debouncedQuery, shinies, catchesByKey, wishlist, lists, hideLocked: settings.hideLocked, showVariants: settings.showVariants, myGames: settings.myGames, huntKeys: hunt.keys }),
-    [filters, debouncedQuery, shinies, catchesByKey, wishlist, lists, settings.hideLocked, settings.showVariants, settings.myGames, hunt.keys]
+  const shown = useMemo(
+    () => ({ filters, shinies, catchesByKey, wishlist, lists, hideLocked: settings.hideLocked, showVariants: settings.showVariants, myGames: settings.myGames, huntKeys: hunt.keys }),
+    [filters, shinies, catchesByKey, wishlist, lists, settings.hideLocked, settings.showVariants, settings.myGames, hunt.keys]
+  );
+  const results = useMemo(() => filterPokedex({ ...shown, query: debouncedQuery }), [shown, debouncedQuery]);
+  // Nom mal écrit (« dracofeu ») : ceux qui lui ressemblent, parmi les Pokémon que les filtres laissent voir.
+  const similar = useMemo(
+    () => (results.length || !debouncedQuery.trim() ? [] : closestNames(filterPokedex({ ...shown, query: '' }), debouncedQuery)),
+    [results, shown, debouncedQuery]
   );
   const caughtInResults = useMemo(() => results.reduce((n, p) => n + (shinies[p.key] ? 1 : 0), 0), [results, shinies]);
   // Nouvelle recherche ou nouveaux filtres : on repart du haut de la liste.
@@ -144,8 +151,11 @@ export default function DexView() {
         <EmptyState icon={emptyTab.icon} title={emptyTab.title}>{emptyTab.text}</EmptyState>
       ) : results.length === 0 ? (
         <EmptyState icon={<Search className="w-7 h-7" />} title="Aucun Pokémon trouvé"
-          action={<button className="btn-secondary" onClick={() => { setQuery(''); if (!onlySearch) setFilters(DEFAULT_FILTERS); }}>{onlySearch ? 'Effacer la recherche' : 'Réinitialiser les filtres'}</button>}>
-          {onlySearch ? 'Essaie un autre nom ou un numéro.' : 'Essaie un autre nom ou retire quelques filtres.'}
+          action={<>
+            {similar.length > 0 && <div className="flex flex-wrap justify-center gap-2">{similar.map(p => <button key={p.key} className="chip chip-off" onClick={() => setQuery(p.name)}>{p.name}</button>)}</div>}
+            <button className="btn-secondary" onClick={() => { setQuery(''); if (!onlySearch) setFilters(DEFAULT_FILTERS); }}>{onlySearch ? 'Effacer la recherche' : 'Réinitialiser les filtres'}</button>
+          </>}>
+          {similar.length ? 'Tu cherchais peut-être\u00a0:' : onlySearch ? 'Essaie un autre nom ou un numéro.' : 'Essaie un autre nom ou retire quelques filtres.'}
         </EmptyState>
       ) : (
         <DexGrid items={results.slice(0, limit)} density={density}>

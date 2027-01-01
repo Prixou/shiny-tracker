@@ -46,6 +46,22 @@ test('Recherche sans résultat et sans filtre : on propose de l\'effacer, et l\'
   await expect(page.getByRole('button', { name: /^Abo, / })).toBeVisible();
 });
 
+test('Nom mal écrit : le Pokédex propose le bon, parmi les Pokémon que les filtres laissent voir', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByLabel('Rechercher un Pokémon');
+  await search.fill('dracofeu');
+  await expect(page.getByRole('heading', { name: 'Aucun Pokémon trouvé' })).toBeVisible();
+  await expect(page.getByText('Tu cherchais peut-être')).toBeVisible();
+  await page.getByRole('button', { name: 'Dracaufeu', exact: true }).click();
+  await expect(search).toHaveValue('Dracaufeu');
+  await expect(page.getByRole('button', { name: /^Dracaufeu, / })).toBeVisible();
+  // Rien de capturé : dans « Capturés », rien à proposer.
+  await page.getByRole('tab', { name: 'Capturés' }).click();
+  await search.fill('dracofeu');
+  await expect(page.getByText('Essaie un autre nom ou retire quelques filtres.')).toBeVisible();
+  await expect(page.getByText('Tu cherchais peut-être')).toHaveCount(0);
+});
+
 test('Onglets « Capturés », « Manquants » et « Objectifs » vides : le message dit quoi faire, sans parler de filtres', async ({ page, seed }) => {
   await page.goto('/');
   const tab = name => page.getByRole('tab', { name }).click();

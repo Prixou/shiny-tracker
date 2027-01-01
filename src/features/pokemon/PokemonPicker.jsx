@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Star, Check } from 'lucide-react';
 import { useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { POKEDEX, getPokemon } from '../../data/pokedex.js';
-import { searchPokemon } from '../../domain/search.js';
+import { closestNames, searchPokemon } from '../../domain/search.js';
 import { countOf, padId } from '../../lib/format.js';
 import { useDebouncedValue } from '../../lib/hooks.js';
 import { SearchField, Sprite } from '../../ui/index.js';
@@ -22,7 +22,10 @@ export default function PokemonPicker({ onPick, autoFocus = true, placeholder = 
       return wishes.length ? { title: 'Mes objectifs', list: wishes } : { title: 'Suggestions (non capturés)', list: POKEDEX.filter(p => !shinies[p.key] && !p.isShinyLocked).slice(0, 30) };
     }
     const list = searchPokemon(POKEDEX, search);
-    return { title: list.length ? countOf(list.length, 'résultats') : 'Aucun Pokémon trouvé', list: list.slice(0, MAX_RESULTS) };
+    if (list.length) return { title: countOf(list.length, 'résultats'), list: list.slice(0, MAX_RESULTS) };
+    // Nom mal écrit (« loklass ») : ceux qui lui ressemblent.
+    const similar = closestNames(POKEDEX, search);
+    return { title: similar.length ? 'Aucun Pokémon de ce nom. Tu cherchais peut-être\u00a0:' : 'Aucun Pokémon trouvé', list: similar };
   }, [search, wishlist, shinies]);
 
   return (
