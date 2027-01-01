@@ -21,9 +21,19 @@ describe('images de secours', () => {
 
   it('formes : leur image de Pokémon HOME et leur propre animation, jamais celles de l\'espèce', () => {
     const letter = getPokemon('v-unown-b');
-    expect(chain(artworkUrl(letter))).toEqual(['other/home/shiny/201-b.png', 'shiny/201-b.png']);
-    expect(chain(animatedUrl(letter, false))).toEqual(['other/showdown/201-b.gif', 'other/home/201-b.png', '201-b.png']);
+    expect(chain(artworkUrl(letter))).toEqual(['other/home/shiny/201-b.png', 'other/official-artwork/shiny/201-b.png', 'shiny/201-b.png']);
+    expect(chain(animatedUrl(letter, false))).toEqual(['other/showdown/201-b.gif', 'other/home/201-b.png', 'other/official-artwork/201-b.png', '201-b.png']);
     expect(chain(animatedUrl(getPokemon('v-charizard-mega-x')))[0]).toBe('other/showdown/shiny/10034.gif');
+  });
+
+  it('cinq formes absentes de Pokémon HOME : leur illustration officielle, pas un petit sprite agrandi', () => {
+    const official = POKEDEX.filter(p => p.isVariant && !p.hasArtwork && !short(artworkUrl(p)).startsWith('other/home/'));
+    expect(official.map(p => short(artworkUrl(p))).sort()).toEqual([
+      'other/official-artwork/shiny/1012-artisan.png', 'other/official-artwork/shiny/1013-masterpiece.png', 'other/official-artwork/shiny/172-spiky-eared.png',
+      'other/official-artwork/shiny/854-antique.png', 'other/official-artwork/shiny/855-antique.png'
+    ]);
+    expect(short(artworkUrl(getPokemon('v-pichu-spiky-eared'), false))).toBe('other/official-artwork/172-spiky-eared.png');
+    expect(chain(animatedUrl(getPokemon('v-sinistea-antique')))).toContain('other/official-artwork/shiny/854-antique.png');
   });
 
   it('femelles : leur image, leur animation, et l\'espèce en dernier recours', () => {

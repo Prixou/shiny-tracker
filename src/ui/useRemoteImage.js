@@ -22,10 +22,11 @@ export function imageSources(url) {
   const [, root, kind, shiny = '', female = '', id] = m;
   const at = path => `${root}/${path}${id}.png`;
   const small = at(shiny);
-  // Les illustrations officielles sont rangées par numéro : aucune pour une forme (« 201-b »).
-  const art = /^\d+$/.test(id) ? [at(`other/official-artwork/${shiny}`)] : [];
-  if (female) return unique([url, at(`other/home/${shiny}${female}`), at(`${shiny}${female}`), ...(kind ? art : []), small]);
-  return kind ? unique([url, ...art, at(`other/home/${shiny}`), small]) : [url];
+  const art = at(`other/official-artwork/${shiny}`);
+  const home = at(`other/home/${shiny}`);
+  if (female) return unique([url, at(`other/home/${shiny}${female}`), at(`${shiny}${female}`), ...(kind ? [art] : []), small]);
+  // Une forme (« 201-b ») garde l'image de sa fiche : celle de Pokémon HOME d'abord.
+  return kind ? unique([url, ...(/^\d+$/.test(id) ? [art, home] : [home, art]), small]) : [url];
 }
 const unique = urls => [...new Set(urls)];
 

@@ -202,6 +202,8 @@ export const gamesFor = p => GAMES.filter(g => g.dexes && isAvailableIn(p, g.id)
 const imageFile = (p, shiny) => (p?.spritePath || `shiny/${p?.pokeId ?? 0}.png`).slice(shiny ? 0 : 'shiny/'.length);
 /** Animations « shiny » restées dans les couleurs normales : Manglouton et les Arceus d'un autre type. */
 const MISCOLORED_ANIMATION = /^shiny\/(734|493-\w+)\.png$/;
+/** Formes que Pokémon HOME n'a pas en image : Pichu Troizépi et les formes rares des Pokémon thé. */
+const NOT_IN_HOME = /(^|\/)(172-spiky-eared|85[45]-antique|1012-artisan|1013-masterpiece)\.png$/;
 
 /** Petit sprite shiny. */
 export const spriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, true)}`;
@@ -215,8 +217,11 @@ export function animatedUrl(p, shiny = true) {
   const file = imageFile(p, shiny);
   return MISCOLORED_ANIMATION.test(file) ? null : `${SPRITES}/pokemon/other/showdown/${file.replace(/png$/, 'gif')}`;
 }
-/** Grande image : illustration officielle, ou celle de Pokémon HOME pour les formes et les femelles qui n'en ont pas. */
+/** Grande image : illustration officielle, ou celle de Pokémon HOME pour les formes et les femelles sans numéro à elles. */
 export function artworkUrl(p, shiny = true) {
-  if (p?.isVariant && !p.hasArtwork) return `${SPRITES}/pokemon/other/home/${imageFile(p, shiny)}`;
+  if (p?.isVariant && !p.hasArtwork) {
+    const file = imageFile(p, shiny);
+    return `${SPRITES}/pokemon/other/${NOT_IN_HOME.test(file) ? 'official-artwork' : 'home'}/${file}`;
+  }
   return `${SPRITES}/pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${p?.pokeId ?? 0}.png`;
 }
