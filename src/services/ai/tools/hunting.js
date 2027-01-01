@@ -21,8 +21,9 @@ import { resolveOne } from './lookup.js';
 import { aboutForm, charmCounts, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
-/** Autres méthodes d'un jeu citées à côté de la meilleure. */
-const MORE_METHODS = 2;
+// Jeux, puis lieux de chaque jeu, détaillés au plus : la réponse dit toujours ce qu'elle laisse de côté.
+const GAMES_SHOWN = 8;
+const PLACES_SHOWN = 8;
 
 /** @param {HuntOption} o */
 function describeOption(o) {
@@ -36,10 +37,11 @@ function describeOption(o) {
     methode: o.label,
     methode_id: o.cfg.method,
     ...ratesOf(o),
-    lieux: o.locations.slice(0, 8),
+    lieux: o.locations.slice(0, PLACES_SHOWN),
+    autres_lieux: Math.max(0, o.locations.length - PLACES_SHOWN) || undefined,
     estimation: o.estimate || undefined,
     remarque: o.note || undefined,
-    autres_methodes: o.more?.length ? o.more.slice(0, MORE_METHODS).map(x => `${optionLabel(x)} (${rateText(x)})`) : undefined,
+    autres_methodes: o.more?.length ? o.more.map(x => `${optionLabel(x)} (${rateText(x)})`) : undefined,
     charme_chroma_compte: charmCounts(o.cfg),
     transfert_home: homeTransfer(o.game)
   };
@@ -64,7 +66,7 @@ function aboutOptions(p, species, { mine, others }) {
 /** @type {Tool} */
 export const meilleuresOptions = {
   name: 'meilleures_options',
-  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. « pokemon_a_chasser » : sa pré-évolution, plus simple à trouver, à faire évoluer ensuite. Ce sont les données de référence de l\'app : base tes conseils dessus.',
+  description: 'Meilleures façons d\'obtenir un Pokémon en shiny, classées par taux, avec le jeu, la méthode, le taux, les lieux et si le Pokémon pourra aller dans Pokémon HOME. « pokemon_a_chasser » : sa pré-évolution, plus simple à trouver, à faire évoluer ensuite. « autres_jeux », « autres_lieux » : ce que la réponse ne détaille pas (la fiche du Pokémon montre tout). Ce sont les données de référence de l\'app : base tes conseils dessus.',
   schema: {
     type: 'object',
     properties: { pokemon: { type: 'string', description: 'Clé interne (de chercher_pokemon) ou nom' } },
@@ -87,7 +89,8 @@ export const meilleuresOptions = {
       shiny_assure: sure?.length ? sure.map(o => ({
         jeu: GAME_BY_ID[o.game]?.name || o.game, jeu_id: o.game, versions: o.versions || undefined, lieux: o.locations, comment: o.note || undefined
       })) : undefined,
-      options: mine.slice(0, 8).map(describeOption),
+      options: mine.slice(0, GAMES_SHOWN).map(describeOption),
+      autres_jeux: mine.length > GAMES_SHOWN ? mine.slice(GAMES_SHOWN).map(o => `${GAME_BY_ID[o.game].short} (${rateText(o)})`) : undefined,
       options_dans_des_jeux_non_possedes: myGamesSet(s.settings) ? others.slice(0, 5).map(describeOption) : undefined,
       pokemon_go: extra.map(describeOption),
       a_savoir: aboutOptions(p, species, { mine, others })

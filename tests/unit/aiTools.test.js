@@ -407,6 +407,21 @@ describe('outils de l\'assistant', () => {
     expect(hunt.actions[0].label).toBe('a'.repeat(199));
   });
 
+  it('meilleures_options : ce que la réponse ne détaille pas est compté (jeux, lieux, méthodes)', async () => {
+    const s = store();
+    const { out } = await call('meilleures_options', { pokemon: 'Léviator' }, s);
+    const { main } = bestOptions(findPokemon('130')[0], await loadEncounters(), bestOptionsPrefs(s.settings));
+    expect(main.length).toBeGreaterThan(8);
+    expect(out.options.length + out.autres_jeux.length).toBe(main.length);
+    expect(out.autres_jeux).toContainEqual(expect.stringMatching(/^RFVF \(1\/8/));
+    out.options.forEach((o, i) => {
+      expect(o.lieux.length + (o.autres_lieux || 0), o.jeu_id).toBe(main[i].locations.length);
+      expect(o.autres_methodes?.length || 0, o.jeu_id).toBe(main[i].more?.length || 0);
+    });
+    // Rien à ajouter : rien d'annoncé.
+    expect((await call('meilleures_options', { pokemon: 'Miraidon' }, s)).out.autres_jeux).toBeUndefined();
+  });
+
   describe('ce_soir', () => {
     const time = minutes => formatDuration(minutes * 60000, { short: true });
 
