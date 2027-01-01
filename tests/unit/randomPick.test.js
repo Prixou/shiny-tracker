@@ -57,6 +57,13 @@ describe('tirage : Pokémon possibles', () => {
     expect(huntable('bdsp', ['masuda', 'egg']).has('6')).toBe(false);
   });
 
+  it('un Pokémon croisé au hasard en expédition Dynamax, sans autre option dans le jeu, n\'est pas tiré', () => {
+    const pool = names(randomPool(opts({ game: 'swsh' }), ctx('swsh')));
+    for (const name of ['Smogogo', 'M. Mime', 'Raichu d\'Alola', 'Ossatueur d\'Alola']) expect(pool).not.toContain(name);
+    expect(pool).toEqual(expect.arrayContaining(['Mewtwo', 'Smogogo de Galar'])); // visés en expédition, ou chassables autrement
+    expect(huntMethodIndex(data).byId.get('swsh|dynamax').keys.has('110')).toBe(true); // « Chassable avec » les garde
+  });
+
   it('manquants, objectifs, région et type', () => {
     const eevee = getPokemon('133');
     expect(randomPool(opts({ pool: 'missing' }), ctx(null, { shinies: { 133: {} } }))).not.toContain(eevee);

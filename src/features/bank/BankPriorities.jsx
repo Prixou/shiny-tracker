@@ -97,7 +97,7 @@ export default function BankPriorities({ open }) {
   // Le toast d'annulation confirme l'ajout (« … dans « Avant la Banque » · Annuler »).
   const addToList = keys => {
     const list = lists.find(l => l.name === LIST_NAME);
-    if (list) setInList(list.id, keys, true, `${keys.length} Pokémon ajoutés à «\u00a0${LIST_NAME}\u00a0»`);
+    if (list) setInList(list.id, keys, true, `${keys.length} Pokémon ${plural(keys.length, 'ajouté', 'ajoutés')} à «\u00a0${LIST_NAME}\u00a0»`);
     else createList({ name: LIST_NAME, emoji: '⏳', keys: Object.fromEntries(keys.map(k => [k, true])) });
     feedback.success();
   };

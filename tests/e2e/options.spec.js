@@ -90,3 +90,14 @@ test('Plan Banque : exclusivités, méthodes masquées et jeux non possédés', 
   await plan.getByRole('button', { name: /OAC · Soft Reset/ }).click();
   await expect(plan.getByRole('button', { name: /Celebi.*pas à toi/ })).toBeVisible();
 });
+
+test('Plan Banque : « 1 Pokémon ajouté », au singulier, quand le groupe n\'en a qu\'un', async ({ page, seed }) => {
+  await seed({ lists: [{ id: 'l1', name: 'Avant la Banque', emoji: '⏳', keys: {}, createdAt: 1, updatedAt: 1 }], settings: { myGames: ['usum', 'sv'] } });
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Banque : J-\d+/ }).click();
+  const plan = page.getByRole('dialog', { name: 'Plan Banque Pokémon' });
+  await plan.getByRole('button', { name: /OAC · Soft Reset/ }).click();
+  await plan.getByRole('button', { name: /Ajouter à ma liste/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 Pokémon ajouté à « Avant la Banque »' })).toBeVisible();
+});

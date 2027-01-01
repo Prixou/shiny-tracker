@@ -47,7 +47,8 @@ export function randomOptions(saved = {}) {
 }
 
 /**
- * Pokémon qui ont au moins une méthode de chasse, dans ce jeu ou dans n'importe lequel (hors rencontres dont l'objet ne s'obtient plus).
+ * Pokémon qui ont au moins une méthode de chasse, dans ce jeu ou dans n'importe lequel : hors rencontres dont l'objet ne
+ * s'obtient plus, et hors espèces qu'on ne peut pas viser.
  * @param {HuntIndex | null | undefined} index Pokémon de chaque méthode.
  * @param {string | null} game null : tous les jeux.
  * @param {string[]} [hiddenMethods] Méthodes masquées dans les Réglages.
@@ -60,7 +61,7 @@ export function huntableKeys(index, game, hiddenMethods = []) {
   const keys = new Set();
   for (const e of index.entries) {
     if ((game && e.game !== game) || hidden.includes(e.method)) continue;
-    for (const key of e.keys) if (!needsLostItem(e.game, key)) keys.add(key);
+    for (const key of e.keys) if (!e.random.has(key) && !needsLostItem(e.game, key)) keys.add(key);
   }
   return keys;
 }
