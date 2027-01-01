@@ -24,7 +24,7 @@ function Result({ pokemon: p, game, data }) {
   return (
     <div className="space-y-2">
       <div className="text-xs font-mono font-black text-amber-400">{padId(p.id)}</div>
-      <h2 className="text-2xl font-black text-white">{p.name}</h2>
+      <h3 className="text-2xl font-black text-white">{p.name}</h3>
       <div className="flex justify-center gap-1.5">{p.types.map(t => <TypeBadge key={t} type={t} small />)}</div>
       {isLockedIn(p, game) ? <p className="text-xs text-slate-400">Shiny Lock&nbsp;: il ne se chasse pas{game ? ' dans ce jeu' : ''}.</p> : hunt && (
         <p className="text-xs text-slate-400">

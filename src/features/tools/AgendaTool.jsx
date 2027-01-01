@@ -41,7 +41,7 @@ export default function AgendaTool() {
 
       {sections.map(s => (
         <section key={s.id} aria-labelledby={`agenda-${s.id}`} className="space-y-3">
-          <h2 id={`agenda-${s.id}`} className="label-caps px-1 pt-1">{s.title} ({groups[s.id].length})</h2>
+          <h3 id={`agenda-${s.id}`} className="label-caps px-1 pt-1">{s.title} ({groups[s.id].length})</h3>
           {cards(groups[s.id], s.status)}
         </section>
       ))}

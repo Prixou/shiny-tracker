@@ -206,7 +206,7 @@ test('Nouvelle version prête, app quittée un instant : question à l\'assistan
     await tool('Tirage');
     await page.getByRole('button', { name: 'Lancer le tirage' }).click();
     await expect(page.getByRole('button', { name: 'Relancer' })).toBeEnabled();
-    const name = await page.locator('main h2').innerText();
+    const name = await page.getByRole('main').getByRole('heading', { level: 3 }).innerText();
     await leave(page);
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   });
