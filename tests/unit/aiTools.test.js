@@ -704,6 +704,7 @@ describe('outils de l\'assistant', () => {
   it('mêmes règles de collection que les écrans : à son ID, sans échange, Pokémon GO à part, distribution provisoire', async () => {
     const ctx = buildContext(store(), '');
     expect(ctx).toMatch(/shiny doit porter l'ID de l'utilisateur.*ne conseille pas d'échange/);
+    expect(ctx).toMatch(/ne conseille pas.*élevage avec un parent shiny/);
     expect(ctx).toMatch(/Shiny Lock reçu par distribution.*« provisoire »/);
     expect(ctx).toMatch(/Pokémon GO.*living dex/);
     // Aucun outil ne suggère l'inverse.
