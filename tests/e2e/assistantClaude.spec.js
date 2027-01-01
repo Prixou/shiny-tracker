@@ -16,10 +16,10 @@ const overflowing = page => page.evaluate(() => [...document.querySelectorAll('[
 const received = (page, n) => page.evaluate(i => window.claude.calls[i - 1].body.messages.map(m => `${m.role}: ${typeof m.content === 'string' ? m.content : m.content.map(b => b.text ?? b.type).join(' + ')}`), n);
 
 /** Double appui du doigt au même endroit : le second tombe sur le bouton qui a pris la place du premier. */
-async function doubleTap(page, button) {
+async function doubleTap(page, button, side = 0.5) {
   await button.click({ trial: true }); // attend qu'il soit actif et que le panneau ait fini de glisser
   const { x, y, width, height } = await button.boundingBox();
-  const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
+  const tap = () => page.touchscreen.tap(x + width * side, y + height / 2);
   await tap();
   await page.waitForTimeout(120);
   await tap();
@@ -174,6 +174,10 @@ test('Double appui sur « Appliquer » : la modification reste faite', async ({ 
   await expect(apply).toBeEnabled();
   await expect(sheet(page).getByText('Annulé', { exact: true })).toBeVisible();
   await expect.poll(lists).toBe(0);
+  // À droite du bouton, c'est « Ignorer » qui arrive sous le doigt : la carte peut encore être appliquée.
+  await apply.click();
+  await doubleTap(page, undo, 0.8);
+  await expect(apply).toBeEnabled();
 });
 
 test('Double appui sur « Envoyer » : la réponse arrive ; sur « Arrêter » : la question suivante ne part pas', async ({ page }) => {
