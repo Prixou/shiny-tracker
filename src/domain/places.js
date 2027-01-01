@@ -32,7 +32,7 @@ export const hasOwnPlaces = p => p.key in VARIANT_PLACES;
  * @returns {Place | null} null : elle n'y est pas.
  */
 function ownPlace(gameId, place, rule) {
-  if (!rule || rule.except?.includes(place.name) || (rule.only && !rule.only.includes(place.name))) return null;
+  if (!rule || rule.except?.includes(place.name) || rule.exceptModes?.includes(place.mode) || (rule.only && !rule.only.includes(place.name))) return null;
   const rank = typeof rule.version === 'object' ? rule.version[place.mode] : rule.version;
   if (rank === undefined || rule.both?.includes(place.name)) return place;
   const versions = (place.versions || allVersions(gameId)) & (1 << rank);

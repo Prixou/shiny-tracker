@@ -22,7 +22,9 @@ describe('variantes dont le lieu dépend de la forme', () => {
       for (const x of places) expect(versionNames('swsh', x.versions), `${key} ${x.name}`).toEqual([version]);
       for (const method of ['wild', 'raid']) expect(options(key, 'swsh').find(o => o.cfg.method === method).versions, `${key} ${method}`).toEqual([version]);
     }
-    expect(versions('876-f', 'swsh', 'dynamax-adventure')).toEqual([null]);
+    // Grand Antre : le mâle seulement (table du jeu lue dans PKHeX), dans les deux versions.
+    expect(versions('876', 'swsh', 'dynamax-adventure')).toEqual([null]);
+    expect(at('876-f', 'swsh', 'dynamax-adventure')).toEqual([]);
     expect(names('876-f', 'sv')).toEqual(names('876', 'sv')); // ailleurs, les mêmes lieux que le mâle
   });
 
@@ -71,6 +73,18 @@ describe('variantes dont le lieu dépend de la forme', () => {
     expect(oras('423')).toMatchObject({ via: '422' });
   });
 
+  it('genre imposé : pas de femelle annoncée là où le jeu donne toujours un mâle', () => {
+    expect(names('130', 'gsc', 'static')).toEqual(['Lac Colère']); // Léviator rouge
+    expect(at('130-f', 'gsc', 'static')).toEqual([]);
+    expect(names('130-f', 'gsc', 'super-rod')).toContain('Lac Colère'); // à la canne, les deux genres
+    expect(names('130-f', 'hgss', 'static')).toEqual(['Lac Colère']); // HeartGold / SoulSilver : genre au hasard
+    expect(at('443', 'b2w2', 'gift')).toHaveLength(1);
+    expect(at('443-f', 'b2w2')).toEqual([]);
+    expect(versions('593-f', 'b2w2', 'static')).toEqual(['Blanc 2']); // Moyade du jeudi
+    // Ses évolutions ne sont pas promises par ce cadeau non plus.
+    for (const key of ['444-f', '445-f']) if (getPokemon(key)) expect(bestOptions(getPokemon(key), data).sure, key).toEqual([]);
+  });
+
   it('la table ne cite que des Pokémon, des jeux, des versions et des lieux que l\'app connaît', () => {
     for (const [key, games] of Object.entries(VARIANT_PLACES)) {
       const { baseId, key: same } = getPokemon(key);
@@ -79,8 +93,9 @@ describe('variantes dont le lieu dépend de la forme', () => {
         const rows = data.encounters[baseId].filter(r => data.games[r[0]] === game);
         expect(rows.length, `${key} ${game}`).toBeGreaterThan(0);
         const known = rows.map(r => data.locations[r[1]]);
-        const { only = [], except = [], both = [], version = {} } = rule || {};
+        const { only = [], except = [], exceptModes = [], both = [], version = {} } = rule || {};
         expect([...only, ...except, ...both].filter(name => !known.includes(name)), `${key} ${game}`).toEqual([]);
+        expect(exceptModes.filter(mode => !rows.some(r => data.methods[r[2]] === mode)), `${key} ${game}`).toEqual([]);
         const ranks = typeof version === 'number' ? [version] : Object.values(version);
         for (const rank of ranks) expect(GAME_BY_ID[game].versions[rank], `${key} ${game}`).toBeTruthy();
       }

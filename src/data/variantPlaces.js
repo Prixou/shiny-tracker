@@ -6,6 +6,7 @@
  * @typedef {object} VariantRule
  * @property {string[]} [only] Les seuls lieux où elle apparaît (vide : aucun).
  * @property {string[]} [except] Les lieux de l'espèce où elle n'apparaît pas.
+ * @property {string[]} [exceptModes] Les modes de rencontre qui ne la donnent jamais (genre imposé).
  * @property {number | Record<string, number>} [version] La seule version qui l'a (son rang dans `versions`), ou une par mode de rencontre.
  * @property {string[]} [both] Les lieux où elle est quand même dans les deux versions.
  */
@@ -35,7 +36,11 @@ export const VARIANT_PLACES = {
   678: { swsh: { version: 0 } },
   '678-f': { swsh: { version: 1 } },
   876: { swsh: { version: 0, both: LAIR } },
-  '876-f': { swsh: { version: 1, both: LAIR } },
+  '876-f': { swsh: { version: 1, exceptModes: ['dynamax-adventure'] } },
+  // Genre imposé : Léviator rouge et Griknot offert toujours mâles, Moyade du jeudi mâle dans Noir 2 et femelle dans Blanc 2.
+  '130-f': { gsc: { exceptModes: ['static'] } },
+  '443-f': { b2w2: { exceptModes: ['gift'] } },
+  '593-f': { b2w2: { version: { static: 1 } } },
   // Bargantua : la fiche de l'espèce a les versions du motif rouge, celui de son image.
   550: {
     bw: unova(0), b2w2: unova(0), xy: { version: { 'super-rod': 0, 'good-rod': 1 }, both: ['Route 21'] }, usum: { version: 0 },
