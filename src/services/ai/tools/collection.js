@@ -43,6 +43,8 @@ export const pokemonManquants = {
     const region = args.region ? resolveRegion(args.region) : null;
     const type = args.type ? resolveType(args.type) : null;
     const jeu = args.jeu ? resolveGame(args.jeu) : null;
+    // Pokémon GO n'a pas de Pokédex connu : répondre 0 ferait croire qu'il n'y manque rien.
+    if (jeu && !jeu.dexes) throw new Error(`L'app ne sait pas quels Pokémon sont dans « ${jeu.name} » : dis-le à l'utilisateur. Sans « jeu », la liste donne tous ses manquants.`);
     // Un objectif peut être une variante (Méga-Évolution, femelle…), comme dans l'onglet Objectifs.
     const pool = args.objectifs_seulement ? POKEDEX : MAIN_DEX;
     const matching = pool.filter(p => (!region || p.region === region.id)

@@ -199,6 +199,10 @@ describe('outils de l\'assistant', () => {
     expect(none.out).toMatchObject({ total_manquants: 0, total_correspondants: 0 });
   });
 
+  it('pokemon_manquants dans Pokémon GO : Pokédex inconnu de l\'app, et non « rien ne te manque »', async () => {
+    await expect(call('pokemon_manquants', { jeu: 'Pokémon GO' })).rejects.toThrow(/ne sait pas quels Pokémon sont dans « Pokémon GO »/);
+  });
+
   it('pokemon_manquants : tous les objectifs de l\'onglet, variantes comprises', async () => {
     const keys = ['6', '26-alola', '3-f', 'v-charizard-mega-x'];
     const s = store({ wishlist: Object.fromEntries(['25', ...keys].map(k => [k, true])) });
