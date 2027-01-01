@@ -126,6 +126,17 @@ describe('jeu ou méthode corrigés dans la fiche', () => {
     expect(suggestedOdds(quick({ game: 'xy', method: 'radar', odds: 99 }), DEFAULT_SETTINGS)).toBe(null);
     expect(suggestedOdds(quick({ game: 'xy', method: 'other', odds: 99 }), DEFAULT_SETTINGS)).toBe(null);
   });
+
+  it('chaîne saisie avec une ancienne version, restée à 1/4096 : propose le taux de ses rencontres', () => {
+    const radar = { game: 'xy', method: 'radar', count: 300 };
+    const stale = quick({ ...radar, odds: 4096 });
+    expect(suggestedOdds(stale, DEFAULT_SETTINGS)).toBe(100);
+    const fixed = edit(stale, { odds: 100, luck: null });
+    expect(fixed).toMatchObject({ ...measured(radar), customOdds: null });
+    for (const c of [fixed, quick({ ...radar, count: 0 }), quick({ ...radar, odds: 250 }), { ...stale, huntId: 'h1' }, { ...stale, phaseOf: 'h1' }]) expect(suggestedOdds(c, DEFAULT_SETTINGS)).toBe(null);
+    // Le Charme obtenu depuis ne remet pas en cause un taux juste.
+    expect(suggestedOdds(fixed, { ...DEFAULT_SETTINGS, charm: true })).toBe(null);
+  });
 });
 
 describe('distribution', () => {
