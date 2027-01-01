@@ -53,17 +53,22 @@ const config = (c, charm) => ({ game: c.game || 'other', method: c.method, opts:
 export const computedOdds = (c, settings) => Math.round(oddsAt(config(c, hasCharm(settings, c.game))));
 
 /**
- * Taux et chance d'une capture dont on connaît les rencontres, comme à la fin d'une chasse : une chaîne ou des KO changent
- * le taux au fil des rencontres.
+ * Taux et chance après ces rencontres, comme à la fin d'une chasse : une chaîne ou des KO changent le taux en cours de route.
+ * @param {import('./types.js').OddsConfig} cfg
+ * @param {number[]} chains Rencontres de chaque chaîne.
+ * @returns {{ odds: number, luck: number | null }}
+ */
+const oddsAfter = (cfg, chains) => ({
+  odds: Math.round(oddsAt(cfg, chains.at(-1))), luck: chains.some(n => n > 0) ? luckRatio(cfg, chains) : null
+});
+
+/**
+ * Taux et chance d'une capture dont on connaît les rencontres (Charme Chroma selon « Mes jeux »).
  * @param {CatchDetails} c
  * @param {Partial<Settings>} [settings]
  * @param {number[]} [chains] Rencontres de chaque chaîne (une seule si on n'en sait pas plus).
- * @returns {{ odds: number, luck: number | null }}
  */
-export function countedOdds(c, settings, chains = [c.count || 0]) {
-  const cfg = config(c, hasCharm(settings, c.game));
-  return { odds: Math.round(oddsAt(cfg, chains.at(-1))), luck: c.count ? luckRatio(cfg, chains) : null };
-}
+export const countedOdds = (c, settings, chains = [c.count || 0]) => oddsAfter(config(c, hasCharm(settings, c.game)), chains);
 
 /**
  * Le taux suit-il les rencontres (chaîne, KO) ?
@@ -123,9 +128,10 @@ export function changeOrigin(c, change, settings, chains) {
 export function detailsPatch(c, patch, settings) {
   if (patch.game !== undefined || patch.method !== undefined) return { ...changeOrigin(c, patch, settings), ...patch, verified: true };
   if (patch.odds === undefined) {
-    // Un taux qui ne vient pas de ce calcul (chasse d'avant le Charme Chroma, ancienne saisie) ne bouge pas.
-    const follows = patch.count !== undefined && isChained(c) && sameOdds(countedOdds(c, settings).odds, c.odds);
-    return { ...patch, ...(follows ? newOdds({ ...c, ...patch }, settings) : {}), verified: true };
+    if (patch.count === undefined || c.customOdds || !isChained(c)) return { ...patch, verified: true };
+    // Le même calcul que pour le taux enregistré, avec ou sans Charme (on a pu l'obtenir depuis) ; venu d'ailleurs, il ne bouge pas.
+    const charm = [false, true].find(x => sameOdds(oddsAfter(config(c, x), [c.count || 0]).odds, c.odds));
+    return { ...patch, ...(charm === undefined ? {} : oddsAfter(config(c, charm), [patch.count])), verified: true };
   }
   const auto = newOdds({ ...c, customOdds: null }, settings);
   const odds = patch.odds || auto.odds;
