@@ -18,7 +18,6 @@
     "src/domain/**/*.js",
     "src/lib/**/*.js",
     "src/services/**/*.js",
-    "src/state/store.js",
-    "src/state/persistence.js"
+    "src/state/**/*.js"
   ]
 }

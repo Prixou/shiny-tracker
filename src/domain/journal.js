@@ -3,12 +3,12 @@
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { GAME_BY_ID } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
-import { BALL_BY_ID, REGION_BY_ID, regionForId } from '../data/constants.js';
+import { BALL_BY_ID, REGIONS, REGION_BY_ID } from '../data/constants.js';
 import { getPokemon } from '../data/pokedex.js';
 import { formatDuration, monthLabel } from '../lib/format.js';
-import { normalize } from '../lib/text.js';
 import { catchRatio } from './luck.js';
 import { needsReview } from './bulkEdit.js';
+import { pokemonSearch } from './search.js';
 
 /**
  * Une ligne du journal.
@@ -33,13 +33,10 @@ export const JOURNAL_SORTS = /** @type {const} */ ([
   { id: 'dex', label: 'N° du Pokédex' },
   { id: 'most', label: 'Plus de rencontres' },
   { id: 'luckiest', label: 'Les plus chanceux' },
-  { id: 'unluckiest', label: 'Les plus longs (vs taux)' }
+  { id: 'unluckiest', label: 'Les moins chanceux' }
 ]);
 
-/** Filtres : tout, shiny à vérifier (ajoutés d'un geste), shiny sans date. */
-export const JOURNAL_FILTERS = /** @type {const} */ (['all', 'review', 'undated']);
-
-/** @type {Record<string, (c: Catch) => boolean>} */
+/** Filtres : tout, shiny à vérifier (ajoutés d'un geste), shiny sans date. @type {Record<string, (c: Catch) => boolean>} */
 const FILTER_TESTS = { all: () => true, review: needsReview, undated: c => !c.date };
 
 /**
@@ -78,22 +75,22 @@ const SORT_CMP = {
 };
 
 /**
- * Lignes filtrées (recherche dans le nom, le surnom et les notes) puis triées.
+ * Lignes filtrées (recherche dans le nom, le numéro, le surnom et les notes) puis triées.
  * @param {JournalEntry[]} entries
  * @param {{ query?: string, filter?: string, sort?: string }} options
  * @returns {JournalEntry[]}
  */
 export function journalList(entries, { query = '', filter = 'all', sort = 'recent' }) {
-  const q = normalize(query);
+  const matches = pokemonSearch(query);
   const keep = FILTER_TESTS[filter] || FILTER_TESTS.all;
   return entries
-    .filter(e => keep(e.rec) && (!q || e.p.search.includes(q) || normalize(e.rec.nickname).includes(q) || normalize(e.rec.notes).includes(q)))
+    .filter(e => keep(e.rec) && matches(e.p, e.rec.nickname, e.rec.notes))
     .sort(SORT_CMP[sort] || SORT_CMP.recent);
 }
 
 /**
  * Regroupement : par mois pour les tris par date (« Date inconnue » à part), par région pour le tri
- * par numéro, sinon un seul groupe.
+ * par numéro (une forme régionale compte dans la région où elle est apparue), sinon un seul groupe.
  * @param {JournalEntry[]} list
  * @param {string} sort
  * @returns {JournalGroup[]}
@@ -107,7 +104,7 @@ export function journalGroups(list, sort) {
     keyOf = e => (e.rec.date ? e.rec.date.slice(0, 7) : 'unknown');
     labelOf = k => (k === 'unknown' ? 'Date inconnue' : monthLabel(k));
   } else if (sort === 'dex') {
-    keyOf = e => regionForId(e.p.id);
+    keyOf = e => e.p.region;
     labelOf = k => REGION_BY_ID[k]?.name || k;
   } else {
     return [{ key: 'all', label: null, items: list }];
@@ -119,11 +116,15 @@ export function journalGroups(list, sort) {
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(e);
   }
-  return [...map].map(([key, items]) => ({ key, label: labelOf(key), items }));
+  const groups = [...map].map(([key, items]) => ({ key, label: labelOf(key), items }));
+  return sort === 'dex' ? groups.sort((a, b) => regionRank(a.key) - regionRank(b.key)) : groups;
 }
 
-const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Marque', 'Notes'];
-const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const regionRank = id => REGIONS.findIndex(r => r.id === id);
+
+const HEADER = ['N°', 'Pokémon', 'Surnom', 'Date', 'Jeu', 'Méthode', 'Ball', 'Rencontres', 'Taux (1/x)', 'Durée', 'Sexe', 'Nature', 'Talent', 'Niveau', 'Baron', 'Insigne ou ruban', 'Notes'];
+// Une note ou un surnom qui commence par « = », « + », « - » ou « @ » serait lu comme une formule par le tableur.
+const esc = v => `"${String(v ?? '').replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
 
 /**
  * `entries` : [{ p (Pokémon), rec (capture) }]. Commence par un BOM pour qu'Excel lise l'UTF-8.
@@ -135,7 +136,7 @@ export function journalCsv(entries) {
   const rows = [HEADER];
   for (const { p, rec } of entries) {
     rows.push([p.id, p.name, rec.nickname, rec.date, GAME_BY_ID[rec.game]?.name, METHOD_BY_ID[rec.method]?.name, BALL_BY_ID[rec.ball]?.name,
-      rec.count, rec.odds ? `1/${rec.odds}` : '', rec.elapsedMs ? formatDuration(rec.elapsedMs) : '', rec.gender === 'm' ? '♂' : rec.gender === 'f' ? '♀' : '',
+      rec.count, rec.odds || '', rec.elapsedMs ? formatDuration(rec.elapsedMs) : '', rec.gender === 'm' ? '♂' : rec.gender === 'f' ? '♀' : '',
       rec.nature, rec.ability, rec.level, rec.alpha ? 'Oui' : '', rec.mark, rec.notes]);
   }
   return '﻿' + rows.map(r => r.map(esc).join(';')).join('\n');

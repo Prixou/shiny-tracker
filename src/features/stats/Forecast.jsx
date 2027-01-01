@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Hourglass, ChevronDown } from 'lucide-react';
-import { forecast } from '../../domain/forecast.js';
-import { fmtNumber } from '../../lib/format.js';
+import { MIN_DAYS, MIN_NEW, forecast } from '../../domain/forecast.js';
+import { fmtNumber, unitFor } from '../../lib/format.js';
 import { RegionIcon } from '../../ui/index.js';
 
 const monthYear = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
+const TOO_FEW = 'Pas encore assez de captures';
 
 /** Date de fin estimée du living dex shiny, au rythme des derniers mois. */
 export default function Forecast({ catches }) {
@@ -16,9 +17,11 @@ export default function Forecast({ catches }) {
     <section className="card p-4 space-y-3">
       <div className="flex items-center gap-2 label-caps"><Hourglass className="w-4 h-4 text-amber-400" /> Date de fin estimée</div>
       {f.remaining === 0 ? (
-        <p className="text-sm text-emerald-300 font-bold">Living dex shiny terminé (hors Shiny Lock) ! 🎉</p>
+        <p className="text-sm text-emerald-300 font-bold">Living dex shiny terminé (hors Shiny Lock)&nbsp;! 🎉</p>
       ) : !f.window ? (
-        <p className="text-sm text-slate-400">Pas assez de captures récentes : il faut au moins 3 nouvelles espèces sur les 12 derniers mois pour estimer une date.</p>
+        <p className="text-sm text-slate-400">
+          <strong className="text-slate-200">{TOO_FEW}.</strong> Il faut au moins {MIN_NEW} nouvelles espèces datées, sur {MIN_DAYS} jours ou plus, dans les 12 derniers mois.
+        </p>
       ) : (
         <>
           <div className="flex items-end justify-between gap-3">
@@ -28,7 +31,7 @@ export default function Forecast({ catches }) {
             </div>
             <div className="shrink-0 text-right">
               <div className="text-lg font-black font-mono text-amber-400">{fmtNumber(f.remaining)}</div>
-              <div className="text-[10px] font-bold uppercase text-slate-500">restants</div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">{unitFor(f.remaining, 'restants')}</div>
             </div>
           </div>
           <button onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center justify-between min-h-11 text-sm font-bold text-slate-300">
@@ -41,16 +44,19 @@ export default function Forecast({ catches }) {
                   <span className="w-5 flex justify-center shrink-0"><RegionIcon region={r} /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold text-slate-300 truncate">{r.name}</span>
-                    {r.eta !== 0 && <span className="block text-[11px] text-slate-500">{r.left} restants</span>}
+                    {r.eta !== 0 && <span className="block text-[11px] text-slate-400">{r.left} {unitFor(r.left, 'restants')}</span>}
                   </span>
-                  <span className={`shrink-0 text-xs font-bold text-right ${r.eta === 0 ? 'text-emerald-400' : r.eta ? 'text-slate-200' : 'text-slate-500'}`}>
-                    {r.eta === 0 ? 'Terminée ✓' : r.eta ? monthYear.format(r.eta) : 'pas de capture récente'}
+                  <span className={`shrink-0 text-xs font-bold text-right ${r.eta === 0 ? 'text-emerald-400' : r.eta ? 'text-slate-200' : 'text-slate-400'}`}>
+                    {r.eta === 0 ? 'Terminée ✓' : r.eta ? monthYear.format(r.eta) : TOO_FEW}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-[11px] text-slate-500">Estimation simple, hors Shiny Lock : les dernières espèces sont souvent les plus longues à obtenir.</p>
+          <p className="text-[11px] text-slate-400">
+            {open && <>Chaque région avance à son propre rythme&nbsp;: sa date peut dépasser celle du total. </>}
+            Estimation simple, hors Shiny Lock&nbsp;: les dernières espèces sont souvent les plus longues à obtenir.
+          </p>
         </>
       )}
     </section>

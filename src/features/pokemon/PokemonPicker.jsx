@@ -1,35 +1,36 @@
 import { useMemo, useState } from 'react';
-import { Search, Star, Check } from 'lucide-react';
+import { Star, Check } from 'lucide-react';
 import { useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { POKEDEX, getPokemon } from '../../data/pokedex.js';
-import { normalize } from '../../lib/text.js';
+import { closestNames, searchPokemon } from '../../domain/search.js';
+import { countOf, padId } from '../../lib/format.js';
 import { useDebouncedValue } from '../../lib/hooks.js';
-import { Sprite } from '../../ui/index.js';
+import { SearchField, Sprite } from '../../ui/index.js';
 
+const MAX_RESULTS = 60;
+
+/** Choix d'un Pokémon : recherche dans tout le Pokédex (variantes comprises) ; sans recherche, les objectifs ou des suggestions. */
 export default function PokemonPicker({ onPick, autoFocus = true, placeholder = 'Rechercher le Pokémon ciblé…' }) {
   const shinies = useShinies();
   const wishlist = useAppState(s => s.wishlist);
   const [query, setQuery] = useState('');
-  const q = useDebouncedValue(normalize(query), 100);
+  const search = useDebouncedValue(query.trim(), 100);
 
   const results = useMemo(() => {
-    if (!q) {
+    if (!search) {
       const wishes = Object.keys(wishlist).map(getPokemon).filter(Boolean);
-      return { title: wishes.length ? 'Mes objectifs' : 'Suggestions (non capturés)', list: wishes.length ? wishes : POKEDEX.filter(p => !shinies[p.key] && !p.isShinyLocked).slice(0, 30) };
+      return wishes.length ? { title: 'Mes objectifs', list: wishes } : { title: 'Suggestions (non capturés)', list: POKEDEX.filter(p => !shinies[p.key] && !p.isShinyLocked).slice(0, 30) };
     }
-    const num = q.replace(/^#?0*/, '');
-    const list = POKEDEX.filter(p => p.search.includes(q) || String(p.id) === num);
-    list.sort((a, b) => (b.search.startsWith(q) - a.search.startsWith(q)) || a.id - b.id);
-    return { title: `${list.length} résultat${list.length > 1 ? 's' : ''}`, list: list.slice(0, 60) };
-  }, [q, wishlist, shinies]);
+    const list = searchPokemon(POKEDEX, search);
+    if (list.length) return { title: countOf(list.length, 'résultats'), list: list.slice(0, MAX_RESULTS) };
+    // Nom mal écrit (« loklass ») : ceux qui lui ressemblent.
+    const similar = closestNames(POKEDEX, search);
+    return { title: similar.length ? 'Aucun Pokémon de ce nom. Tu cherchais peut-être\u00a0:' : 'Aucun Pokémon trouvé', list: similar };
+  }, [search, wishlist, shinies]);
 
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-        <input type="search" enterKeyHint="search" autoFocus={autoFocus} autoComplete="off" autoCorrect="off" spellCheck="false"
-          value={query} onChange={e => setQuery(e.target.value)} placeholder={placeholder} className="input pl-11" />
-      </div>
+      <SearchField value={query} onChange={setQuery} label="Rechercher un Pokémon" placeholder={placeholder} autoFocus={autoFocus} />
       <div className="label-caps">{results.title}</div>
       <div className="grid grid-cols-1 gap-1.5">
         {results.list.map(p => (
@@ -37,8 +38,8 @@ export default function PokemonPicker({ onPick, autoFocus = true, placeholder = 
             className="flex items-center gap-3 p-2 pr-3 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800 text-left">
             <Sprite pokemon={p} className="w-12 h-12" />
             <span className="flex-1 min-w-0">
-              <span className="block text-sm font-bold text-slate-100 truncate">{p.name}</span>
-              <span className="block text-xs text-slate-500 font-mono">#{String(p.id).padStart(4, '0')}</span>
+              <span className="block text-sm font-bold text-slate-100 leading-snug">{p.name}</span>
+              <span className="block text-xs text-slate-400 font-mono">{padId(p.id)}</span>
             </span>
             {wishlist[p.key] && <Star className="w-4 h-4 text-amber-400 fill-amber-400" />}
             {shinies[p.key] && <Check className="w-4 h-4 text-emerald-400" />}

@@ -16,7 +16,7 @@
  * Exemplaire shiny capturé.
  * @typedef {object} Catch
  * @property {string} id
- * @property {string} key Clé du Pokémon (« 25 », « 37-alola », « 6-mega-x »…).
+ * @property {string} key Clé du Pokémon (« 25 », « 37-alola », « v-charizard-mega-x »…).
  * @property {string} date Date locale « AAAA-MM-JJ » ('' si inconnue).
  * @property {number} timestamp
  * @property {string} method
@@ -32,6 +32,7 @@
  * @property {'' | 'm' | 'f'} gender
  * @property {string} notes
  * @property {string | null} huntId Chasse d'origine.
+ * @property {string} [phaseOf] Chasse pendant laquelle ce shiny est apparu (phase) : ses rencontres y sont déjà comptées.
  * @property {number} updatedAt
  * @property {string} [nature]
  * @property {string} [ability]
@@ -44,6 +45,8 @@
  * @property {boolean} [provisional] Exemplaire provisoire (distribution), à remplacer par un shiny chassé soi-même.
  * @property {boolean} [verified] Détails confirmés (édition en lot ou fiche) : n'est plus « à vérifier ».
  * @property {boolean} [boxed] Exemplaire rangé à sa place dans les boîtes HOME du living dex.
+ * @property {boolean} [wished] Son Pokémon était un objectif : retirer la capture l'y remet.
+ * @property {number} [customOdds] Taux saisi à la main (1/x), gardé quand le jeu ou la méthode changent.
  */
 
 /**
@@ -70,10 +73,13 @@
  * @property {Phase[]} phases
  * @property {number} elapsedMs Temps cumulé hors chrono en cours.
  * @property {number | null} startedAt Début du chrono en cours (null : en pause).
+ * @property {number} [offTimer] Rencontres faites sans chrono (compteur de départ, correction à la main) : exclues du rythme.
+ * @property {number} [idleMs] Chrono arrêté faute d'appui : temps passé sans rien compter, proposé au retrait.
  * @property {'active' | 'done'} status
  * @property {number} createdAt
  * @property {number} updatedAt
  * @property {number | null} finishedAt
+ * @property {boolean} [wished] Chasse terminée : son Pokémon était un objectif, la reprendre l'y remet.
  * @property {string} notes
  */
 
@@ -116,8 +122,21 @@
  * @property {number} odds Meilleur taux atteignable (1/x).
  * @property {string} label
  * @property {string[]} locations
- * @property {string | null} [estimate]
  * @property {string | null} [note]
+ * @property {string[]} [versions] Versions où cette option existe, si ce n'est pas dans toutes.
+ * @property {string} [via] Clé de la pré-évolution à chasser, puis à faire évoluer.
+ * @property {number} [perHour] Essais par heure, si la méthode est ici bien plus lente que d'habitude.
+ * @property {number} [share] Un individu sur combien convient (femelle cherchée, évolution réservée à un genre, forme tirée au hasard) :
+ *   compté dans le classement.
+ * @property {boolean} [guaranteed] Shiny assuré (un par partie) : rien à compter.
+ * @property {boolean} [aside] Rencontre au hasard, impossible à cibler : jamais proposée comme meilleure option.
+ */
+
+/**
+ * Un lieu où l'on rencontre un Pokémon : [jeu, lieu, mode, niveau min, niveau max, chance %, versions, condition].
+ * `versions` est absent (ou 0) quand toutes les versions du jeu sont concernées (sinon : bits, dans l'ordre de `versions`),
+ * `condition` quand la chance est celle du cas ordinaire.
+ * @typedef {[number, number, number, number, number, number, number?, number?]} PlaceRow
  */
 
 /**
@@ -127,18 +146,22 @@
  * @property {string[]} games Identifiants de jeu.
  * @property {string[]} methods Modes de rencontre PokéAPI (« walk », « old-rod »…).
  * @property {string[]} locations
- * @property {Record<string, Array<[number, number, number, number, number, number]>>} encounters
- *   Par espèce : [jeu, lieu, mode, niveau min, niveau max, chance %].
- * @property {number[]} [svEventOutbreaks] Espèces déjà vues en apparition massive évènementielle (ÉV).
+ * @property {string[]} [conditions] Quand une chance est vraie : « la nuit », « apparition massive »…
+ * @property {Record<string, PlaceRow[]>} encounters Par Pokémon (clé d'espèce ou de forme régionale).
+ * @property {Record<string, Record<string, PlaceRow[]>>} [forms] Lieux des formes (clé → jeu → lignes) dans les jeux dont les tables
+ *   les distinguent. Liste vide : l'espèce est dans ce jeu, pas cette forme.
+ * @property {Record<string, number>} [svRaids] Raids Téracristal classiques d'ÉV : versions (bits) par Pokémon, et par forme de `forms`.
  * @property {boolean} [error] Chargement impossible.
  */
 
 /**
- * Entrée de la pile d'annulation : état « avant » des seuls éléments touchés.
+ * Entrée des piles d'annulation et de rétablissement : tranches changées par l'action, avant et après elle
+ * (voir domain/history.js).
  * @typedef {object} UndoEntry
  * @property {string} id
  * @property {string} label Texte du toast « Annuler ».
  * @property {Record<string, any>} before
+ * @property {Record<string, any>} after
  * @property {number} at
  */
 

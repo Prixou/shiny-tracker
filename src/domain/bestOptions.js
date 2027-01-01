@@ -1,38 +1,62 @@
+// Façons de chasser un Pokémon shiny, jeu par jeu, et la meilleure de chaque jeu. Les règles de chaque jeu sont dans options/.
 /** @import { BestOption, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { femaleNote, femaleShare } from '../data/females.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
-import { oddsAt, METHOD_BY_ID } from '../data/methods.js';
-import { isAvailableIn } from '../data/pokedex.js';
-import { REGIONAL_FORMS, NATIVE_FORM_REGION as NATIVE_FORM } from '../data/forms.js';
+import { METHOD_BY_ID } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
+import { DEFAULT_PACE } from '../data/pace.js';
+import { getPokemon } from '../data/pokedex.js';
+import { formNoteIn } from '../data/variantPlaces.js';
+import { fmtOdds, frSpaces } from '../lib/format.js';
+import { ancestorsOf, evolutionPath } from './family.js';
+import { classicOptions } from './options/classic.js';
+import { eggOptions, guaranteedOptions, plainOptions } from './options/common.js';
+import { optionContext } from './options/context.js';
+import { switchOptions } from './options/switch.js';
 
-// Légendaires disponibles dans les Expéditions Dynamax (Épée / Bouclier, Terres Enneigées).
-const DYNAMAX_LEGENDS = new Set([144, 145, 146, 150, 243, 244, 245, 249, 250, 380, 381, 382, 383, 384, 480, 481, 482, 483, 484, 485, 487, 488,
-  641, 642, 643, 644, 645, 646, 716, 717, 718, 785, 786, 787, 788, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 805, 806]);
+/** Pokémon rencontrés à chaque action (5 dans une horde). @param {BestOption} o */
+export const perAction = o => METHOD_BY_ID[o.cfg.method]?.step || 1;
+/** Taux par action (1/x) : au moins un shiny dans la horde. @param {BestOption} o */
+export const actionOdds = o => (perAction(o) > 1 ? 1 / (1 - Math.pow(1 - 1 / o.odds, perAction(o))) : o.odds);
+/** Classement : taux par action, ramené aux individus qui conviennent (genre, forme). @param {BestOption} o */
+export const optionRank = o => actionOdds(o) * (o.share || 1);
+/** Essais par heure : le rythme moyen de la méthode, sauf option bien plus lente. @param {BestOption} o */
+const speed = o => (o.perHour || DEFAULT_PACE[o.cfg.method] || 0) / perAction(o);
+/** @param {BestOption} o */
+const gen = o => GAME_BY_ID[o.game]?.gen || 0;
+// Deux taux à 1 % près se valent.
+const SAME_ODDS = 1.01;
 
-const AREA_ZERO = /^Zone Zéro/;
-// Fossiles de Kanto, Hoenn et Sinnoh (et leurs évolutions) dans Diamant Étincelant / Perle Scintillante.
-const BDSP_FOSSILS = new Set([138, 139, 140, 141, 142, 345, 346, 347, 348, 408, 409, 410, 411]);
-// Rencontres uniques : pas de chaîne, pas de combo, pas de Poké Radar.
-const NOT_WILD = new Set(['static', 'gift', 'gift-egg', 'only-one', 'npc-trade', 'pokeflute', 'max-raid', 'roaming-grass', 'roaming-water']);
-
-/** Regroupe les lieux d'une espèce par jeu et par mode de rencontre. */
-function indexEncounters(data, speciesId) {
-  const byGame = {};
-  for (const [g, loc, m, min, max] of data?.encounters?.[speciesId] || []) {
-    const game = data.games[g];
-    const method = data.methods[m];
-    ((byGame[game] ||= {})[method] ||= []).push({ name: data.locations[loc], min, max });
-  }
-  return byGame;
+/**
+ * Du meilleur taux au moins bon. À taux égal, la méthode la plus rapide passe devant, puis le jeu le plus récent.
+ * @template {BestOption} T
+ * @param {T[]} options
+ * @returns {T[]}
+ */
+function rankOptions(options) {
+  // Chaque taux est comparé au meilleur de son groupe, pas à son voisin : sinon des écarts de 1 % s'enchaîneraient.
+  let best = 0;
+  return [...options].sort((a, b) => optionRank(a) - optionRank(b))
+    .map(o => {
+      if (optionRank(o) > best * SAME_ODDS) best = optionRank(o);
+      return { o, best };
+    })
+    .sort((a, b) => a.best - b.best || speed(b.o) - speed(a.o) || gen(b.o) - gen(a.o))
+    .map(x => x.o);
 }
 
-const uniqueNames = list => [...new Set((list || []).map(l => l.name))];
+const isEgg = o => !!METHOD_BY_ID[o.cfg.method]?.eggs;
+// Méthodes à pleine chance : inutiles là où le jeu en offre une meilleure. (Un fossile, un cadeau ou une rencontre fixe reste
+// proposé : on n'a pas toujours de quoi faire une Masuda.)
+const PLAIN = new Set(['wild', 'raid', 'egg', 'za_wild']);
+const isHuntable = p => !!p && p.variantKind !== 'mega' && p.variantKind !== 'gmax';
 
 /**
  * Toutes les façons de chasser un Pokémon shiny, jeu par jeu (plusieurs méthodes possibles par jeu), sans tri.
- * `all` : ajoute aussi la rencontre sauvage ou le Soft Reset à pleine chance dans les jeux qui ont déjà
- * une meilleure méthode (utile pour lister les Pokémon d'une méthode ; sans effet sur la meilleure option).
+ * `all` : ajoute les méthodes à pleine chance des jeux qui en ont une meilleure et les rencontres au hasard (`aside`),
+ * pour lister les Pokémon d'une méthode.
  * @param {Pokemon | null | undefined} p
  * @param {EncounterData} data Données de lieux (services/encounters.js).
  * @param {BestOptionsPrefs} [prefs]
@@ -40,143 +64,140 @@ const uniqueNames = list => [...new Set((list || []).map(l => l.name))];
  * @returns {BestOption[]}
  */
 export function huntOptions(p, data, prefs = {}, { all = false } = {}) {
-  const charmFor = prefs.charmFor || (() => true);
-  if (!p || p.variantKind === 'mega' || p.variantKind === 'gmax') return [];
-  const enc = indexEncounters(data, p.baseId);
-  const options = [];
-  // Forme régionale : seulement dans les jeux qui l'ont. Forme normale : pas dans les jeux où elle est remplacée.
-  const formRegions = new Set(REGIONAL_FORMS.filter(f => f.baseId === p.baseId).map(f => f.region));
-  const wrongForm = game => (p.isForm
-    ? !(GAME_BY_ID[game]?.forms || []).includes(p.region)
-    : !!NATIVE_FORM[game] && formRegions.has(NATIVE_FORM[game]));
-  const add = (game, cfg, { label, locations = [], estimate = null, note = null, chain = null }) => {
-    if (isLockedIn(p, game) || wrongForm(game)) return;
-    const full = { game, opts: {}, ...cfg, charm: cfg.charm ?? charmFor(game) };
-    const odds = oddsAt(full, chain ?? METHOD_BY_ID[full.method]?.chain ?? 0);
-    options.push({ game, cfg: full, odds, label, locations, estimate, note });
-  };
-  const has = (game, ...methods) => methods.some(m => enc[game]?.[m]?.length);
-  const locs = (game, ...methods) => uniqueNames(methods.flatMap(m => enc[game]?.[m] || []));
-
-  // Écarlate / Violet
-  if (enc.sv) {
-    const places = locs('sv', 'sv-wild');
-    const outsideAreaZero = places.some(n => !AREA_ZERO.test(n));
-    const event = data.svEventOutbreaks?.includes(p.baseId);
-    if (outsideAreaZero && !p.isLegendary && !p.isMythical) {
-      add('sv', { method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } }, {
-        label: 'Apparition massive (60 KO) + sandwich Brillance Nv. 3',
-        locations: places.filter(n => !AREA_ZERO.test(n)),
-        estimate: event ? 'Déjà vu en apparition massive évènementielle' : 'Apparition massive possible (estimation : espèce sauvage hors Zone Zéro)'
-      });
-    } else {
-      add('sv', { method: 'sv_wild', opts: { sparkling: 3 } }, { label: 'Sandwich Brillance Nv. 3', locations: places });
-    }
-  }
-  if (p.canBreed && isAvailableIn(p, 'sv')) {
-    add('sv', { method: 'masuda' }, { label: 'Méthode Masuda (Métamorph étranger)', note: 'Reproduction : lieu sans importance.' });
-  }
-  // Masuda dans les autres jeux : 1/512 avec Charme (Gen 6 à 8), 1/1024 en Noir 2/Blanc 2, 1/1638 en Gen 4.
-  for (const g of ['swsh', 'bdsp', 'usum', 'sm', 'oras', 'xy', 'b2w2', 'bw', 'hgss', 'dpp']) {
-    if (p.canBreed && isAvailableIn(p, g)) add(g, { method: 'masuda' }, { label: 'Méthode Masuda (Métamorph étranger)', note: 'Reproduction avec un Métamorph (ou un parent) d\'une autre langue.' });
-  }
-
-  // Légendes Arceus
-  // (Seule la meilleure est proposée ; avec `all`, toutes celles qui existent.)
-  const plaMo = has('pla', 'pla-mo');
-  const plaMmo = has('pla', 'pla-mmo');
-  if (plaMo) add('pla', { method: 'pla_mo', opts: { research: 3 } }, { label: 'Apparition massive + recherche parfaite', locations: locs('pla', 'pla-mo') });
-  if (plaMmo && (all || !plaMo)) add('pla', { method: 'pla_mmo', opts: { research: 3 } }, { label: 'Mégapparition + recherche parfaite', locations: locs('pla', 'pla-mmo') });
-  if (has('pla', 'pla-wild', 'pla-landmark', 'pla-distortion') && (all || (!plaMo && !plaMmo))) add('pla', { method: 'pla_wild', opts: { research: 3 } }, { label: 'Sauvage + recherche parfaite', locations: locs('pla', 'pla-wild', 'pla-landmark', 'pla-distortion') });
-
-  // Légendes Z-A
-  if (has('za', 'za-wild', 'za-hyperspace')) {
-    add('za', { method: 'za_fasttravel', opts: { sparkling: 3, spawns: 1 } }, {
-      label: 'Téléportation en boucle + donut Brillance Nv. 3',
-      locations: locs('za', 'za-wild', 'za-hyperspace'),
-      note: has('za', 'za-hyperspace') ? 'En Hyperespace, avec Brillance Nv. 3 de son type, le premier Pokémon de ce type qui apparaît en arrivant dans la zone sauvage est forcément shiny.' : null
-    });
-  }
-
-  // Méthodes à chaîne
-  const wildLetsGo = Object.keys(enc.letsgo || {}).filter(m => !NOT_WILD.has(m));
-  if (wildLetsGo.length) add('letsgo', { method: 'catch_combo', opts: { lure: true } }, { label: 'Combo Capture 31+ avec Parfum', locations: locs('letsgo', ...wildLetsGo) });
-  for (const g of ['usum', 'sm']) {
-    // Ultra-Soleil / Ultra-Lune d'abord ; Soleil / Lune seulement à défaut (les deux avec « all »).
-    if (has(g, 'sos', 'sos-from-bubbling-spot')) {
-      add(g, { method: 'sos' }, { label: 'Appels à l\'aide (chaîne 31+)', locations: locs(g, 'sos', 'sos-from-bubbling-spot') });
-      if (!all) break;
-    }
-  }
-  for (const g of ['oras', 'xy']) {
-    if (has(g, 'old-rod', 'good-rod', 'super-rod')) add(g, { method: 'chain_fishing' }, { label: 'Pêche à la chaîne (20+)', locations: locs(g, 'old-rod', 'good-rod', 'super-rod') });
-  }
-  if (has('xy', 'walk')) add('xy', { method: 'radar' }, { label: 'Poké Radar (chaîne 40)', locations: locs('xy', 'walk') });
-  // Safari des Amis (X / Y) : 5 tirages de base
-  const safari = locs('xy', 'walk').filter(n => n.startsWith('Safari des Amis'));
-  if (safari.length) add('xy', { method: 'friend_safari' }, { label: 'Safari des Amis', locations: safari, note: 'Le Pokémon doit figurer dans le Safari d\'un ami (code ami 3DS).' });
-  // Navi-Dex (Rubis Oméga / Saphir Alpha)
-  if (has('oras', 'walk')) add('oras', { method: 'dexnav' }, { label: 'Navi-Dex (chaîne)', locations: locs('oras', 'walk') });
-  if (has('bdsp', 'walk')) add('bdsp', { method: 'radar' }, { label: 'Poké Radar (chaîne 40)', locations: locs('bdsp', 'walk'), note: 'Uniquement dans les hautes herbes.' });
-  if (has('dpp', 'walk')) add('dpp', { method: 'radar' }, { label: 'Poké Radar (chaîne 40)', locations: locs('dpp', 'walk') });
-
-  // Diamant Étincelant / Perle Scintillante : fossiles des Grands Souterrains, ranimés au musée de Charbourg (Soft Reset possible).
-  if (BDSP_FOSSILS.has(p.baseId) && !p.isForm) {
-    add('bdsp', { method: 'reset' }, { label: 'Fossile des Grands Souterrains', note: 'Ranimé au musée de Charbourg : sauvegarde avant et Soft Reset. Les évolutions s\'obtiennent en faisant évoluer le shiny.' });
-  }
-
-  // Épée / Bouclier
-  if (DYNAMAX_LEGENDS.has(p.baseId) && !p.isForm) add('swsh', { method: 'dynamax' }, { label: 'Expédition Dynamax', locations: ['Grand Antre (Terres Enneigées)'] });
-
-  // Ailleurs, rencontres simples à pleine chance : sauvage, ou Soft Reset pour une rencontre unique.
-  const RESET_TYPES = new Set(['static', 'only-one', 'pokeflute', 'roaming-grass', 'roaming-water']);
-  const SKIP_TYPES = /^(gift|gift-egg|npc-trade|max-raid|colosseum|pokemon-|pla-|za-|sv-wild)/;
-  for (const [game, byMethod] of Object.entries(enc)) {
-    const g = GAME_BY_ID[game];
-    if (!g || game === 'pogo' || (!all && options.some(o => o.game === game))) continue;
-    const types = Object.keys(byMethod).filter(m => !SKIP_TYPES.test(m));
-    const wildTypes = types.filter(m => !RESET_TYPES.has(m));
-    const resetTypes = types.filter(m => RESET_TYPES.has(m));
-    if (wildTypes.length && g.methods?.includes('wild')) add(game, { method: 'wild' }, { label: 'Rencontre sauvage (pleine chance)', locations: locs(game, ...wildTypes) });
-    else if (resetTypes.length && g.methods?.includes('reset')) add(game, { method: 'reset' }, { label: 'Soft Reset (rencontre unique)', locations: locs(game, ...resetTypes) });
-  }
-
-  return options;
+  if (!isHuntable(p)) return [];
+  const ctx = optionContext(p, data, prefs);
+  switchOptions(ctx);
+  classicOptions(ctx);
+  eggOptions(ctx);
+  plainOptions(ctx);
+  if (all) return ctx.options;
+  const shown = ctx.options.filter(o => !o.aside);
+  return shown.filter(o => !PLAIN.has(o.cfg.method) || !shown.some(x => x.game === o.game && optionRank(x) < optionRank(o)));
 }
 
+// Une pré-évolution n'est proposée que si elle est nettement plus facile à trouver que le Pokémon lui-même.
+const VIA_MARGIN = 1.5;
+
 /**
- * Meilleures façons d'obtenir un Pokémon shiny, classées par taux (le meilleur d'abord) : une option par jeu.
- * Chaque option contient une configuration de chasse prête à l'emploi (`cfg`).
+ * Options de ses pré-évolutions, quand les chasser puis les faire évoluer est plus simple (les œufs comptent déjà la lignée).
+ * @param {Pokemon} p
+ * @param {BestOption[]} own Options du Pokémon lui-même.
+ * @param {(q: Pokemon) => BestOption[]} optionsOf
+ * @returns {BestOption[]}
+ */
+function viaOptions(p, own, optionsOf) {
+  const out = [];
+  const females = femaleShare(p);
+  // Une option réservée à une version n'en remplace pas une autre, possible ailleurs.
+  const covers = (o, other) => o.game === other.game && (!o.versions || !!other.versions?.every(v => o.versions.includes(v)));
+  const limit = other => Math.min(...own.filter(o => covers(o, other)).map(o => optionRank(o) / (isEgg(o) ? 1 : VIA_MARGIN)));
+  for (const from of ancestorsOf(p)) {
+    const hunted = (females > 1 && getPokemon(`${from.key}-f`)) || from;
+    for (const o of optionsOf(from)) {
+      const path = isEgg(o) || isLockedIn(p, o.game) ? null : evolutionPath(from, p, o.game);
+      // La pré-évolution la plus proche suffit : inutile de répéter la même méthode pour le stade d'avant.
+      const told = out.some(x => covers(x, o) && x.cfg.method === o.cfg.method && Math.round(x.odds) === Math.round(o.odds));
+      if (!path?.wild || optionRank(o) * path.share * females > limit(o) || told) continue;
+      const share = path.share * females;
+      const trade = path.trade ? 'Il évolue par échange : fais-le revenir ensuite, il garde ton ID.' : null;
+      const form = frSpaces(formNoteIn(p, o.game) || '');
+      const note = frSpaces([...path.notes, trade, !o.note?.includes(form) && form, o.note, females > 1 && femaleNote(females)].filter(Boolean).join(' ')) || null;
+      out.push({ ...o, via: hunted.key, label: frSpaces(`${hunted.name} : ${o.label}, puis évolution`), note, ...(share > 1 ? { share } : {}) });
+    }
+  }
+  return out;
+}
+
+const ALL_CHARMS = () => true;
+const NONE_HIDDEN = new Set();
+/** @type {WeakMap<EncounterData, WeakMap<Function, WeakMap<Set<string>, Map<string, BestOption[]>>>>} */
+const known = new WeakMap();
+const inner = (map, key, make) => {
+  if (!map.has(key)) map.set(key, make());
+  return map.get(key);
+};
+/**
+ * Options d'un Pokémon, sans les méthodes masquées. Gardées en mémoire pour les mêmes données, Charmes et méthodes masquées :
+ * dans une lignée, celles de la pré-évolution servent aussi à ses évolutions, et chaque écran profite du calcul des autres.
+ * @param {EncounterData} data
+ * @param {BestOptionsPrefs} prefs
+ * @returns {(q: Pokemon) => BestOption[]}
+ */
+function visibleOptions(data, prefs) {
+  const hidden = prefs.hidden || NONE_HIDDEN;
+  const byCharm = inner(known, data, () => new WeakMap());
+  const cache = inner(inner(byCharm, prefs.charmFor || ALL_CHARMS, () => new WeakMap()), hidden, () => new Map());
+  return q => {
+    // Méthodes masquées : on part de toutes les options, pleine chance comprise, pour que chaque jeu retombe sur la suivante.
+    if (!cache.has(q.key)) cache.set(q.key, huntOptions(q, data, prefs, { all: hidden.size > 0 }).filter(o => !o.aside && !hidden.has(o.cfg.method)));
+    return cache.get(q.key);
+  };
+}
+
+/** Pokémon GO en complément (taux différents, jeu à part). @returns {BestOption} */
+const goOption = p => {
+  const cfg = { game: 'pogo', method: p.isLegendary ? 'go_raid' : 'go_standard', opts: {}, charm: false };
+  const rate = method => fmtOdds(oddsAt({ game: 'pogo', method }));
+  const label = p.isLegendary ? 'Raids légendaires, si son shiny est sorti' : `Sauvage, si son shiny est sorti (${rate('go_boosted')} en œuf ou en raid, environ ${rate('go_cday')} en Journée Communauté)`;
+  return { game: 'pogo', cfg, odds: oddsAt(cfg), label, locations: [] };
+};
+
+/**
+ * Meilleures façons d'obtenir un Pokémon shiny, classées par `rankOptions` : une option par jeu, avec les autres
+ * méthodes du jeu dans `more`. Chaque option contient une configuration de chasse prête à l'emploi (`cfg`).
  * `prefs.owns(jeu)` limite `main` aux jeux possédés (les autres vont dans `others`) ;
- * `prefs.charmFor(jeu)` indique si le Charme Chroma est compté.
+ * `prefs.charmFor(jeu)` indique si le Charme Chroma est compté ; `prefs.hidden` retire des méthodes.
+ * `sure` : shinies assurés (un par partie), à part, puisqu'il n'y a rien à chasser.
  * @param {Pokemon | null | undefined} p
  * @param {EncounterData} data Données de lieux (services/encounters.js).
  * @param {BestOptionsPrefs} [prefs]
- * @returns {{ main: BestOption[], extra: BestOption[], others: BestOption[] }}
+ * @returns {{ main: RankedOption[], extra: BestOption[], others: RankedOption[], sure: BestOption[] }}
  */
 export function bestOptions(p, data, prefs = {}) {
+  if (!isHuntable(p)) return { main: [], extra: [], others: [], sure: [] };
   const owns = prefs.owns || (() => true);
-  if (!p || p.variantKind === 'mega' || p.variantKind === 'gmax') return { main: [], extra: [], others: [] };
-  // Méthodes masquées par l'utilisateur : on part de toutes les options (sauvage et Soft Reset compris), puis on
-  // les retire, pour que chaque jeu retombe sur la meilleure méthode restante.
-  const hidden = prefs.hidden;
-  const options = hidden?.size
-    ? huntOptions(p, data, prefs, { all: true }).filter(o => !hidden.has(o.cfg.method))
-    : huntOptions(p, data, prefs);
-  // Meilleure option par jeu, puis classement par taux.
-  const bestByGame = new Map();
-  for (const o of options) if (!bestByGame.has(o.game) || o.odds < bestByGame.get(o.game).odds) bestByGame.set(o.game, o);
-  const ranked = [...bestByGame.values()].sort((a, b) => a.odds - b.odds || (GAME_BY_ID[b.game]?.gen || 0) - (GAME_BY_ID[a.game]?.gen || 0));
-  const main = ranked.filter(o => owns(o.game));
-  const others = ranked.filter(o => !owns(o.game));
-
-  // Pokémon GO en complément (taux différents, jeu à part).
-  const extra = [];
-  if (!p.isMythical && !p.isShinyLocked && owns('pogo')) {
-    const go = p.isLegendary
-      ? { game: 'pogo', cfg: { game: 'pogo', method: 'go_raid', opts: {}, charm: false }, odds: 20, label: 'Raids légendaires', locations: [] }
-      : { game: 'pogo', cfg: { game: 'pogo', method: 'go_standard', opts: {}, charm: false }, odds: 512, label: 'Sauvage (1/64 en œuf ou raid, ~1/25 en Community Day)', locations: [] };
-    if (!hidden?.has(go.cfg.method)) extra.push(go);
+  const hidden = prefs.hidden || new Set();
+  const optionsOf = visibleOptions(data, prefs);
+  const own = optionsOf(p);
+  /** @type {Map<string, BestOption[]>} */
+  const byGame = new Map();
+  for (const o of [...own, ...viaOptions(p, own, optionsOf)]) {
+    if (!byGame.has(o.game)) byGame.set(o.game, []);
+    byGame.get(o.game).push(o);
   }
-  return { main, extra, others };
+  /** @type {RankedOption[]} */
+  const ranked = rankOptions([...byGame.values()].map(list => {
+    const [best, ...more] = rankOptions(list);
+    return { ...best, more };
+  }));
+  const go = !p.isMythical && !p.isShinyLocked && owns('pogo') ? goOption(p) : null;
+  return {
+    main: ranked.filter(o => owns(o.game)),
+    others: ranked.filter(o => !owns(o.game)),
+    extra: go && !hidden.has(go.cfg.method) ? [go] : [],
+    sure: guaranteedOptions(p, data)
+  };
 }
+
+/**
+ * La meilleure de ces options pour chasser le Pokémon lui-même, sans passer par sa pré-évolution.
+ * @param {Array<BestOption & { more?: BestOption[] }>} options
+ * @returns {BestOption | null}
+ */
+export const bestDirect = options => rankOptions(options.flatMap(o => [o, ...(o.more || [])]).filter(o => !o.via))[0] || null;
+
+/**
+ * Meilleure option pour chasser ce Pokémon lui-même, d'abord dans les jeux possédés.
+ * @param {Pokemon | null | undefined} p
+ * @param {EncounterData} data
+ * @param {BestOptionsPrefs} prefs
+ * @param {string | null} [game] Seulement dans ce jeu.
+ * @returns {BestOption | null}
+ */
+export function directOption(p, data, prefs, game = null) {
+  const { main, others } = bestOptions(p, data, prefs);
+  const inGame = o => !game || o.game === game;
+  return bestDirect(main.filter(inGame)) || bestDirect(others.filter(inGame));
+}
+
+/** @typedef {BestOption & { more: BestOption[] }} RankedOption Meilleure option d'un jeu, et les autres du même jeu. */

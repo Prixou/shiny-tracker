@@ -1,16 +1,21 @@
 import { X } from 'lucide-react';
+import { countOf } from '../../lib/format.js';
 
-/** Barre du mode sélection, au-dessus de la navigation (à gauche du bouton de l'assistant), à portée de pouce. */
+/**
+ * Barre du mode sélection, à portée de pouce. Elle prend la place de la navigation (retrouvée en quittant la sélection) :
+ * les messages « Annuler », affichés juste au-dessus, ne la recouvrent pas.
+ */
 export default function SelectionBar({ count, onEdit, onClose }) {
   return (
-    <div className="fixed z-30 left-4 right-[5.5rem] bottom-[calc(var(--nav-h)+var(--safe-bottom)+16px)] md:bottom-6 md:left-auto md:w-96 flex items-center gap-2 p-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 shadow-xl shadow-black/40">
-      <button onClick={onClose} className="icon-btn w-11 h-11 shrink-0" aria-label="Quitter la sélection">
-        <X className="w-5 h-5" />
-      </button>
-      <span className="flex-1 min-w-0 text-sm font-bold text-slate-100 truncate" aria-live="polite">
-        {count} sélectionné{count > 1 ? 's' : ''}
-      </span>
-      <button onClick={onEdit} disabled={!count} className="btn-primary min-h-11 px-4 text-sm shrink-0 disabled:opacity-40">Modifier</button>
+    <div role="toolbar" aria-label="Sélection"
+      className="fixed z-[45] inset-x-0 bottom-0 pb-safe bg-slate-900 border-t border-amber-500/40 md:inset-x-auto md:right-22 md:bottom-6 md:w-96 md:border md:rounded-2xl md:shadow-xl md:shadow-black/40">
+      <div className="flex items-center gap-2 px-4 md:px-1.5 h-[var(--nav-h)]">
+        <button onClick={onClose} className="icon-btn -ml-2 md:ml-0" aria-label="Quitter la sélection">
+          <X className="w-5 h-5" />
+        </button>
+        <span className="flex-1 min-w-0 text-sm font-bold text-slate-100 truncate" aria-live="polite">{countOf(count, 'sélectionnés')}</span>
+        <button onClick={onEdit} disabled={!count} className="btn-primary px-6 shrink-0">Modifier</button>
+      </div>
     </div>
   );
 }

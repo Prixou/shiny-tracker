@@ -12,14 +12,31 @@ export function downloadFile(filename, text, type = 'application/json') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Partage un texte sous forme de fichier (Drive, e-mail…). Chrome sur Android refuse les fichiers .json, sans que
+ * `canShare` le dise : le même contenu part en .txt, que l'import accepte aussi. Partage impossible : le fichier est
+ * téléchargé.
+ * @param {string} filename
+ * @param {string} text
+ * @returns {Promise<'shared' | 'cancelled' | 'downloaded'>}
+ */
 export async function shareFile(filename, text) {
-  const file = new File([text], filename, { type: 'application/json' });
+  const file = new File([text], filename.replace(/\.json$/, '.txt'), { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: 'Sauvegarde Shiny Hunter Pro' });
-    return true;
+    try {
+      await navigator.share({ files: [file], title: 'Sauvegarde Shiny Hunter Pro' });
+      return 'shared';
+    } catch (e) {
+      if (e?.name === 'AbortError') return 'cancelled';
+      console.warn('Partage refusé', e);
+    }
   }
-  return false;
+  downloadFile(filename, text);
+  return 'downloaded';
 }
+
+/** Adresse de l'app, sans l'onglet ni le lien d'import qui la suivent parfois. */
+export const appUrl = () => window.location.origin + window.location.pathname;
 
 export async function copyText(text) {
   try {

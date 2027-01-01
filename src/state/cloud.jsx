@@ -1,139 +1,150 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useAppState, useStoreApi } from './StoreProvider.jsx';
-import { getCloudConfig, saveCloudConfig, getClient, resetClient, loadMeta, saveMeta, syncCycle, TABLE } from '../services/cloud.js';
+// Compte et synchro cloud, pour les écrans : connexion, échanges au bon moment, décision à prendre.
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { useDisk, useStoreApi } from './StoreProvider.jsx';
+import { createCloudSync } from './cloudSync.js';
+import { keepPoint } from './restorePoints.js';
+import { useLink } from '../lib/hooks.js';
+import { TABLE } from '../services/cloud.js';
+import { cloudError, getClient, getCloudConfig, resetClient, saveCloudConfig, signInByLink, signOutHere, storedUser } from '../services/cloudAccount.js';
 
 const CloudContext = createContext({ config: null, status: 'off' });
 export const useCloud = () => useContext(CloudContext);
 
-const AUTO_DELAY = 2500;
+/** Lien de connexion reçu par e-mail : la session qu'il apporte, ou `isRefused` s'il a expiré ou déjà servi. */
+function signInLink(url) {
+  const link = new URLSearchParams(url.split('#')[1]);
+  const [access_token, refresh_token] = [link.get('access_token'), link.get('refresh_token')];
+  if (access_token && refresh_token) return { access_token, refresh_token };
+  return link.has('error_code') ? { isRefused: true } : null;
+}
+
+/** Erreurs du serveur dites en français. */
+const checked = async answer => {
+  const { error } = await answer;
+  if (error) throw new Error(cloudError(error));
+};
 
 export function CloudProvider({ children }) {
   const store = useStoreApi();
-  const stamp = useAppState(s => s.stamp);
-  const [config, setConfigState] = useState(() => getCloudConfig());
+  const disk = useDisk();
+  const [sync] = useState(() => createCloudSync(store, { disk, keepPoint }));
+  const view = useStore(sync.view);
+  const [config, setConfigState] = useState(getCloudConfig);
   const [client, setClient] = useState(null);
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState(config ? 'idle' : 'off');
-  const [error, setError] = useState(null);
-  const [lastSync, setLastSync] = useState(() => loadMeta().lastSync || null);
-  const [conflict, setConflict] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [deciding, setDeciding] = useState(false);
+  const [link, setLink] = useLink(signInLink);
+  /** Connexion qui vient d'être demandée : une question éventuelle se pose tout de suite. */
+  const signingIn = useRef(false);
 
-  const meta = useRef(loadMeta());
-  const busy = useRef(false);
-  const again = useRef(false);
-
-  const writeMeta = useCallback(patch => {
-    meta.current = { ...meta.current, ...patch };
-    saveMeta(meta.current);
-  }, []);
-
-  // Client Supabase chargé uniquement si la synchronisation est configurée.
+  // Client Supabase chargé seulement si la synchro est configurée.
   useEffect(() => {
-    if (!config) { setClient(null); setUser(null); setStatus('off'); return; }
+    if (!config) return;
     let alive = true;
     let sub = null;
-    getClient(config).then(async c => {
+    getClient(config).then(c => {
       if (!alive) return;
+      const readUser = () => setUser(was => { const next = storedUser(c); return next?.id === was?.id ? was : next; });
       setClient(c);
-      const { data } = await c.auth.getSession();
-      if (alive) setUser(data.session?.user || null);
-      sub = c.auth.onAuthStateChange((_event, session) => setUser(session?.user || null)).data.subscription;
-    }).catch(e => { setError(e.message); setStatus('error'); });
-    return () => { alive = false; sub?.unsubscribe(); };
+      readUser();
+      sub = c.auth.onAuthStateChange(() => { if (alive) readUser(); }).data.subscription;
+    }).catch(e => { if (alive) setLoadError(cloudError(e)); });
+    return () => {
+      alive = false;
+      sub?.unsubscribe();
+      setClient(null);
+      setUser(null);
+      setLoadError(null);
+    };
   }, [config]);
 
-  const run = useCallback(async (force = null) => {
-    if (!client || !user) return;
-    if (!navigator.onLine) { setStatus('offline'); return; }
-    if (busy.current) { again.current = true; return; }
-    busy.current = true;
-    setStatus('syncing');
-    setError(null);
-    try {
-      const { catches, hunts, wishlist, lists, stamp: startStamp, actions } = store.getState();
-      const dirty = startStamp > (meta.current.pushedStamp || 0);
-      const res = await syncCycle({ client, userId: user.id, local: { catches, hunts, wishlist, lists }, dirty, meta: meta.current, force });
-      if (res.action === 'conflict') {
-        setConflict({ remote: res.remote });
-        setStatus('idle');
-        return;
-      }
-      // Données distantes appliquées : la modification locale qui en résulte n'est pas renvoyée.
-      const applied = res.doc && (res.action === 'apply' || res.action === 'merge') ? actions.replaceData(res.doc) : null;
-      const now = Date.now();
-      writeMeta({ userId: user.id, remoteStamp: res.stamp, pushedStamp: applied ?? startStamp, lastSync: now });
-      setLastSync(now);
-      setConflict(null);
-      setStatus('idle');
-    } catch (e) {
-      setError(e.message || String(e));
-      setStatus('error');
-    } finally {
-      busy.current = false;
-      if (again.current) { again.current = false; setTimeout(() => run(), 300); }
-    }
-  }, [client, user, store, writeMeta]);
-
-  // Modification locale : envoi automatique après un court délai.
+  const userId = user?.id;
   useEffect(() => {
-    if (!user || !client || stamp <= (meta.current.pushedStamp || 0)) return;
-    const t = setTimeout(() => run(), AUTO_DELAY);
-    return () => clearTimeout(t);
-  }, [stamp, user, client, run]);
+    if (!client || !link || (link.isRefused && !userId)) return;
+    setLink(null);
+    if (link.isRefused) return; // déjà connecté : rien à dire
+    signingIn.current = true;
+    signInByLink(client, link).then(isDone => { if (!isDone) setLink({ isRefused: true }); });
+  }, [client, link, setLink, userId]);
 
-  // Synchronisation à la connexion, au retour dans l'app et au retour du réseau.
+  // Échanges à la connexion, au retour dans l'app ou du réseau, à la mise en arrière-plan, et dès qu'un autre appareil écrit.
   useEffect(() => {
-    if (!user || !client) return;
-    run();
-    const onVisible = () => { if (document.visibilityState === 'visible') run(); };
-    const onOnline = () => run();
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', onOnline);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onOnline);
-    };
-  }, [user, client, run]);
-
-  // Temps réel : les modifications faites sur un autre appareil arrivent sans recharger.
-  useEffect(() => {
-    if (!user || !client) return;
-    const channel = client.channel(`shiny-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `user_id=eq.${user.id}` }, payload => {
-        if (Number(payload.new?.client_stamp) !== Number(meta.current.remoteStamp)) run();
-      })
+    if (!client || !userId) return;
+    sync.connect(client, userId);
+    sync.run().then(action => {
+      if (action === 'conflict' && signingIn.current) setDeciding(true);
+      signingIn.current = false;
+    });
+    const onNetwork = () => { sync.run(); };
+    const onVisibility = () => { if (document.visibilityState === 'visible') sync.run(); else sync.push(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onNetwork);
+    window.addEventListener('offline', onNetwork);
+    const channel = client.channel(`shiny-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `user_id=eq.${userId}` }, payload => { sync.notify(payload.new?.client_stamp); })
       .subscribe();
-    return () => { client.removeChannel(channel); };
-  }, [user, client, run]);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onNetwork);
+      window.removeEventListener('offline', onNetwork);
+      client.removeChannel(channel);
+      sync.disconnect();
+    };
+  }, [client, userId, sync]);
 
   const value = useMemo(() => ({
     config,
-    status: !config ? 'off' : user ? status : 'signedOut',
     user,
-    error,
-    lastSync,
-    conflict,
+    status: !config ? 'off' : loadError ? 'error' : !client ? 'loading' : !user ? 'signedOut' : view.status,
+    error: loadError || view.error,
+    /** Panne qui dure ; compte perdu sans qu'on l'ait demandé. */
+    isStuck: !!user && view.isStuck,
+    isCutOff: !!client && !user && sync.isCutOff(),
+    /** Le lien de connexion qu'on vient d'ouvrir ne marche plus. */
+    hasBadLink: !!link?.isRefused && !!client && !user,
+    forgetLink: () => setLink(null),
+    lastSync: view.lastSync,
+    /** À décider : { reason, remote } ; la synchro attend. */
+    conflict: view.conflict,
+    deciding: deciding && !!view.conflict,
+    openDecision: () => setDeciding(true),
+    closeDecision: () => setDeciding(false),
+    /** Vrai si le choix a été appliqué ; sinon, `error` dit pourquoi. */
+    async resolve(choice) {
+      const isDone = !!await sync.resolve(choice);
+      if (isDone) setDeciding(false);
+      return isDone;
+    },
     setConfig(cfg) {
       saveCloudConfig(cfg);
       resetClient();
-      setConfigState(cfg ? getCloudConfig() : null);
+      setConfigState(getCloudConfig());
     },
-    async sendCode(email) {
-      const { error: e } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
-      if (e) throw e;
-    },
+    sendCode: email => checked(client.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } })),
     async verifyCode(email, token) {
-      const { error: e } = await client.auth.verifyOtp({ email, token, type: 'email' });
-      if (e) throw e;
+      signingIn.current = true;
+      await checked(client.auth.verifyOtp({ email, token, type: 'email' }));
     },
-    async signOut() {
-      await client?.auth.signOut();
-      writeMeta({ userId: null, remoteStamp: 0, pushedStamp: 0 });
+    /** `forget` : à la prochaine connexion, cet appareil repart de zéro. */
+    async signOut({ forget = false } = {}) {
+      // La synchro s'arrête d'abord : rien de ce qui suit ne part vers le cloud.
+      sync.disconnect({ isWanted: true, forget });
+      setDeciding(false);
+      const loaded = client || await getClient(config).catch(() => null);
+      if (loaded) await signOutHere(loaded);
       setUser(null);
     },
-    syncNow: () => run(),
-    resolveConflict: choice => run(choice)
-  }), [config, user, status, error, lastSync, conflict, client, run, writeMeta]);
+    /** Vrai si l'échange a eu lieu. */
+    async syncNow() {
+      if (loadError) { setConfigState(getCloudConfig()); return false; }
+      const action = await sync.run();
+      if (action === 'conflict') setDeciding(true);
+      return !!action;
+    },
+    eraseEverywhere: () => sync.eraseEverywhere()
+  }), [config, user, client, loadError, view, deciding, link, setLink, sync]);
 
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }

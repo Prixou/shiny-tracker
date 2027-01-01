@@ -71,3 +71,17 @@ test('Boîtes : fiches, place dans la fiche et réglages', async ({ page, seed }
   await page.getByRole('button', { name: 'Pikachu · rangé' }).click();
   await expect(page.getByRole('dialog')).toContainText('Boîte 3 · ligne 5, colonne 1');
 });
+
+test('Boîtes : le living dex peut commencer jusqu\'à la 300e boîte de HOME', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '1' }]) });
+  await openBoxes(page);
+  const first = page.getByLabel('Première boîte du living dex dans HOME');
+  await first.fill('');
+  await first.pressSequentially('5');
+  await expect(page.getByRole('heading', { name: 'Boîte 5' })).toBeVisible();
+  await first.fill('250');
+  await expect(first).toHaveValue('250');
+  await expect(page.getByRole('heading', { name: 'Boîte 250' })).toBeVisible();
+  await first.fill('999');
+  await expect(first).toHaveValue('300');
+});

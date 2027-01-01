@@ -1,52 +1,70 @@
 import { useEffect, useState } from 'react';
 import { Settings2, RotateCcw, Trash2 } from 'lucide-react';
-import { useActions } from '../../state/StoreProvider.jsx';
-import { huntTotal } from '../../domain/hunt.js';
-import { fmtNumber } from '../../lib/format.js';
-import { Sheet, Field, useConfirm } from '../../ui/index.js';
+import { useActions, useAppState } from '../../state/StoreProvider.jsx';
+import { useEncounters } from '../../state/encounters.js';
+import { unitOf } from '../../data/methods.js';
+import { getPokemon } from '../../data/pokedex.js';
+import { changesOdds, huntTotal } from '../../domain/hunt.js';
+import { huntMethodIn } from '../../domain/newHunt.js';
+import { hasCharm } from '../../domain/settings.js';
+import { capitalize, fmtNumber } from '../../lib/format.js';
+import { Sheet, Field, NumberInput, useConfirm } from '../../ui/index.js';
 import OddsConfig from './OddsConfig.jsx';
 
 /** Réglages d'une chasse : jeu, méthode, taux, pas, compteur, chrono, notes ; remise à zéro et suppression. */
 export default function EditHuntSheet({ open, onClose, hunt, elapsed }) {
-  const { updateHunt, deleteHunt, setElapsed } = useActions();
+  const { updateHunt, deleteHunt } = useActions();
+  const settings = useAppState(s => s.settings);
+  const places = useEncounters(open);
+  const target = getPokemon(hunt.targetId);
   const confirm = useConfirm();
-  const [form, setForm] = useState(null);
+  // `initial` : valeurs à l'ouverture. Seuls les champs modifiés sont enregistrés : le compteur (écouteurs) et le
+  // chrono continuent d'avancer pendant que le panneau est ouvert.
+  const [{ form, initial }, setState] = useState({ form: null, initial: null });
   useEffect(() => {
-    if (open) {
-      const mins = Math.floor(elapsed / 60000);
-      setForm({ game: hunt.game, method: hunt.method, opts: hunt.opts || {}, charm: hunt.charm, customOdds: hunt.customOdds, step: hunt.step, count: hunt.count, hours: Math.floor(mins / 60), minutes: mins % 60, notes: hunt.notes || '' });
-    }
+    if (!open) return;
+    const mins = Math.floor(elapsed / 60000);
+    const values = { game: hunt.game, method: hunt.method, opts: hunt.opts || {}, charm: hunt.charm, customOdds: hunt.customOdds, step: hunt.step, count: hunt.count, hours: Math.floor(mins / 60), minutes: mins % 60, notes: hunt.notes || '' };
+    setState({ form: values, initial: values });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   if (!form) return null;
-  const set = patch => setForm(f => ({ ...f, ...patch }));
+  const set = patch => setState(s => ({ ...s, form: { ...s.form, ...patch } }));
   const save = () => {
-    updateHunt(hunt.id, { game: form.game, method: form.method, opts: form.opts, charm: form.charm, customOdds: form.customOdds || null, step: Math.max(1, form.step), count: Math.max(0, form.count), notes: form.notes }, 'Chasse modifiée');
-    const newMs = (form.hours * 60 + form.minutes) * 60000;
-    if (Math.abs(newMs - Math.floor(elapsed / 60000) * 60000) >= 60000) setElapsed(hunt.id, newMs);
+    const { hours, minutes, ...fields } = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== initial[k]));
+    const timeChanged = hours !== undefined || minutes !== undefined;
+    if (timeChanged || Object.keys(fields).length) {
+      updateHunt(hunt.id, h => ({
+        ...fields,
+        // Compteur corrigé seul : ces rencontres n'ont pas été chronométrées. Temps saisi : il vaut pour toute la chasse.
+        ...(fields.count !== undefined ? { offTimer: Math.max(0, (h.offTimer || 0) + fields.count - h.count) } : {}),
+        ...(timeChanged ? { elapsedMs: (form.hours * 60 + form.minutes) * 60000, startedAt: h.startedAt ? Date.now() : null, offTimer: 0, idleMs: 0 } : {})
+      }), 'Chasse modifiée');
+    }
     onClose();
   };
   const remove = async () => {
-    const ok = await confirm({ title: 'Supprimer cette chasse ?', message: `Le compteur (${fmtNumber(huntTotal(hunt))}) et le chrono seront supprimés. Tu pourras annuler juste après.`, confirmLabel: 'Supprimer', danger: true });
+    const ok = await confirm({ title: 'Supprimer cette chasse\u00a0?', message: `Le compteur (${fmtNumber(huntTotal(hunt))}) et le chrono seront supprimés. Tu pourras annuler juste après.`, confirmLabel: 'Supprimer', danger: true });
     if (ok) { onClose(); deleteHunt(hunt.id); }
   };
   const reset = async () => {
-    const ok = await confirm({ title: 'Remettre à zéro ?', message: 'Le compteur, les phases et le chronomètre repartent de zéro.', confirmLabel: 'Remettre à zéro', danger: true });
-    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null }, 'Chasse remise à zéro'); onClose(); }
+    const ok = await confirm({ title: 'Remettre à zéro\u00a0?', message: 'Le compteur, les phases et le chronomètre repartent de zéro.', confirmLabel: 'Remettre à zéro', danger: true });
+    if (ok) { updateHunt(hunt.id, { count: 0, phases: [], elapsedMs: 0, startedAt: null, offTimer: 0, idleMs: 0 }, 'Chasse remise à zéro'); onClose(); }
   };
-  const num = (key, min = 0) => e => set({ [key]: Math.max(min, parseInt(e.target.value, 10) || 0) });
   return (
     <Sheet open={open} onClose={onClose} title="Paramètres de la chasse" icon={<Settings2 className="w-5 h-5" />}
       footer={<div className="flex gap-3"><button className="btn-secondary flex-1" onClick={onClose}>Annuler</button><button className="btn-primary flex-1" onClick={save}>Enregistrer</button></div>}>
       <div className="space-y-4">
-        <OddsConfig value={form} onChange={set} />
+        <OddsConfig value={form} onChange={set} charmFor={id => hasCharm(settings, id)}
+          note={changesOdds(hunt, form) && 'Ce taux vaut pour toute la chasse, rencontres déjà faites comprises.'}
+          methodFor={target && ((id, current) => huntMethodIn(target, id, { data: places?.error ? null : places, settings, current }))} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Pas"><input type="number" inputMode="numeric" className="input font-mono" value={form.step} onChange={num('step', 1)} /></Field>
-          <Field label="Compteur"><input type="number" inputMode="numeric" className="input font-mono" value={form.count} onChange={num('count')} /></Field>
+          <Field label={`${capitalize(unitOf(form))} par appui`}><NumberInput min={1} max={100} value={form.step} onChange={step => set({ step })} /></Field>
+          <Field label="Compteur"><NumberInput value={form.count} onChange={count => set({ count })} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Heures"><input type="number" inputMode="numeric" className="input font-mono" value={form.hours} onChange={num('hours')} /></Field>
-          <Field label="Minutes"><input type="number" inputMode="numeric" className="input font-mono" value={form.minutes} onChange={e => set({ minutes: Math.min(59, Math.max(0, parseInt(e.target.value, 10) || 0)) })} /></Field>
+          <Field label="Heures"><NumberInput max={9999} value={form.hours} onChange={hours => set({ hours })} /></Field>
+          <Field label="Minutes"><NumberInput max={59} value={form.minutes} onChange={minutes => set({ minutes })} /></Field>
         </div>
         <Field label="Notes"><textarea className="input py-3 min-h-20" value={form.notes} onChange={e => set({ notes: e.target.value })} placeholder="Lieu, sandwich utilisé…" /></Field>
         <div className="grid grid-cols-2 gap-3 pt-2">

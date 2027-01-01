@@ -24,6 +24,18 @@ describe('ajouter des resets d\'après le temps passé', () => {
     // Chrono en cours compris.
     const running = hunt('reset', 30, 15, { startedAt: NOW - 5 * MIN });
     expect(secondsPerUnit(running, [running], NOW).seconds).toBe(40);
+    // Chrono lancé pendant l'heure qu'on ajoute : 30 resets en 20 min, puis 1 h sans compter.
+    const uncounted = hunt('reset', 30, 80);
+    expect(secondsPerUnit(uncounted, [uncounted], NOW, 60 * MIN)).toEqual({ seconds: 40, source: 'hunt' });
+  });
+
+  it('un compteur qui ne part pas de 0 ne fausse pas la moyenne', () => {
+    // 2 000 œufs comptés ailleurs, puis 30 en 30 minutes : 1 minute par œuf, pas 0,9 seconde.
+    const h = { ...createHunt({ targetId: '133', game: 'sv', method: 'masuda', count: 2000 }, { now: NOW }), count: 2030, elapsedMs: 30 * MIN };
+    expect(secondsPerUnit(h, [h], NOW)).toEqual({ seconds: 60, source: 'hunt' });
+    // Ancienne chasse, sans cette information : on revient à l'estimation.
+    const old = { ...h, offTimer: undefined };
+    expect(secondsPerUnit(old, [old], NOW).source).toBe('estimate');
   });
 
   it('sinon ton rythme sur la méthode (autres chasses), sinon l\'estimation', () => {

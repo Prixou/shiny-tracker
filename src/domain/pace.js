@@ -1,12 +1,25 @@
 // Rythme de chasse par méthode : le tien (d'après tes chasses chronométrées), sinon une estimation.
 /** @import { Hunt } from './types.js' */
 import { DEFAULT_PACE } from '../data/pace.js';
-import { huntElapsed, huntTotal } from './hunt.js';
+import { huntElapsed, timedCount } from './hunt.js';
 
 // Une chasse compte à partir de 10 minutes de chrono ; un rythme personnel à partir de 30 minutes cumulées.
 const MIN_HUNT_MS = 10 * 60000;
 const MIN_TOTAL_MS = 30 * 60000;
 const HOUR = 3600000;
+// Au-delà de 5 fois l'estimation, le compteur vient d'ailleurs (chasse commencée sans l'app) : ce n'est pas un rythme.
+const MAX_FACTOR = 5;
+
+/**
+ * Rythme mesuré sur une chasse, en unités par heure (0 : trop court ou pas crédible).
+ * @param {Hunt} h
+ * @param {number} ms Temps de chrono retenu.
+ * @returns {number}
+ */
+function measuredPace(h, ms) {
+  const pace = ms >= MIN_HUNT_MS ? timedCount(h) / (ms / HOUR) : 0;
+  return pace <= MAX_FACTOR * (DEFAULT_PACE[h.method] || DEFAULT_PACE.other) ? pace : 0;
+}
 
 /**
  * Ton rythme par méthode (unités par heure), d'après tes chasses en cours et terminées.
@@ -19,10 +32,9 @@ export function personalPace(hunts, now = Date.now()) {
   const acc = {};
   for (const h of hunts) {
     const ms = huntElapsed(h, now);
-    const n = huntTotal(h);
-    if (ms < MIN_HUNT_MS || n <= 0) continue;
+    if (!measuredPace(h, ms)) continue;
     const a = (acc[h.method] ||= { n: 0, ms: 0 });
-    a.n += n;
+    a.n += timedCount(h);
     a.ms += ms;
   }
   return Object.fromEntries(Object.entries(acc)
@@ -47,12 +59,12 @@ export function paceFor(method, personal = {}) {
  * @param {Hunt} hunt
  * @param {Hunt[]} hunts Toutes les chasses (rythme personnel).
  * @param {number} [now]
+ * @param {number} [uncounted] Temps déjà au chrono pendant lequel rien n'a été compté (ms) : exclu de la moyenne.
  * @returns {{ seconds: number, source: 'hunt' | 'mine' | 'estimate' }}
  */
-export function secondsPerUnit(hunt, hunts, now = Date.now()) {
-  const ms = huntElapsed(hunt, now);
-  const n = huntTotal(hunt);
-  if (ms >= MIN_HUNT_MS && n > 0) return { seconds: ms / 1000 / n, source: 'hunt' };
+export function secondsPerUnit(hunt, hunts, now = Date.now(), uncounted = 0) {
+  const measured = measuredPace(hunt, huntElapsed(hunt, now) - uncounted);
+  if (measured) return { seconds: 3600 / measured, source: 'hunt' };
   const pace = paceFor(hunt.method, personalPace(hunts, now)) || { pace: DEFAULT_PACE.other, mine: false };
   return { seconds: 3600 / pace.pace, source: pace.mine ? 'mine' : 'estimate' };
 }

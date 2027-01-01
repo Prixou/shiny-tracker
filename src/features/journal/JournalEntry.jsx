@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Check } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID } from '../../data/methods.js';
-import { formatDate, fmtNumber } from '../../lib/format.js';
+import { METHOD_BY_ID, shortMethodName, unitOf } from '../../data/methods.js';
+import { countOf, formatDate } from '../../lib/format.js';
 import { getLuckTier, catchRatio } from '../../domain/luck.js';
 import { Sprite, BallIcon } from '../../ui/index.js';
 
@@ -28,17 +28,20 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
         <BallIcon id={rec.ball} className="w-6 h-6 absolute -bottom-1 -right-1" />
       </div>
       <div className="flex-1 min-w-0 space-y-0.5">
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm font-black text-amber-200 truncate">{rec.nickname || p.name}</span>
-          {rec.gender === 'm' && <span className="text-sky-400 text-sm">♂</span>}
-          {rec.gender === 'f' && <span className="text-pink-400 text-sm">♀</span>}
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="min-w-0 text-sm font-black text-amber-200 leading-snug break-words">
+            {rec.nickname || p.name}
+            {rec.gender === 'm' && <span className="text-sky-400 font-normal">&nbsp;♂</span>}
+            {rec.gender === 'f' && <span className="text-pink-400 font-normal">&nbsp;♀</span>}
+          </span>
           {rec.provisional && <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black">Provisoire</span>}
         </div>
-        {rec.nickname && <div className="text-[11px] text-slate-500 -mt-0.5">{p.name}</div>}
+        {rec.nickname && <div className="text-[11px] text-slate-400 -mt-0.5">{p.name}</div>}
         <div className="text-xs text-slate-400 truncate">{formatDate(rec.date)} · {game ? `${game.icon} ${game.short}` : 'Jeu inconnu'}</div>
-        <div className="text-xs text-slate-500 truncate">{method?.icon} {method?.name}{rec.count ? ` · ${fmtNumber(rec.count)} renc.` : ''}</div>
+        {/* Le nombre d'abord : s'il manque de place, c'est la fin du nom de la méthode qui est coupée. */}
+        <div className="text-xs text-slate-400 truncate">{rec.count ? `${countOf(rec.count, unitOf(rec))} · ` : ''}{method?.icon} {shortMethodName(rec.method)}</div>
       </div>
-      <span className={`shrink-0 text-xl w-10 h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
+      <span className={`shrink-0 text-xl min-w-10 min-h-10 rounded-xl border flex items-center justify-center ${luck.bg}`} title={luck.name}>{luck.emoji}</span>
     </button>
   );
 });

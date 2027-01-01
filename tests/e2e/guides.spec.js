@@ -1,11 +1,12 @@
 import { test, expect } from './fixtures.js';
+import { cutTexts } from './measure.js';
 
 const openTool = async (page, name) => {
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name }).click();
 };
 
-test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et donuts', async ({ page }) => {
+test('Recettes : sandwichs sans Épice secrète, paires d\'Épices valides et donuts', async ({ page }) => {
   await openTool(page, 'Recettes');
   // Brillance : seule la paire valide est proposée (Roche : deux salées).
   await page.getByLabel('Chercher une recette').fill('roche');
@@ -14,16 +15,18 @@ test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et do
   await expect(rock).toContainText('Épice secrète salée + salée');
   await expect(rock.locator('li')).toHaveCount(1);
 
-  await page.getByRole('tab', { name: '🥪 Sans épice' }).click();
+  await page.getByRole('tab', { name: '🥪 Sans Épice secrète' }).click();
   await page.getByLabel('Chercher une recette').fill('électrik');
-  const electric = page.getByRole('article', { name: 'Rencontre electric' });
+  const electric = page.getByRole('article', { name: 'Rencontre Électrik' });
   await expect(electric).toContainText('Mode libre');
   await expect(electric).toContainText('Calculée');
   await expect(electric).toContainText('Rencontre Électrik Nv. 2');
   await page.getByLabel('Chercher une recette').fill('feu');
-  await expect(page.getByRole('article', { name: 'Rencontre fire' })).toContainText('Testée en jeu');
+  await expect(page.getByRole('article', { name: 'Rencontre Feu' })).toContainText('Testée en jeu');
   await page.getByLabel('Chercher une recette').fill('dragon');
-  await expect(page.getByRole('article', { name: 'Rencontre dragon' })).toContainText('Recette du jeu n° 45');
+  const dragon = page.getByRole('article', { name: 'Rencontre Dragon' });
+  await expect(dragon).toContainText('Recette du jeu n° 45');
+  await expect(dragon.getByText('Recette du jeu')).toHaveCount(1);
   await page.getByLabel('Chercher une recette').fill('');
   await expect(page.getByRole('heading', { name: /Aura Œuf Nv\. 2/ })).toBeVisible();
   await expect(page.getByText('60 KO en apparition massive : 1/1366', { exact: false })).toBeVisible();
@@ -37,9 +40,11 @@ test('Tutos : méthode Masuda, taux calculés et chasse pré-réglée', async ({
   await openTool(page, 'Tutos');
   await page.getByRole('button', { name: /Méthode Masuda/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Méthode Masuda' });
-  await expect(sheet).toContainText('ton numéro de dresseur');
+  await expect(sheet).toContainText('ton ID dresseur');
   await expect(sheet.locator('div', { hasText: /^Masuda \+ Charme Chroma1\/512$/ })).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'Chasser avec cette méthode' }).click();
+  // Le jeu et le taux sont annoncés avant d'ouvrir la chasse (sans « Mes jeux » : le plus récent, ÉV).
+  await expect(sheet.getByRole('button', { name: /Chasser avec cette méthode/ })).toContainText('ÉV · 1/');
+  await sheet.getByRole('button', { name: /Chasser avec cette méthode/ }).click();
   const hunt = page.getByRole('dialog', { name: 'Nouvelle chasse' });
   await hunt.getByPlaceholder('Rechercher le Pokémon ciblé…').fill('Évoli');
   await hunt.getByRole('button', { name: /Évoli/ }).first().click();
@@ -48,6 +53,16 @@ test('Tutos : méthode Masuda, taux calculés et chasse pré-réglée', async ({
   await expect(page.getByRole('dialog', { name: 'Méthode Masuda' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Tutos : le nom de chaque méthode se lit en entier, même sur un téléphone étroit', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openTool(page, 'Tutos');
+  await page.getByRole('button', { name: /Légendes Z-A/ }).click();
+  const links = page.getByRole('dialog').getByRole('button', { name: /^Voir les Pokémon/ });
+  await expect(links).toHaveCount(5);
+  await expect(links.filter({ hasText: 'Z-A · Escalier de la Zone sauvage nº 3' })).toHaveCount(1);
+  expect(await cutTexts(links.locator('span'))).toEqual([]);
 });
 
 test('Chasse : tuto de la méthode en cours, puis les recettes', async ({ page, seed }) => {

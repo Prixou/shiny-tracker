@@ -1,25 +1,22 @@
 // Captures (exemplaires shiny) : création et migration des anciennes sauvegardes.
 /** @import { Catch } from './types.js' */
+/** @import { CatchDetails } from './catchOrigin.js' */
 /** @import { Settings } from './settings.js' */
-import { BALL_BY_ID } from '../data/constants.js';
-import { gameIdFrom } from '../data/games.js';
-import { migrateMethod, oddsAt } from '../data/methods.js';
+import { migrateMethod } from '../data/methods.js';
+import { oddsAt } from '../data/odds.js';
 import { isoFromTimestamp, timestampFromIso, todayIso } from '../lib/format.js';
 import { uid } from '../lib/id.js';
+import { asCount, asText, asTime, isObject, unknownFields } from '../lib/json.js';
+import { computedOdds } from './catchOrigin.js';
 import { defaultMethodFor } from './hunt.js';
-import { hasCharm } from './settings.js';
+import { readKey } from './keys.js';
+import { isScalar, readChoices, readOptions } from './records.js';
 
-// Détails facultatifs, conservés seulement s'ils sont renseignés.
-export const CATCH_FIELDS = ['nature', 'ability', 'level', 'alpha', 'mark', 'teraType', 'language', 'inHome', 'provisional', 'verified', 'boxed'];
+// Détails facultatifs, conservés seulement s'ils sont renseignés. `customOdds` : taux saisi à la main (1/x).
+export const CATCH_FIELDS = ['nature', 'ability', 'level', 'alpha', 'mark', 'teraType', 'language', 'inHome', 'provisional', 'verified', 'boxed', 'customOdds'];
 
 // Date inconnue : date vide et horodatage 0 (classée en dernier, ignorée par la courbe des 12 mois et la date de fin estimée).
 export const UNKNOWN_DATE = Object.freeze({ date: '', timestamp: 0 });
-
-/**
- * La date de capture est-elle connue ?
- * @param {Partial<Catch>} c
- */
-export const hasKnownDate = c => !!c.date;
 
 /**
  * Champs d'une capture ajoutée d'un geste (✓ du Pokédex, bouton de la fiche) selon le réglage « Date des shiny cochés d'un geste ».
@@ -27,6 +24,15 @@ export const hasKnownDate = c => !!c.date;
  * @returns {Partial<Catch>}
  */
 export const quickAddFields = settings => (settings?.quickAddDate === 'unknown' ? { ...UNKNOWN_DATE } : {});
+
+/**
+ * Une capture porte-t-elle autre chose qu'un ajout d'un geste ? Chasse d'origine, rencontres, temps, Ball ou n'importe
+ * quel détail de la fiche : tout cela serait perdu en la retirant.
+ * @param {CatchDetails} c
+ * @returns {boolean}
+ */
+export const hasDetails = c => !!(c.huntId || c.phaseOf || c.phases || c.count || c.elapsedMs || c.nickname || c.notes || c.gender)
+  || c.ball !== 'pokeball' || Object.values(c.opts || {}).some(Boolean) || CATCH_FIELDS.some(f => c[f]);
 
 // Seuil à partir duquel un jour d'ajouts à la main ressemble à un historique saisi d'un coup.
 export const BULK_MIN = 10;
@@ -66,7 +72,7 @@ export function createCatch(key, extra = {}, settings = {}, now = Date.now()) {
   const method = extra.method || defaultMethodFor(game);
   return {
     id: uid(), key: String(key), date: todayIso(), timestamp: now, method, opts: {}, ball: 'pokeball', game,
-    count: 0, elapsedMs: 0, odds: Math.round(oddsAt({ game, method, charm: hasCharm(settings, game), opts: extra.opts || {} })), luck: null,
+    count: 0, elapsedMs: 0, odds: computedOdds({ game, method, opts: extra.opts }, settings), luck: null,
     phases: 0, nickname: '', gender: '', notes: '', huntId: null, updatedAt: now, ...extra
   };
 }
@@ -74,9 +80,9 @@ export function createCatch(key, extra = {}, settings = {}, now = Date.now()) {
 // « 12/05/2024 » (ancien format fr-FR) → « 2024-05-12 »
 const parseDate = (date, ts) => {
   if (typeof date === 'string') {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
     const m = date.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    const iso = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : date;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && timestampFromIso(iso)) return iso;
   }
   return ts ? isoFromTimestamp(ts) : '';
 };
@@ -88,36 +94,41 @@ const parseDate = (date, ts) => {
  * @returns {Catch | null}
  */
 export function normalizeCatch(rec, key) {
-  if (!rec || rec.caught === false) return null;
-  const k = String(rec.key ?? key ?? '');
+  if (!isObject(rec) || rec.caught === false) return null;
+  const k = readKey(rec.key ?? key);
   if (!k) return null;
-  const { method, opts } = migrateMethod(rec.method);
-  const date = parseDate(rec.date, rec.timestamp);
+  const { values, later } = readChoices(rec, { game: '', method: 'wild', ball: 'pokeball' });
+  const { method, opts } = migrateMethod(values.method);
+  const date = parseDate(rec.date, asTime(rec.timestamp));
   // Sans date ni horodatage : date inconnue (horodatage 0), plutôt que la date du jour.
-  const timestamp = Number(rec.timestamp) || (date ? timestampFromIso(date) : 0);
+  const timestamp = asTime(rec.timestamp) || (date ? timestampFromIso(date) : 0);
+  /** @type {Catch} */
   const out = {
-    id: rec.id || uid(),
+    id: asText(rec.id) || uid(),
     key: k,
     date,
     timestamp,
     method,
-    opts: { ...opts, ...(rec.opts || {}) },
-    ball: BALL_BY_ID[rec.ball] ? rec.ball : 'pokeball',
-    game: gameIdFrom(rec.game),
-    count: Number(rec.count) || 0,
-    elapsedMs: Number(rec.elapsedMs) || (Number(rec.elapsedSeconds) || 0) * 1000,
-    odds: Number(rec.odds) || Number(rec.baseOdds) || 0,
-    luck: rec.luck != null ? Number(rec.luck) : null,
-    phases: Number(rec.phases) || 0,
-    nickname: rec.nickname || '',
-    gender: rec.gender || '',
-    notes: rec.notes || '',
-    huntId: rec.huntId || null,
-    updatedAt: Number(rec.updatedAt) || timestamp
+    opts: { ...opts, ...readOptions(rec.opts) },
+    ball: values.ball,
+    game: values.game,
+    count: asCount(rec.count),
+    elapsedMs: asCount(rec.elapsedMs) || asCount(rec.elapsedSeconds) * 1000,
+    odds: asCount(rec.odds) || asCount(rec.baseOdds),
+    luck: Number.isFinite(rec.luck) ? rec.luck : null,
+    phases: asCount(rec.phases),
+    nickname: asText(rec.nickname),
+    gender: ['m', 'f'].includes(rec.gender) ? rec.gender : '',
+    notes: asText(rec.notes),
+    huntId: asText(rec.huntId) || null,
+    updatedAt: asTime(rec.updatedAt) || timestamp
   };
-  for (const f of CATCH_FIELDS) if (rec[f] != null && rec[f] !== '') out[f] = rec[f];
+  for (const f of CATCH_FIELDS) if (isScalar(rec[f]) && rec[f] !== '') out[f] = rec[f];
+  if (asText(rec.phaseOf)) out.phaseOf = asText(rec.phaseOf);
+  if (rec.wished === true) out.wished = true;
   if (!out.odds) out.odds = Math.round(oddsAt({ game: out.game || 'other', method: out.method, opts: out.opts }));
-  return out;
+  if (Object.keys(later).length) Object.assign(out, { later });
+  return { ...unknownFields(rec, out, [...CATCH_FIELDS, 'phaseOf', 'wished', 'later', 'caught', 'elapsedSeconds', 'baseOdds']), ...out };
 }
 
 /**

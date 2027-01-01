@@ -1,27 +1,10 @@
 import { BadgeCheck, Calculator, BookOpen } from 'lucide-react';
 import { TYPE_BY_ID } from '../../../data/constants.js';
+import { RECIPE_FROM, powerText } from '../../../domain/recipes.js';
 import { normalize } from '../../../lib/text.js';
-import { oddsAt } from '../../../data/methods.js';
-import { fmtOdds } from '../../../lib/format.js';
 
-const POWER_LABEL = {
-  rencontre: 'Rencontre', capture: 'Capture', geante: 'Géante', minuscule: 'Minuscule', raid: 'Raid',
-  experience: 'Expérience', echantillons: 'Échantillons', oeuf: 'Œuf', insigne: 'Insigne', brillance: 'Brillance'
-};
-const WHERE = {
-  sandwicherie: 'donnée par un homme dans une sandwicherie',
-  maman: 'donnée par ta mère, à la maison',
-  sushi: 'donnée par un amateur de sushis (Casseroya Lake)'
-};
-
-/**
- * Taux en apparition massive d'ÉV après 60 KO, calculé par le moteur de l'app (jamais écrit à la main).
- * @param {{ charm?: boolean, sparkling?: number }} options
- */
-export const outbreakOdds = ({ charm = false, sparkling = 0 }) => fmtOdds(oddsAt({ game: 'sv', method: 'sv_wild', opts: { outbreak: true, sparkling }, charm }, 60));
-
-/** « Rencontre Électrik Nv. 2 » */
-export const powerText = p => `${POWER_LABEL[p.power] || p.power}${p.type ? ` ${TYPE_BY_ID[p.type]?.name || p.type}` : ''} Nv. ${p.level}`;
+/** Charme compté ou non dans le taux qui suit, d'après les Réglages. */
+export const charmNote = charm => (charm ? 'Avec ton Charme Chroma' : 'Sans Charme Chroma');
 
 /** Une recette correspond-elle à la recherche (type ou ingrédient) ? */
 export const matches = (query, typeId, ...lists) => !query || normalize(TYPE_BY_ID[typeId]?.name || '').includes(query)
@@ -33,8 +16,8 @@ const list = items => items.map(i => `${i.n} × ${i.name}`).join(' · ');
 export function Ingredients({ fillings, condiments }) {
   return (
     <div className="text-sm text-slate-100 leading-relaxed">
-      <div><span className="text-xs font-bold text-slate-400">Garnitures : </span>{list(fillings)}</div>
-      <div><span className="text-xs font-bold text-slate-400">Condiments : </span>{list(condiments)}</div>
+      <div><span className="text-xs font-bold text-slate-400">Garnitures&nbsp;: </span>{list(fillings)}</div>
+      <div><span className="text-xs font-bold text-slate-400">Condiments&nbsp;: </span>{list(condiments)}</div>
     </div>
   );
 }
@@ -60,7 +43,7 @@ export function SourceBadge({ recipe }) {
   if (recipe.kind === 'official') {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-300">
-        <BookOpen className="w-3.5 h-3.5 shrink-0" /> Recette du jeu n° {recipe.number}
+        <BookOpen className="w-3.5 h-3.5 shrink-0" /> Recette du jeu n°&nbsp;{recipe.number}
       </span>
     );
   }
@@ -70,7 +53,10 @@ export function SourceBadge({ recipe }) {
   return <span className="inline-flex items-center gap-1 text-[11px] font-black text-sky-300"><Calculator className="w-3.5 h-3.5 shrink-0" /> Calculée (formule du jeu)</span>;
 }
 
+/** Recherche sans résultat. */
+export const NoRecipe = () => <p className="text-center text-sm text-slate-400 py-6">Aucune recette trouvée dans cet onglet.</p>;
+
 /** Nom et provenance d'une recette du jeu. */
 export const RecipeName = ({ recipe }) => (
-  <div className="text-xs text-slate-400">« {recipe.name} », {WHERE[recipe.where]}</div>
+  <div className="text-xs text-slate-400">«&nbsp;{recipe.name}&nbsp;», {RECIPE_FROM[recipe.where]}</div>
 );

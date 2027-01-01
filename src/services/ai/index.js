@@ -4,5 +4,5 @@ const LOADERS = {
   gemini: () => import('./gemini.js')
 };
 
-/** Module du fournisseur : { runTurn, describeError, checkKey? (Claude), listModels? (Gemini) }. */
+/** Module du fournisseur : { runTurn, describeError, needsNewChat, listModels }. */
 export const loadProvider = id => LOADERS[id]();

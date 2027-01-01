@@ -18,7 +18,7 @@ const gameChipLabel = game => {
  */
 export function filterChips(filters, setFilters, lists) {
   return [
-    ...(filters.hunt && filters.hunt !== 'all' ? [{ key: 'h', label: `Chassable : ${huntMethodLabel(filters.hunt)}`, clear: () => setFilters({ hunt: 'all' }) }] : []),
+    ...(filters.hunt && filters.hunt !== 'all' ? [{ key: 'h', label: `Chassable\u00a0: ${huntMethodLabel(filters.hunt)}`, clear: () => setFilters({ hunt: 'all' }) }] : []),
     ...filters.regions.map(id => ({ key: `r-${id}`, label: <><RegionIcon region={REGION_BY_ID[id]} className="w-[18px] h-[18px]" /> {REGION_BY_ID[id]?.name}</>, clear: () => setFilters({ regions: filters.regions.filter(x => x !== id) }) })),
     ...filters.types.map(id => ({ key: `t-${id}`, label: TYPE_BY_ID[id]?.name, color: TYPE_BY_ID[id]?.color, clear: () => setFilters({ types: filters.types.filter(x => x !== id) }) })),
     ...filters.categories.map(id => ({ key: `c-${id}`, label: CATEGORIES.find(c => c.id === id)?.label, clear: () => setFilters({ categories: filters.categories.filter(x => x !== id) }) })),

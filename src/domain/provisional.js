@@ -3,8 +3,19 @@
 /** @import { BestOption, Catch, EncounterData } from './types.js' */
 /** @import { BestOptionsPrefs } from './settings.js' */
 /** @import { Pokemon } from '../data/pokedex.js' */
+import { needsLostItem } from '../data/fixed.js';
+import { isLockedIn } from '../data/games.js';
 import { getPokemon } from '../data/pokedex.js';
 import { bestOptions } from './bestOptions.js';
+import { placeKey } from './places.js';
+
+/**
+ * Reçu par distribution, ce shiny est-il provisoire ? Oui s'il ne se chasse pas dans ce jeu.
+ * @param {Pokemon} p
+ * @param {string} gameId
+ * @returns {boolean}
+ */
+export const isProvisionalGift = (p, gameId) => isLockedIn(p, gameId) || p.isShinyLocked || p.isMythical;
 
 /**
  * Possède-t-on un exemplaire « à soi » (non provisoire) de ce Pokémon ?
@@ -28,7 +39,7 @@ export function replaceableProvisionals(catches, data, prefs) {
     if (!c.provisional || seen.has(c.key) || hasOwnCopy(catches, c.key)) continue;
     seen.add(c.key);
     const p = getPokemon(c.key);
-    const option = p && bestOptions(p, data, prefs).main[0];
+    const option = p && bestOptions(p, data, prefs).main.find(o => !needsLostItem(o.game, placeKey(p)));
     if (option) out.push({ p, copy: c, option });
   }
   return out;

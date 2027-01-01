@@ -2,27 +2,26 @@ import { useState } from 'react';
 import { Vibrate, Volume2, Sun, PauseCircle, Palette, ShieldAlert, AlertTriangle, Sparkles, Trash2, Info, Layers, Film, ListPlus, Gamepad2, ChevronRight } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
 import { MAIN_DEX, POKEDEX } from '../../data/pokedex.js';
+import { hasCharm } from '../../domain/settings.js';
+import EraseSheet from '../backup/EraseSheet.jsx';
 import ListsSheet from '../lists/ListsSheet.jsx';
+import AppVersion from './AppVersion.jsx';
 import MyGamesSheet from './MyGamesSheet.jsx';
 import HiddenMethodsField from './HiddenMethodsField.jsx';
 import { feedback } from '../../lib/feedback.js';
-import { Toggle, Field, Segmented, useConfirm, GameOptions } from '../../ui/index.js';
+import { plural } from '../../lib/format.js';
+import { Toggle, Field, Segmented, GameOptions } from '../../ui/index.js';
 
 export default function SettingsTool() {
   const settings = useAppState(s => s.settings);
-  const { setSettings, resetAll } = useActions();
-  const confirm = useConfirm();
+  const { setSettings } = useActions();
   const [showLists, setShowLists] = useState(false);
   const [showGames, setShowGames] = useState(false);
+  const [isErasing, setIsErasing] = useState(false);
   const myCount = settings.myGames?.length || 0;
-  const charmCount = Object.values(settings.charmGames || {}).filter(Boolean).length;
+  const charmCount = (settings.myGames || []).filter(id => hasCharm(settings, id)).length;
   const wakeLockSupported = 'wakeLock' in navigator;
   const vibrateSupported = 'vibrate' in navigator;
-
-  const reset = async () => {
-    const ok = await confirm({ title: 'Tout effacer ?', message: 'Tous tes shiny, chasses, listes et réglages seront supprimés de cet appareil. Tu pourras annuler juste après, mais fais une sauvegarde avant si besoin.', confirmLabel: 'Tout effacer', danger: true });
-    if (ok) resetAll();
-  };
 
   return (
     <div className="space-y-4">
@@ -61,13 +60,13 @@ export default function SettingsTool() {
           <Gamepad2 className="w-5 h-5 text-amber-400 shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-bold text-slate-100">Mes jeux et Charmes Chroma</span>
-            <span className="block text-xs text-slate-400">{myCount ? `${myCount} jeu${myCount > 1 ? 'x' : ''} · Charme dans ${charmCount}` : 'Non renseigné : tous les jeux sont proposés'}</span>
+            <span className="block text-xs text-slate-400">{myCount ? `${myCount} ${plural(myCount, 'jeu', 'jeux')} · ${charmCount ? `Charme dans ${charmCount}` : 'aucun Charme'}` : 'Non renseigné\u00a0: tous les jeux sont proposés'}</span>
           </span>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
-        <Toggle checked={settings.charm} onChange={charm => setSettings({ charm })} label="Charme Chroma par défaut" desc="Pour les jeux non précisés dans « Mes jeux »" />
+        <Toggle checked={settings.charm} onChange={charm => setSettings({ charm })} label="Charme Chroma par défaut" desc="Pour les jeux non précisés dans «&nbsp;Mes jeux&nbsp;»" />
         <HiddenMethodsField hidden={settings.hiddenMethods} onChange={hiddenMethods => setSettings({ hiddenMethods })} />
-        <Field group label="Date des shiny cochés d'un geste" hint="« Sans date » pour saisir ton historique : les shiny cochés dans le Pokédex ou ajoutés depuis la fiche n'auront pas de date et ne fausseront ni le journal ni les stats.">
+        <Field group label="Date des shiny cochés d'un geste" hint="«&nbsp;Sans date&nbsp;» pour saisir ton historique&nbsp;: les shiny cochés dans le Pokédex ou ajoutés depuis la fiche n'auront pas de date et ne fausseront ni le journal ni les stats.">
           <Segmented value={settings.quickAddDate || 'today'} onChange={quickAddDate => setSettings({ quickAddDate })}
             options={[{ id: 'today', label: 'Date du jour' }, { id: 'unknown', label: 'Sans date' }]} />
         </Field>
@@ -75,16 +74,18 @@ export default function SettingsTool() {
 
       <section className="card p-4 space-y-3">
         <h3 className="label-caps flex items-center gap-2"><Info className="w-4 h-4" /> À propos</h3>
+        <AppVersion />
         <p className="text-sm text-slate-400 leading-relaxed">
-          Shiny Hunter Pro v{__APP_VERSION__} · {MAIN_DEX.length} Pokémon (espèces + formes régionales) et {POKEDEX.length - MAIN_DEX.length} variantes.
-          Données et sprites : <a className="text-amber-400 underline" href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">PokéAPI</a>.
-          Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company ; application de fan non officielle.
+          {MAIN_DEX.length} Pokémon (espèces + formes régionales) et {POKEDEX.length - MAIN_DEX.length} variantes.
+          Données et sprites&nbsp;: <a className="inline-block py-3 -my-3 text-amber-400 underline" href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">PokéAPI</a>.
+          Tes données restent sur ton appareil. Pokémon est une marque de Nintendo / Game Freak / The Pokémon Company&nbsp;; application de fan non officielle.
         </p>
         <button className="btn-secondary w-full" onClick={() => setShowLists(true)}><ListPlus className="w-4 h-4" /> Gérer mes listes</button>
-        <button className="btn-secondary w-full text-rose-300" onClick={reset}><Trash2 className="w-4 h-4" /> Effacer toutes les données</button>
+        <button className="btn-secondary w-full text-rose-300" onClick={() => setIsErasing(true)}><Trash2 className="w-4 h-4" /> Effacer mes données</button>
       </section>
       <ListsSheet open={showLists} onClose={() => setShowLists(false)} />
       <MyGamesSheet open={showGames} onClose={() => setShowGames(false)} />
+      <EraseSheet open={isErasing} onClose={() => setIsErasing(false)} />
     </div>
   );
 }

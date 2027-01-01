@@ -1,7 +1,13 @@
 // Contrôles de formulaire et états vides.
+
+/**
+ * Choix entre quelques options côte à côte. Le segment choisi est dessiné un peu plus petit que sa zone de toucher
+ * (44 px au moins) : la barre reste fine sans devenir difficile à viser. Largeurs égales, sauf si un mot n'y tient pas
+ * (texte agrandi) ; au pire, la barre défile.
+ */
 export function Segmented({ options, value, onChange, size = 'md', className = '' }) {
   return (
-    <div className={`flex bg-slate-950/80 border border-slate-800 rounded-2xl p-1 gap-1 ${className}`} role="tablist">
+    <div className={`flex bg-slate-950/80 border border-slate-800 rounded-2xl px-1 gap-1 overflow-x-auto no-scrollbar ${className}`} role="tablist">
       {options.map(o => {
         const active = o.id === value;
         return (
@@ -10,13 +16,13 @@ export function Segmented({ options, value, onChange, size = 'md', className = '
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.id)}
-            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-xl font-bold transition-colors ${size === 'sm' ? 'py-1.5 text-xs' : 'py-2.5 text-sm'} ${
-              active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-400 active:bg-slate-800'
+            className={`flex-1 min-w-min flex items-center justify-center gap-1.5 px-1 border-y-4 border-transparent bg-clip-padding rounded-2xl -outline-offset-2! font-bold transition-colors ${size === 'sm' ? 'min-h-11 text-xs' : 'min-h-12 text-sm'} ${
+              active ? 'bg-amber-500 text-slate-950' : 'text-slate-400 active:bg-slate-800'
             }`}
           >
             {o.icon}
-            <span className="truncate">{o.label}</span>
-            {o.badge != null && <span className={`text-[10px] font-mono ${active ? 'text-slate-900/70' : 'text-slate-500'}`}>{o.badge}</span>}
+            <span className="leading-tight">{o.label}</span>
+            {o.badge != null && <span className={`text-[10px] font-mono ${active ? 'text-slate-950' : 'text-slate-400'}`}>{o.badge}</span>}
           </button>
         );
       })}
@@ -55,15 +61,15 @@ export const Field = ({ label, children, hint, className = '', group = false }) 
     <Tag className={`block ${className}`} {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="block text-xs font-bold text-slate-400 mb-1.5">{label}</span>
       {children}
-      {hint && <span className="block text-[11px] text-slate-500 mt-1">{hint}</span>}
+      {hint && <span className="block text-[11px] text-slate-400 mt-1">{hint}</span>}
     </Tag>
   );
 };
 
 export const EmptyState = ({ icon, title, children, action }) => (
   <div className="flex flex-col items-center text-center py-14 px-6 gap-3">
-    <div className="w-16 h-16 rounded-3xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">{icon}</div>
-    <h3 className="text-base font-black text-slate-200">{title}</h3>
+    <div className="w-16 h-16 rounded-3xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">{icon}</div>
+    <h2 className="text-base font-black text-slate-200">{title}</h2>
     {children && <p className="text-sm text-slate-400 max-w-xs">{children}</p>}
     {action}
   </div>

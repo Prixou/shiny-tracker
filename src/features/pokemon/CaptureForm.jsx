@@ -1,37 +1,45 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { POKEMON_TYPES, NATURES } from '../../data/constants.js';
-import { gameMethods, METHOD_BY_ID } from '../../data/methods.js';
+import { METHOD_BY_ID } from '../../data/methods.js';
 import { BANK_DEADLINE_SHORT, viaBank } from '../../domain/bank.js';
-import { timestampFromIso, todayIso } from '../../lib/format.js';
-import { UNKNOWN_DATE } from '../../domain/catch.js';
-import { Field, BallPicker, Toggle, GameOptions } from '../../ui/index.js';
+import { captureMethods, methodFor } from '../../domain/catchOrigin.js';
+import { fmtOdds } from '../../lib/format.js';
+import { Field, NumberInput, BallPicker, Toggle, GameOptions } from '../../ui/index.js';
+import CaptureDate from './CaptureDate.jsx';
 
-export default function CaptureForm({ value, onChange, showCounts = true, showProvisional = true }) {
+/**
+ * Détails d'une capture. `onChange` reçoit seulement les champs modifiés.
+ * `suggestedOdds` : taux calculé à proposer quand celui de la capture ne correspond pas à sa méthode.
+ */
+export default function CaptureForm({ value, onChange, showCounts = true, showProvisional = true, suggestedOdds = null }) {
   const [more, setMore] = useState(() => !!(value.nature || value.ability || value.level || value.alpha || value.mark || value.teraType));
+  // Méthode et taux d'avant « Provisoire », retrouvés si on le décoche (dans le même jeu).
+  const [beforeGift, setBeforeGift] = useState(null);
   const set = key => e => onChange({ [key]: e.target.value });
-  const methods = gameMethods(value.game || 'other');
-  if (value.method && !methods.some(m => m.id === value.method) && METHOD_BY_ID[value.method]) methods.push(METHOD_BY_ID[value.method]);
+  const offered = captureMethods(value.game);
+  const current = METHOD_BY_ID[value.method];
+  const methods = current && !offered.includes(current) ? [...offered, current] : offered;
+
+  // Provisoire : reçu par distribution, la méthode est toute trouvée.
+  const setProvisional = provisional => {
+    if (provisional) {
+      const { game, method, opts, odds, luck, customOdds = null } = value;
+      setBeforeGift({ game, method, opts, odds, luck, customOdds });
+      onChange({ provisional, method: 'event' });
+    } else {
+      onChange({ provisional, ...(value.method === 'event' && beforeGift?.game === value.game ? beforeGift : null) });
+      setBeforeGift(null);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <BallPicker value={value.ball} onChange={ball => onChange({ ball })} />
+      <BallPicker value={value.ball} game={value.game} onChange={ball => onChange({ ball })} />
 
-      <div className="grid grid-cols-2 gap-3">
-        {/* Date inconnue possible (historique saisi après coup) : la capture ne fausse alors ni le journal ni les stats. */}
-        <div>
-          <span className="block text-xs font-bold text-slate-400 mb-1.5">Date de capture</span>
-          {value.date ? (
-            <input type="date" className="input" aria-label="Date de capture" value={value.date}
-              onChange={e => onChange(e.target.value ? { date: e.target.value, timestamp: timestampFromIso(e.target.value) } : { ...UNKNOWN_DATE })} />
-          ) : (
-            <div className="input flex items-center text-slate-400">Inconnue</div>
-          )}
-          <button type="button" onClick={() => onChange(value.date ? { ...UNKNOWN_DATE } : { date: todayIso(), timestamp: Date.now() })}
-            className="min-h-11 text-xs font-bold text-amber-400">
-            {value.date ? 'Date inconnue' : 'Indiquer une date'}
-          </button>
-        </div>
+      {/* Texte agrandi : la date passe au-dessus du sexe plutôt que d'être coupée. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
+        <CaptureDate value={value} onChange={onChange} />
         <Field group label="Sexe">
           <div className="flex gap-1.5">
             {[{ id: 'm', label: '♂', cls: 'text-sky-400' }, { id: 'f', label: '♀', cls: 'text-pink-400' }, { id: '', label: '—', cls: 'text-slate-400' }].map(g => (
@@ -45,11 +53,7 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
       </div>
 
       <Field label="Jeu">
-        <select className="input" value={value.game || ''} onChange={e => {
-          const game = e.target.value;
-          const ms = gameMethods(game || 'other');
-          onChange(ms.some(m => m.id === value.method) ? { game } : { game, method: ms[0]?.id || 'other' });
-        }}>
+        <select className="input" value={value.game || ''} onChange={e => onChange({ game: e.target.value, method: methodFor(e.target.value, value.method) })}>
           <option value="">Non précisé</option>
           <GameOptions />
         </select>
@@ -57,14 +61,14 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
 
       {viaBank(value.game) && (
         <div className="card px-4">
-          <Toggle checked={!!value.inHome} onChange={inHome => onChange({ inHome })} label="Transféré dans Pokémon HOME" desc={`Via Pokémon Banque (possible jusqu'au ${BANK_DEADLINE_SHORT})`} />
+          <Toggle checked={!!value.inHome} onChange={inHome => onChange({ inHome })} label="Transféré dans Pokémon HOME" desc={`Via la Banque Pokémon (possible jusqu'au ${BANK_DEADLINE_SHORT})`} />
         </div>
       )}
 
       {showProvisional && (
         <div className="card px-4">
-          <Toggle checked={!!value.provisional} onChange={provisional => onChange({ provisional })} label="Provisoire (distribution)"
-            desc="Shiny Lock reçu par distribution : à remplacer par un shiny à ton ID dès qu'il sera chassable" />
+          <Toggle checked={!!value.provisional} onChange={setProvisional} label="Provisoire (distribution)"
+            desc="Shiny Lock reçu par distribution&nbsp;: à remplacer par un shiny à ton ID dès qu'il sera chassable" />
         </div>
       )}
 
@@ -75,13 +79,20 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
       </Field>
 
       {showCounts && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Rencontres">
-            <input type="number" inputMode="numeric" min="0" className="input font-mono" value={value.count || ''} placeholder="0" onChange={e => onChange({ count: Math.max(0, parseInt(e.target.value, 10) || 0), luck: null })} />
-          </Field>
-          <Field label="Taux (1/x)">
-            <input type="number" inputMode="numeric" min="1" className="input font-mono" value={value.odds || ''} placeholder="4096" onChange={e => onChange({ odds: Math.max(0, parseInt(e.target.value, 10) || 0), luck: null })} />
-          </Field>
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Rencontres">
+              <NumberInput value={value.count} blankZero placeholder="0" onChange={count => onChange({ count, luck: null })} />
+            </Field>
+            <Field label="Taux (1/x)">
+              <NumberInput value={value.odds} blankZero placeholder="4096" onChange={odds => onChange({ odds, luck: null })} />
+            </Field>
+          </div>
+          {suggestedOdds && (
+            <button type="button" className="min-h-11 text-left text-xs font-bold text-amber-400" onClick={() => onChange({ odds: suggestedOdds, luck: null })}>
+              Utiliser le taux de cette méthode&nbsp;: {fmtOdds(suggestedOdds)}
+            </button>
+          )}
         </div>
       )}
 
@@ -103,7 +114,7 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
               </select>
             </Field>
             <Field label="Niveau">
-              <input type="number" inputMode="numeric" min="1" max="100" className="input font-mono" value={value.level || ''} placeholder="—" onChange={e => onChange({ level: Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0)) || '' })} />
+              <NumberInput value={value.level} max={100} blankZero placeholder="—" onChange={level => onChange({ level: level || '' })} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -118,8 +129,8 @@ export default function CaptureForm({ value, onChange, showCounts = true, showPr
               </select>
             </Field>
           </div>
-          <Field label="Marque / ruban">
-            <input type="text" className="input" value={value.mark || ''} maxLength={40} placeholder="Ex. : Marque de l'Aube" onChange={set('mark')} />
+          <Field label="Insigne ou ruban">
+            <input type="text" className="input" value={value.mark || ''} maxLength={40} placeholder="Ex.&nbsp;: Insigne Rareté" onChange={set('mark')} />
           </Field>
           <div className="card px-4">
             <Toggle checked={!!value.alpha} onChange={alpha => onChange({ alpha })} label="Baron (Alpha)" desc="Pokémon Baron de Légendes Arceus ou Z-A" />

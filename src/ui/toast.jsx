@@ -24,7 +24,7 @@ export function ToastProvider({ children }) {
               {t.type === 'error' ? <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" /> : t.type === 'info' ? <Info className="w-5 h-5 text-sky-400 shrink-0" /> : <Check className="w-5 h-5 text-emerald-400 shrink-0" />}
               <span className="flex-1 text-sm font-semibold text-slate-100">{t.message}</span>
               {t.action && (
-                <button onClick={() => { t.action.onClick(); dismiss(t.id); }} className="text-sm font-black text-amber-400 px-2 py-1 -my-1 rounded-lg active:bg-slate-700">
+                <button onClick={() => { t.action.onClick(); dismiss(t.id); }} className="shrink-0 min-h-11 -my-3 -mr-2 px-3 text-sm font-black text-amber-400 rounded-xl active:bg-slate-700">
                   {t.action.label}
                 </button>
               )}

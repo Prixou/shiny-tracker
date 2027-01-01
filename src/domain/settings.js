@@ -88,14 +88,41 @@ export const hasCharm = (settings, gameId) => {
   return own ?? !!settings?.charm;
 };
 
+/** @type {WeakMap<Partial<Settings>, BestOptionsPrefs>} */
+const prefsOf = new WeakMap();
 /**
- * Préférences passées au calcul des meilleures options.
+ * Préférences passées au calcul des meilleures options. Mêmes réglages : même objet, pour que les écrans partagent
+ * les options déjà calculées (bestOptions.js).
  * @param {Partial<Settings> | null | undefined} settings
  * @returns {BestOptionsPrefs}
  */
-export const bestOptionsPrefs = settings => ({
-  owns: gameId => ownsGame(settings, gameId),
-  // Sans réglage pour ce jeu, on montre le meilleur taux atteignable (Charme compris).
-  charmFor: gameId => settings?.charmGames?.[gameId] ?? true,
-  hidden: new Set(settings?.hiddenMethods || [])
-});
+export function bestOptionsPrefs(settings) {
+  const known = settings && prefsOf.get(settings);
+  if (known) return known;
+  const mine = myGamesSet(settings);
+  const prefs = {
+    owns: gameId => !mine || mine.has(gameId),
+    // « Mes jeux » rempli : le Charme que tu as vraiment, comme pour une nouvelle chasse. Sinon : le meilleur taux atteignable.
+    charmFor: gameId => (mine ? hasCharm(settings, gameId) : settings?.charmGames?.[gameId] ?? true),
+    hidden: new Set(settings?.hiddenMethods || [])
+  };
+  if (settings) prefsOf.set(settings, prefs);
+  return prefs;
+}
+
+/** @type {WeakMap<Partial<Settings>, BestOptionsPrefs>} */
+const huntPrefsOf = new WeakMap();
+/**
+ * Les mêmes, pour préparer une chasse : le Charme n'est compté que dans les jeux où l'utilisateur l'a.
+ * @param {Partial<Settings> | null | undefined} settings
+ * @returns {BestOptionsPrefs}
+ */
+export function huntPrefs(settings) {
+  const shown = bestOptionsPrefs(settings);
+  if (myGamesSet(settings)) return shown;
+  const known = settings && huntPrefsOf.get(settings);
+  if (known) return known;
+  const prefs = { ...shown, charmFor: gameId => hasCharm(settings, gameId) };
+  if (settings) huntPrefsOf.set(settings, prefs);
+  return prefs;
+}

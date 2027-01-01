@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Check } from 'lucide-react';
 import { useActions, useAppState } from '../../state/StoreProvider.jsx';
-import { gameMethods } from '../../data/methods.js';
 import { viaBank } from '../../domain/bank.js';
 import { commonValue, isEmptyPatch } from '../../domain/bulkEdit.js';
-import { todayIso } from '../../lib/format.js';
+import { captureMethods } from '../../domain/catchOrigin.js';
+import { todayIso, unitFor } from '../../lib/format.js';
 import { Sheet, Field, BallPicker, GameOptions } from '../../ui/index.js';
 
 /** @import { CatchPatch } from '../../domain/bulkEdit.js' */
@@ -44,12 +44,12 @@ export default function BulkEditSheet({ ids, onClose, onDone }) {
 
   // Jeu visé : celui choisi, sinon celui commun à la sélection (undefined si les jeux diffèrent).
   const game = patch.game !== undefined ? patch.game : commonValue(selected, 'game');
-  const methods = game === undefined ? [] : gameMethods(game || 'other');
+  const methods = game === undefined ? [] : captureMethods(game);
   const update = (/** @type {CatchPatch} */ p) => setPatch(prev => ({ ...prev, ...p }));
 
   const changeGame = value => {
     if (value === KEEP) return update({ game: undefined, method: undefined });
-    const keepMethod = patch.method && gameMethods(value || 'other').some(m => m.id === patch.method);
+    const keepMethod = captureMethods(value).some(m => m.id === patch.method);
     update({ game: value, method: keepMethod ? patch.method : undefined });
   };
   const changeDate = mode => {
@@ -59,16 +59,16 @@ export default function BulkEditSheet({ ids, onClose, onDone }) {
 
   const empty = isEmptyPatch(patch);
   const apply = () => {
-    editCatches(selected.map(c => c.id), patch, empty ? `${n} shiny vérifiés` : `${n} shiny modifiés`);
+    editCatches(selected.map(c => c.id), patch, `${n} shiny ${unitFor(n, empty ? 'vérifiés' : 'modifiés')}`);
     onDone();
   };
 
   return (
-    <Sheet open onClose={onClose} title={`Modifier ${n} shiny`} subtitle="« Garder » : rien ne change"
+    <Sheet open onClose={onClose} title={`Modifier ${n} shiny`} subtitle="«&nbsp;Garder&nbsp;»&nbsp;: rien ne change"
       icon={<Pencil className="w-5 h-5" />}
       footer={(
         <div className="space-y-2">
-          {empty && <p className="text-xs text-slate-400">Rien à changer ? Confirme : ils ne seront plus « à vérifier ».</p>}
+          {empty && <p className="text-xs text-slate-400">Rien à changer&nbsp;? Confirme&nbsp;: {n > 1 ? 'ils ne seront' : 'il ne sera'} plus «&nbsp;à vérifier&nbsp;».</p>}
           <button className="btn-primary w-full min-h-12" onClick={apply} disabled={!n}>
             <Check className="w-4 h-4" /> {empty ? `Détails justes (${n})` : `Appliquer à ${n} shiny`}
           </button>
@@ -83,14 +83,14 @@ export default function BulkEditSheet({ ids, onClose, onDone }) {
           </select>
         </Field>
 
-        <Field label="Méthode" hint={game === undefined ? 'Jeux différents : choisis d\'abord un jeu.' : undefined}>
+        <Field label="Méthode" hint={game === undefined ? 'Jeux différents\u00a0: choisis d\'abord un jeu.' : undefined}>
           <select className="input" value={patch.method ?? KEEP} disabled={game === undefined} onChange={e => update({ method: e.target.value === KEEP ? undefined : e.target.value })}>
             <option value={KEEP}>{patch.game !== undefined ? 'Garder si possible' : 'Garder'}</option>
             {methods.map(m => <option key={m.id} value={m.id}>{m.icon} {m.name}</option>)}
           </select>
         </Field>
 
-        <BallPicker value={patch.ball || ''} onChange={ball => update({ ball: ball || undefined })} emptyLabel="Garder" />
+        <BallPicker value={patch.ball || ''} game={game} onChange={ball => update({ ball: ball || undefined })} emptyLabel="Garder" />
 
         <div className="space-y-2">
           <Choices label="Date de capture" value={dateMode} onChange={changeDate}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeCatch, createCatch, bulkAddedDays, quickAddFields, hasKnownDate, UNKNOWN_DATE, BULK_MIN } from '../../src/domain/catch.js';
+import { normalizeCatch, createCatch, bulkAddedDays, quickAddFields, UNKNOWN_DATE, BULK_MIN } from '../../src/domain/catch.js';
 import { createAppStore } from '../../src/state/store.js';
 import { forecast } from '../../src/domain/forecast.js';
 import { monthlyCatches } from '../../src/domain/stats.js';
@@ -11,7 +11,6 @@ describe('date inconnue', () => {
   it('est conservée (et non remplacée par la date du jour) au rechargement', () => {
     const c = normalizeCatch({ key: '25', ...UNKNOWN_DATE });
     expect(c).toMatchObject({ date: '', timestamp: 0 });
-    expect(hasKnownDate(c)).toBe(false);
     // Ancienne sauvegarde sans date ni horodatage : date inconnue.
     expect(normalizeCatch({ key: '4', caught: true })).toMatchObject({ date: '', timestamp: 0 });
     // Horodatage seul : la date en est déduite.

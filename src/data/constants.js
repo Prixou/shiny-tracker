@@ -21,9 +21,11 @@ export const POKEMON_TYPES = [
   { id: 'fairy', name: 'Fée', color: '#D685AD' }
 ];
 export const TYPE_BY_ID = Object.fromEntries(POKEMON_TYPES.map(t => [t.id, t]));
+export const typeIcon = id => `https://raw.githubusercontent.com/duiker101/pokemon-type-svg-icons/master/icons/${id}.svg`;
 
 
-// `id` = clé de sauvegarde (compatibilité v1), `item` = sprite PokéAPI.
+// `id` = clé de sauvegarde (compatibilité v1), `item` = sprite PokéAPI, `hisui` : Balls de Légendes Pokémon : Arceus,
+// les seules de ce jeu et absentes des autres.
 export const POKE_BALLS = [
   { id: 'pokeball', name: 'Poké Ball', item: 'poke-ball' },
   { id: 'superball', name: 'Super Ball', item: 'great-ball' },
@@ -51,7 +53,17 @@ export const POKE_BALLS = [
   { id: 'safariball', name: 'Safari Ball', item: 'safari-ball' },
   { id: 'reveball', name: 'Rêve Ball', item: 'dream-ball' },
   { id: 'ultraball', name: 'Ultra Ball', item: 'beast-ball' },
-  { id: 'parcball', name: 'Parc Ball', item: 'park-ball' }
+  { id: 'parcball', name: 'Parc Ball', item: 'park-ball' },
+  { id: 'hisuipokeball', name: 'Poké Ball (Hisui)', item: 'lapoke-ball', hisui: true },
+  { id: 'hisuisuperball', name: 'Super Ball (Hisui)', item: 'lagreat-ball', hisui: true },
+  { id: 'hisuihyperball', name: 'Hyper Ball (Hisui)', item: 'laultra-ball', hisui: true },
+  { id: 'hisuimasseball', name: 'Masse Ball (Hisui)', item: 'laheavy-ball', hisui: true },
+  { id: 'megamasseball', name: 'Mégamasse Ball', item: 'laleaden-ball', hisui: true },
+  { id: 'gigamasseball', name: 'Gigamasse Ball', item: 'lagigaton-ball', hisui: true },
+  { id: 'plumeball', name: 'Plume Ball', item: 'lafeather-ball', hisui: true },
+  { id: 'envolball', name: 'Envol Ball', item: 'lawing-ball', hisui: true },
+  { id: 'propulseball', name: 'Propulse Ball', item: 'lajet-ball', hisui: true },
+  { id: 'origineball', name: 'Origine Ball', item: 'laorigin-ball', hisui: true }
 ];
 export const BALL_BY_ID = Object.fromEntries(POKE_BALLS.map(b => [b.id, b]));
 export const ballSprite = id => `${SPRITES}/items/${(BALL_BY_ID[id] || POKE_BALLS[0]).item}.png`;
@@ -89,10 +101,14 @@ export const STARTER_IDS = new Set([
 
 // Pokémon qu'on ne peut pas obtenir chromatiques en jeu autrement que par distribution.
 export const SHINY_LOCKED_IDS = new Set([
-  494, 647, 648, 720, 721, 789, 790, 801, 802, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 905,
+  494, 647, 648, 720, 721, 789, 790, 801, 802, 888, 889, 890, 891, 892, 893, 896, 897, 898, 905,
   1001, 1002, 1003, 1004, 1007, 1008, 1009, 1010, 1014, 1015, 1016, 1017,
   1020, 1021, 1022, 1023, 1024, 1025
 ]);
+// Formes bloquées alors que l'espèce, elle, se chasse : oiseaux de Galar, Pichu Troizépi, Amphinobi Synergie, Floette Éternelle,
+// Prismillon Motif Poké Ball et Ursaking Lune Vermeille.
+export const SHINY_LOCKED_KEYS = new Set(['144-galar', '145-galar', '146-galar', 'v-pichu-spiky-eared', 'v-greninja-battle-bond',
+  'v-floette-eternal', 'v-vivillon-poke-ball', 'v-ursaluna-bloodmoon']);
 
 // Natures (noms français), pour les détails d'une capture.
 export const NATURES = ['Assuré', 'Bizarre', 'Brave', 'Calme', 'Discret', 'Docile', 'Doux', 'Foufou', 'Gentil', 'Hardi', 'Jovial',
