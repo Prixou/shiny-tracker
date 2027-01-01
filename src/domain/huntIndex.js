@@ -14,6 +14,7 @@ import { huntOptions } from './bestOptions.js';
  * @property {string} game
  * @property {string} method
  * @property {Set<string>} keys Clés des Pokémon disponibles.
+ * @property {Set<string>} random Ceux d'entre eux qu'on ne peut pas viser : croisés au hasard en expédition Dynamax, ou alliés d'une autre espèce.
  */
 
 /** @typedef {{ entries: HuntMethodEntry[], byId: Map<string, HuntMethodEntry> }} HuntIndex */
@@ -39,8 +40,9 @@ export function* huntIndexSteps(data) {
   for (const p of MAIN_DEX) {
     for (const o of huntOptions(p, data, {}, { all: true })) {
       const id = huntMethodId(o.game, o.cfg.method);
-      if (!byId.has(id)) byId.set(id, { id, game: o.game, method: o.cfg.method, keys: new Set() });
+      if (!byId.has(id)) byId.set(id, { id, game: o.game, method: o.cfg.method, keys: new Set(), random: new Set() });
       byId.get(id).keys.add(p.key);
+      if (o.aside) byId.get(id).random.add(p.key);
     }
     yield;
   }
