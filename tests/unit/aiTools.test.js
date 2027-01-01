@@ -630,6 +630,18 @@ describe('outils de l\'assistant', () => {
       for (const other of [{ date: '2026-10-02' }, { date: '2026-10-01', jeu: 'xy' }, { date: '2026-10-01', pokemon: 'Raichu' }]) expect(await warnings(other)).toEqual([]);
       expect(await warnings({ date: 'inconnue' }, store({ catches: [{ id: 'c1', key: '25', date: '', game: 'sv' }] }))).toEqual([]);
     });
+
+    it('méthode impossible pour ce Pokémon : la carte avertit, sauf si sa pré-évolution s\'obtient ainsi', async () => {
+      const capture = (pokemon, jeu, methode) => call('proposer_capture', { pokemon, jeu, methode });
+      const egg = await capture('Artikodin', 'Épée', 'masuda');
+      expect(egg.actions[0].warnings).toEqual([expect.stringMatching(/^Artikodin ne se reproduit pas.*Vérifie la méthode\.$/)]);
+      expect(egg.out.alertes).toEqual(egg.actions[0].warnings);
+      expect((await capture('Ptéra', 'xy', 'Safari des Amis')).actions[0].warnings).toEqual([expect.stringMatching(/Safari des Amis.*aucun lieu connu pour Ptéra dans XY.*Vérifie la méthode\.$/)]);
+      // Dracolosse : Draco vit au Safari des Amis, puis il évolue.
+      for (const [pokemon, jeu, methode] of [['Dracolosse', 'xy', 'Safari des Amis'], ['Pichu', 'sv', 'œufs'], ['Pikachu', 'swsh', 'Soft Reset'], ['Miraidon', 'sv', 'distribution'], ['Évoli', 'pogo', 'go_cday']]) {
+        expect((await capture(pokemon, jeu, methode)).actions[0].warnings, `${pokemon} ${methode}`).toEqual([]);
+      }
+    });
   });
 
   it('le contexte de départ résume la collection et les règles', () => {
