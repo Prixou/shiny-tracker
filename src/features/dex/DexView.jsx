@@ -79,6 +79,7 @@ export default function DexView() {
   const lockGame = singleGame(filters.game);
 
   const emptyTab = !debouncedQuery.trim() && !activeCount && EMPTY_TABS[filters.status];
+  const onlySearch = !activeCount && filters.status === DEFAULT_FILTERS.status;
 
   const activeChips = filterChips(filters, setFilters, lists);
 
@@ -143,8 +144,8 @@ export default function DexView() {
         <EmptyState icon={emptyTab.icon} title={emptyTab.title}>{emptyTab.text}</EmptyState>
       ) : results.length === 0 ? (
         <EmptyState icon={<Search className="w-7 h-7" />} title="Aucun Pokémon trouvé"
-          action={<button className="btn-secondary" onClick={() => { setQuery(''); setFilters(DEFAULT_FILTERS); }}>Réinitialiser les filtres</button>}>
-          Essaie un autre nom ou retire quelques filtres.
+          action={<button className="btn-secondary" onClick={() => { setQuery(''); if (!onlySearch) setFilters(DEFAULT_FILTERS); }}>{onlySearch ? 'Effacer la recherche' : 'Réinitialiser les filtres'}</button>}>
+          {onlySearch ? 'Essaie un autre nom ou un numéro.' : 'Essaie un autre nom ou retire quelques filtres.'}
         </EmptyState>
       ) : (
         <DexGrid items={results.slice(0, limit)} density={density}>
