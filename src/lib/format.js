@@ -55,6 +55,9 @@ export const fmtPercent = (p, digits = 1) => {
   return `${v.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 })}${NBSP}%`;
 };
 
+/** Niveaux d'une rencontre : « Nv. 5 », « Nv. 2–4 », jamais coupés en fin de ligne (U+2060 colle le tiret à la suite). */
+export const fmtLevels = (min, max) => `Nv.${NBSP}${min === max ? min : `${min}–\u2060${max}`}`;
+
 export const padId = id => `#${String(id).padStart(4, '0')}`;
 
 export const formatDuration = (ms, { short = false } = {}) => {
