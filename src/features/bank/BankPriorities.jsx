@@ -3,7 +3,7 @@ import { Check, ChevronDown, Info, ListPlus, Star, Timer } from 'lucide-react';
 import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { EXCLUSIVE_NOTES, MIN_GAIN, bankSteps, groupByMethod } from '../../domain/bank.js';
+import { EXCLUSIVE_NOTES, MIN_GAIN, bankSteps, groupByMethod, viaBank } from '../../domain/bank.js';
 import { actionOdds } from '../../domain/bestOptions.js';
 import { huntPrefs } from '../../domain/settings.js';
 import { feedback } from '../../lib/feedback.js';
@@ -93,6 +93,8 @@ export default function BankPriorities({ open }) {
   // Le premier groupe est ouvert par défaut, pour chaque onglet.
   const openGroup = openGroups[view] !== undefined ? openGroups[view] : groups[0]?.id || null;
   const toggleGroup = id => setOpenGroups(o => ({ ...o, [view]: openGroup === id ? null : id }));
+  // Sans jeu DS ni 3DS parmi les siens, « Bien plus faciles » est vide d'office : rien à féliciter.
+  const noOldGame = view === 'easier' && settings.myGames?.length > 0 && !settings.myGames.some(viaBank);
 
   // Le toast d'annulation confirme l'ajout (« … dans « Avant la Banque » · Annuler »).
   const addToList = keys => {
@@ -115,11 +117,13 @@ export default function BankPriorities({ open }) {
             {explain(view)}
             {settings.myGames?.length ? ' Selon tes jeux (Réglages → Mes jeux).' : ' Coche tes jeux dans Réglages → Mes jeux pour un plan sur mesure.'}
           </p>
-          {groups.length === 0 ? (
-            <p className="flex gap-2 text-sm text-emerald-300 p-3"><Check className="w-4 h-4 shrink-0 mt-0.5" /> Rien à signaler ici&nbsp;: bravo&nbsp;!</p>
-          ) : groups.map(g => (
+          {groups.length > 0 ? groups.map(g => (
             <Group key={g.id} group={g} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)} wishlist={wishlist} onAddToList={addToList} />
-          ))}
+          )) : noOldGame ? (
+            <p className="text-sm text-slate-400 p-3">Aucun jeu DS ou 3DS parmi tes jeux&nbsp;: rien à comparer.</p>
+          ) : (
+            <p className="flex gap-2 text-sm text-emerald-300 p-3"><Check className="w-4 h-4 shrink-0 mt-0.5" /> Rien à signaler ici&nbsp;: bravo&nbsp;!</p>
+          )}
           <p className="flex gap-1.5 text-[11px] text-slate-400"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>À ton ID, d'après les lieux connus de l'app (échanges avec les personnages du jeu exclus). {plural(groups.length, 'La fiche', 'Chaque fiche')} détaille toutes les méthodes.</span>
           </p>
