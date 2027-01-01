@@ -110,8 +110,8 @@ export function eventCountdown(e, status, now = Date.now()) {
   if (isDay(target) && days <= 0) return starts ? 'Commence aujourd\'hui' : 'Dernier jour';
   const hours = (Date.parse(target) - now) / HOUR;
   if (!isDay(target) && hours < 24) {
-    const span = hours >= 1 ? `${Math.floor(hours)}${NBSP}h` : 'moins d\'une heure';
-    return deadline ? `Plus que ${span}` : `${verb} dans ${span}`;
+    if (hours < 1) return deadline ? 'Moins d\'une heure' : `${verb} dans moins d'une heure`;
+    return `${deadline ? 'Plus que' : `${verb} dans`} ${Math.floor(hours)}${NBSP}h`;
   }
   if (days <= 1) return deadline ? 'Plus qu\'un jour' : `${verb} demain`;
   return deadline ? `Plus que ${days}${NBSP}j` : `${verb} dans ${days}${NBSP}j`;

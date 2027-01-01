@@ -35,6 +35,9 @@ export default function MapTool() {
   }, [zones, shinies, query, onlyMissing]);
   const missingTotal = useMemo(() => missingInGame(zones, shinies), [zones, shinies]);
 
+  const emptyText = !query.trim() ? 'Aucune zone avec un shiny manquant\u00a0: bravo\u00a0!'
+    : onlyMissing ? 'Aucune zone de ce nom avec un shiny manquant.' : 'Aucune zone trouvée.';
+
   if (!data) return <div className="h-64 rounded-3xl bg-slate-900 border border-slate-800 animate-pulse" />;
   if (data.error) return <RetryNotice onRetry={data.retry} />;
 
@@ -81,7 +84,7 @@ export default function MapTool() {
           ))}
         </ul>
       ) : (
-        <p className="flex gap-2 text-sm text-slate-400 p-4"><Info className="w-4 h-4 shrink-0 mt-0.5" /> {onlyMissing ? 'Aucune zone avec un shiny manquant\u00a0: bravo\u00a0!' : 'Aucune zone trouvée.'}</p>
+        <p className="flex gap-2 text-sm text-slate-400 p-4"><Info className="w-4 h-4 shrink-0 mt-0.5" /> {emptyText}</p>
       )}
 
       <p className="text-[11px] text-slate-400">Lieux de PokéAPI et PKHeX. Le nombre ✨ compte les shiny qui te manquent et qu'on peut chasser dans cette zone (hors Shiny Lock, échanges et rencontres jamais shiny).</p>

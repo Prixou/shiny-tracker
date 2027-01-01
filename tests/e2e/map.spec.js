@@ -59,6 +59,15 @@ test('Carte : filtre « Manquants » et retour à la liste', async ({ page }) =>
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('Carte : « bravo » seulement quand il ne manque rien, pas pour une recherche sans résultat', async ({ page }) => {
+  await page.goto('/?tab=tools');
+  await page.getByRole('tab', { name: 'Carte' }).click();
+  await page.getByRole('button', { name: 'Manquants' }).click();
+  await page.getByLabel('Rechercher une zone').fill('Bourg Palette');
+  await expect(page.getByText('Aucune zone de ce nom avec un shiny manquant.')).toBeVisible();
+  await expect(page.getByText(/bravo/)).toHaveCount(0);
+});
+
 test('Fiche : un lieu de « Où le trouver » ouvre la zone', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Rechercher un Pokémon').fill('Rattata');

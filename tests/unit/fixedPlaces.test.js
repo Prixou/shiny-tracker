@@ -51,4 +51,12 @@ describe('rencontres que PokéAPI n\'a pas', () => {
     expect(option('198', 'oras', 'wild')).toMatchObject({ locations: ['Grand Envol'], note: 'En vol.' }); // Cornèbre
     expect(options('131', 'letsgo', 'reset').find(o => o.cfg.opts.gift)).toMatchObject({ locations: ['Safrania · Sylphe SARL'], label: 'Cadeau (Soft Reset)' });
   });
+
+  it('Or, Argent et Cristal : le Concours de Capture donne les mêmes dix Pokémon dans les trois versions', () => {
+    const contest = key => at(key, 'gsc').find(x => x.mode === 'bug-contest');
+    const chances = ['10', '11', '12', '13', '14', '15', '46', '48', '123', '127'].map(key => contest(key)?.chance);
+    expect(chances).toEqual([20, 10, 5, 20, 10, 5, 10, 10, 5, 5]);
+    expect(contest('10')).toMatchObject({ name: 'Parc Naturel', min: 7, max: 18, versions: 0 });
+    for (const key of ['10', '13']) expect(option(key, 'gsc', 'wild').versions, key).toBeUndefined(); // Chenipan en Argent, Aspicot en Or
+  });
 });

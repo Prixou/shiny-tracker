@@ -51,6 +51,13 @@ describe('nouvelle chasse : méthode proposée', () => {
     expect(newHuntConfig(ponchiot, context({ myGames: ['sv'] })).game).toBe(best.game);
   });
 
+  it('Pokémon GO n\'est préréglé qu\'à défaut d\'un autre de ses jeux, comme sur la fiche', () => {
+    expect(newHuntConfig(p('138'), context({}))).toMatchObject({ game: 'bdsp', method: 'masuda' }); // Amonita, absent d'ÉV
+    const elsewhere = mon => bestOptions(mon, data, {}).main.some(o => [o, ...o.more].some(x => !x.via));
+    expect(MAIN_DEX.filter(mon => newHuntConfig(mon, context({})).game === 'pogo' && elsewhere(mon)).map(mon => mon.name)).toEqual([]);
+    expect(newHuntConfig(p('138'), context({ myGames: ['sv', 'pogo'] })).game).toBe('pogo');
+  });
+
   it('laisse de côté les méthodes masquées dans les Réglages', () => {
     expect(newHuntConfig(p('133'), context({ defaultGame: 'xy', hiddenMethods: ['radar'] })).method).toBe('friend_safari');
     expect(quickOptions(p('133'), data, settings({ hiddenMethods: ['radar'] })).options.some(o => o.cfg.method === 'radar')).toBe(false);
@@ -90,11 +97,18 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
     expect(huntWarning(p('132'), { game: 'sv', method: 'masuda' }, data)).toBe('Métamorph ne se reproduit pas\u00a0: pas d\'œufs possibles.');
   });
 
-  it('œufs sans Masuda : possibles pour un bébé ou Nidorina, comme la Masuda', () => {
-    for (const [key, game] of [['172', 'sv'], ['175', 'swsh'], ['447', 'bdsp'], ['30', 'xy']]) for (const method of ['masuda', 'egg']) {
-      expect(canHuntWith(p(key), { game, method }, data), `${key} ${game} ${method}`).toBe(true);
-      expect(huntWarning(p(key), { game, method }, null), `${key} ${game} ${method}, lieux absents`).toBe('');
-    }
+  it('œufs : possibles pour un bébé ou pour Nidorina, impossibles quand aucun œuf ne donne ce Pokémon', () => {
+    const eggs = (key, game, method = 'egg') => huntWarning(p(key), { game, method }, data);
+    expect(eggs('447', 'swsh')).toBe(''); // Riolu
+    expect(eggs('30', 'bdsp')).toBe('');
+    expect(eggs('26-alola', 'swsh', 'masuda')).toBe('Aucun œuf ne donne Raichu d\'Alola dans EB.');
+    // Lieux pas chargés : les œufs restent sûrs.
+    expect(huntWarning(p('447'), { game: 'swsh', method: 'masuda' }, null)).toBe('');
+    expect(huntMethodIn(p('447'), 'bw', context({ hiddenMethods: ['masuda', 'wild'] }))).toBe('egg');
+    // Masuda masquée : les œufs ordinaires que la fiche propose sont acceptés ici aussi.
+    const refused = MAIN_DEX.flatMap(mon => bestOptions(mon, data, { hidden: new Set(['masuda']) }).main.flatMap(o => [o, ...o.more])
+      .filter(o => !o.via && canHuntWith(mon, o.cfg, data) !== true).map(o => `${mon.name} ${o.game}/${o.cfg.method}`));
+    expect(refused).toEqual([]);
   });
 
   it('une évolution n\'est jamais proposée avec les réglages de sa pré-évolution', () => {
@@ -176,6 +190,11 @@ describe('nouvelle chasse : meilleures options d\'un appui', () => {
     expect(sameHuntConfig({ ...cfg, opts: { ...cfg.opts, sparkling: 1 } }, option.cfg)).toBe(false);
     expect(sameHuntConfig({ ...cfg, charm: false }, option.cfg)).toBe(false);
     expect(sameHuntConfig({ ...cfg, customOdds: 100 }, option.cfg)).toBe(false);
+    // L'Œuf Bizarre a son propre taux.
+    const oddEgg = quickOptions(p('172'), data, settings({ myGames: ['gsc'] })).options[0].cfg;
+    expect(oddEgg.customOdds).toBe(100);
+    expect(sameHuntConfig({ ...oddEgg, count: 0, step: 1 }, oddEgg)).toBe(true);
+    expect(sameHuntConfig({ ...oddEgg, customOdds: 50 }, oddEgg)).toBe(false);
     // Le Charme ne change rien aux raids.
     expect(sameHuntConfig({ game: 'sv', method: 'raid', charm: true }, { game: 'sv', method: 'raid', charm: false })).toBe(true);
   });

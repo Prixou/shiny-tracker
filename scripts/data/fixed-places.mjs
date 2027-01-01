@@ -47,8 +47,11 @@ const DPP = [0, 1].map(version => [487, 'Grotte Retour (après 3e pilier)', 'sta
 const BW = [[555, 'Désert Délassant', 'static', 35]]; // les Darumacho immobiles
 const LETSGO = [[131, 'Safrania · Sylphe SARL', 'gift', 34]]; // le Lokhlass d'un employé
 
-// Concours de Capture d'Insectes de la Gen 2, absent de PokéAPI.
-const GSC = [123, 127].map(k => [k, 'Parc Naturel', 'bug-contest', 13]);
+// Concours de Capture d'Insectes de la Gen 2, absent de PokéAPI. Les mêmes dans les trois versions : [Pokémon, niveau min, niveau max, chance].
+const CONTEST = [
+  [10, 7, 18, 20], [13, 7, 18, 20], [11, 9, 18, 10], [14, 9, 18, 10], [12, 12, 15, 5], [15, 12, 15, 5],
+  [48, 10, 16, 10], [46, 10, 17, 10], [123, 13, 14, 5], [127, 13, 14, 5]
+];
 
 /** @param {ReturnType<import('./places.mjs').createPlaces>} places */
 export function addFixedPlaces(places) {
@@ -56,7 +59,8 @@ export function addFixedPlaces(places) {
   places.drop(r => r.game === 'xy' && r.method === 'fossil');
   // PokéAPI met Latias et Latios du Passe Éon dans les deux versions.
   places.drop(r => r.game === 'oras' && r.method === 'static' && r.name === 'Île du Sud');
-  for (const [game, list] of Object.entries({ bdsp: BDSP, za: ZA, swsh: SWSH, xy: XY, oras: ORAS, dpp: DPP, bw: BW, letsgo: LETSGO, gsc: GSC })) {
+  for (const [game, list] of Object.entries({ bdsp: BDSP, za: ZA, swsh: SWSH, xy: XY, oras: ORAS, dpp: DPP, bw: BW, letsgo: LETSGO })) {
     for (const [key, place, method, level, version] of list) places.add(key, game, place, method, level, level, { version });
   }
+  for (const [key, min, max, chance] of CONTEST) places.add(key, 'gsc', 'Parc Naturel', 'bug-contest', min, max, { chance });
 }

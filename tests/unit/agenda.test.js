@@ -88,6 +88,8 @@ describe('agenda : dates', () => {
     expect(eventCountdown(exact, 'live', noon(2027, 1, 7))).toBe('Se termine dans 5\u00a0h');
     expect(eventCountdown({ ...exact, type: 'deadline' }, 'live', noon(2026, 12, 31))).toBe('Plus que 7\u00a0j');
     expect(eventCountdown({ ...exact, type: 'deadline' }, 'live', noon(2027, 1, 6))).toBe('Plus qu\'un jour');
+    expect(eventCountdown({ ...exact, type: 'deadline' }, 'live', noon(2027, 1, 7))).toBe('Plus que 5\u00a0h');
+    expect(eventCountdown({ ...exact, type: 'deadline' }, 'live', new Date(2027, 0, 7, 16, 30).getTime())).toBe('Moins d\'une heure');
     const soonExact = { type: 'tournament', start: new Date(2027, 0, 29, 3).toISOString(), end: '2027-02-01T01:59:00Z' };
     expect(eventCountdown(soonExact, 'soon', noon(2027, 1, 29, 1))).toBe('Commence dans 2\u00a0h');
     expect(eventCountdown(soonExact, 'soon', new Date(2027, 0, 29, 2, 30).getTime())).toBe('Commence dans moins d\'une heure');

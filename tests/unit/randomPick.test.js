@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import data from '../../src/data/encounters.json';
+import { needsLostItem } from '../../src/data/fixed.js';
 import { GAMES, GAME_BY_ID, isLockedIn } from '../../src/data/games.js';
 import { MAIN_DEX, getPokemon } from '../../src/data/pokedex.js';
-import { huntOptions } from '../../src/domain/bestOptions.js';
+import { directOption, huntOptions } from '../../src/domain/bestOptions.js';
 import { huntMethodIndex } from '../../src/domain/huntIndex.js';
 import { RANDOM_REGIONS, huntableKeys, isRandomGame, randomHunt, randomOptions, randomPool } from '../../src/domain/randomPick.js';
 
@@ -41,9 +42,19 @@ describe('tirage : Pokémon possibles', () => {
 
   it('méthodes masquées des Réglages : un Pokémon qui n\'a plus d\'option n\'est plus tiré', () => {
     const visible = huntable('dpp', []);
-    const hidden = huntable('dpp', ['masuda', 'radar', 'wild', 'reset']);
+    const hidden = huntable('dpp', ['masuda', 'egg', 'radar', 'wild', 'reset']);
     expect(visible.size).toBeGreaterThan(100);
     expect(hidden.size).toBe(0);
+  });
+
+  it('Masuda masquée : les Pokémon que la fiche propose encore par œufs ordinaires restent tirés', () => {
+    for (const game of ['bdsp', 'sv', 'swsh']) {
+      const keys = huntable(game, ['masuda']);
+      const missing = MAIN_DEX.filter(p => !keys.has(p.key) && !needsLostItem(game, p.key) && directOption(p, data, { hidden: new Set(['masuda']) }, game));
+      expect(names(missing), game).toEqual([]);
+    }
+    expect(huntable('bdsp', ['masuda']).has('6')).toBe(true); // Dracaufeu
+    expect(huntable('bdsp', ['masuda', 'egg']).has('6')).toBe(false);
   });
 
   it('manquants, objectifs, région et type', () => {

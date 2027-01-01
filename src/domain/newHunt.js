@@ -35,8 +35,7 @@ function knownMethods(p, game, data) {
   const species = hunted(p);
   if (isLockedIn(species, game) || (species !== p && !isAvailableIn(p, game))) return new Set();
   const placed = new Set(data ? huntOptions(species, data, {}, { all: true }).filter(o => o.game === game).map(o => o.cfg.method) : []);
-  // Un bébé ou Nidorina ne se reproduit pas, mais un œuf peut le donner.
-  const hatches = !!eggOf(species, game) || (species.canBreed && (placed.size > 0 || isAvailableIn(species, game)));
+  const hatches = isAvailableIn(species, game) && !!eggOf(species, game);
   return new Set((GAME_BY_ID[game]?.methods || []).filter(m => placed.has(m) || (hatches && METHOD_BY_ID[m]?.eggs)));
 }
 
@@ -69,7 +68,8 @@ export function huntWarning(p, cfg, data) {
   if (!isAvailableIn(p, cfg.game)) return `${p.name} n'apparaît pas dans le Pokédex de ${game}.`;
   if (can === null) return '';
   const method = METHOD_BY_ID[cfg.method];
-  return method?.eggs ? `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.` : `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
+  if (!method?.eggs) return `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
+  return hunted(p).canBreed ? `Aucun œuf ne donne ${p.name} dans ${game}.` : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
 }
 
 /**
@@ -92,8 +92,8 @@ export function huntMethodIn(p, game, { data, settings, current }) {
 }
 
 /**
- * Options de ce Pokémon dans les jeux de l'utilisateur, puis dans les autres. Méga et Gigamax : seulement les jeux où la
- * transformation existe.
+ * Options de ce Pokémon dans les jeux de l'utilisateur, Pokémon GO à part (`go`), puis dans les autres. Méga et Gigamax :
+ * seulement les jeux où la transformation existe.
  * @param {Pokemon} p
  * @param {EncounterData} data
  * @param {Partial<Settings>} settings
@@ -102,7 +102,7 @@ function optionsOf(p, data, settings) {
   const species = hunted(p);
   const { main, extra, others } = bestOptions(species, data, huntPrefs(settings));
   const fits = o => species === p || isAvailableIn(p, o.game);
-  return { mine: [...main, ...extra].filter(fits), others: others.filter(fits) };
+  return { main: main.filter(fits), go: extra.filter(fits), others: others.filter(fits) };
 }
 
 /**
@@ -114,7 +114,8 @@ function optionsOf(p, data, settings) {
  * @returns {{ options: BestOption[], mine: boolean }}
  */
 export function quickOptions(p, data, settings) {
-  const { mine, others } = optionsOf(p, data, settings);
+  const { main, go, others } = optionsOf(p, data, settings);
+  const mine = [...main, ...go];
   if (!mine.length) return { options: others.slice(0, QUICK), mine: !others.length };
   const options = mine.slice(0, QUICK);
   const home = mine.find(o => o.game === settings.defaultGame);
@@ -140,8 +141,9 @@ export function newHuntConfig(p, { data, settings, preset = null, exact = false 
   const method = huntMethodIn(p, game, { data, settings });
   const elsewhere = method === 'other' || !isAvailableIn(p, game) || isLockedIn(p, game);
   if (!data || !elsewhere) return config({ game, method });
-  const { mine, others } = optionsOf(p, data, settings);
-  return config((bestDirect(mine) || bestDirect(others))?.cfg || { game, method });
+  // Pokémon GO, à part comme sur la fiche : seulement à défaut d'un autre de ses jeux.
+  const { main, go, others } = optionsOf(p, data, settings);
+  return config((bestDirect(main) || go[0] || bestDirect(others))?.cfg || { game, method });
 }
 
 /**
@@ -152,6 +154,6 @@ export function newHuntConfig(p, { data, settings, preset = null, exact = false 
  */
 export function sameHuntConfig(a, b) {
   const chosen = cfg => JSON.stringify(Object.entries(cfg.opts || {}).filter(([, v]) => v).sort());
-  return a.game === b.game && a.method === b.method && !a.customOdds && !b.customOdds && chosen(a) === chosen(b)
+  return a.game === b.game && a.method === b.method && (a.customOdds || null) === (b.customOdds || null) && chosen(a) === chosen(b)
     && (!charmAvailable(a.game, a.method) || !!a.charm === !!b.charm);
 }

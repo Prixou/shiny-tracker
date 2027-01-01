@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { chancesOf } from '../../scripts/data/chances.mjs';
 import { conditionName } from '../../scripts/data/conditions.mjs';
 import { getPokemon } from '../../src/data/pokedex.js';
+import { radarPlaces } from '../../src/domain/options/radar.js';
 import { placesOf } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
 
@@ -35,6 +36,14 @@ describe('chance d\'apparition', () => {
     expect(row('29', 'dpp', 'Route 201', 'walk').when).toBe('Poké Radar'); // Nidoran♀
     expect(row('311', 'hgss', 'Route 29', 'walk').when).toBe('Son Hoenn'); // Posipi
     expect(row('37', 'swsh', 'Plaine Verdoyante', 'overworld').when).toBe('plein soleil'); // Goupix
+  });
+
+  it('ne demande jamais le Poké Radar là où il ne marche pas (grottes, tours)', () => {
+    const asked = Object.entries(data.encounters).flatMap(([key, rows]) => rows
+      .filter(r => data.games[r[0]] === 'dpp' && (data.conditions[r[7]] || '').includes('Poké Radar')).map(r => ({ key, name: data.locations[r[1]], mode: 'walk' })));
+    expect(asked.length).toBeGreaterThan(50);
+    expect(asked.filter(x => !radarPlaces('dpp', [x]).length)).toEqual([]);
+    expect(row('92', 'dpp', 'Tour Perdue (2e ét.)', 'walk')).toMatchObject({ chance: 64, when: 'sauf la nuit' }); // Fantominus
   });
 
   it('rien pour une rencontre fixe, ni quand la source ne donne pas une vraie chance (Let\'s Go)', () => {
