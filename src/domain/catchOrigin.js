@@ -138,16 +138,21 @@ export function detailsPatch(c, patch, settings) {
   return { ...patch, odds, ...(sameOdds(odds, auto.odds) ? { customOdds: null, luck: auto.luck } : { customOdds: odds, luck: null }), verified: true };
 }
 
+/** Taux d'un shiny ajouté d'un geste, dans chaque jeu : les anciennes versions le laissaient quand on corrigeait la méthode. */
+const QUICK_ODDS = GAMES.flatMap(g => [true, false].map(charm => Math.round(oddsAt(config({ game: g.id, method: g.methods[0] }, charm)))));
+
 /**
  * Taux calculé à proposer quand celui de la capture ne correspond à rien (null sinon) : jeu ou méthode corrigés avec
- * une ancienne version, ou taux saisi à la main. Le taux d'une chasse, ou qui dépend d'une chaîne, reste tel quel.
+ * une ancienne version, ou taux saisi à la main. Celui d'une chasse reste tel quel.
  * @param {CatchDetails} c
  * @param {Partial<Settings>} [settings]
  * @returns {number | null}
  */
 export function suggestedOdds(c, settings) {
-  if (c.huntId || c.phaseOf || ['event', 'other'].includes(c.method) || isDynamic(oddsContext(config(c)))) return null;
+  if (c.huntId || c.phaseOf || ['event', 'other'].includes(c.method)) return null;
   // Avec ou sans Charme Chroma : on a pu l'obtenir après ce shiny.
-  const right = [true, false].some(charm => sameOdds(oddsAt(config(c, charm)), c.odds));
-  return right ? null : computedOdds(c, settings);
+  if ([true, false].some(charm => sameOdds(oddsAt(config(c, charm), c.count), c.odds))) return null;
+  // Après plusieurs chaînes, le nombre total ne dit pas le taux : celui qui a été noté reste.
+  if (isChained(c) && !(c.count && QUICK_ODDS.includes(c.odds))) return null;
+  return countedOdds(c, settings).odds;
 }

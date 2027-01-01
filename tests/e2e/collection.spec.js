@@ -120,3 +120,12 @@ test('Totaux du Journal et des Stats : un très grand nombre rapetisse, il n\'es
     expect(await outside, `${tab}, textes qui dépassent de leur carte`).toEqual([]);
   }
 });
+
+test('Stats : une femelle ou une autre forme pour seul shiny compte, comme dans le Journal', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '25-f', count: 120 }]) });
+  await page.goto('/?tab=journal');
+  await expect(page.getByRole('button', { name: /Pikachu/ })).toBeVisible();
+  await page.goto('/?tab=stats');
+  await expect(page.getByText('1 exemplaire · variantes 1/')).toBeVisible();
+  await expect(page.getByText('Pas encore de statistiques')).toHaveCount(0);
+});
