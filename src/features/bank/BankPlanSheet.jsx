@@ -1,12 +1,12 @@
 import { Hourglass, Lightbulb } from 'lucide-react';
 import { BANK_DEADLINE, BANK_NAME, bankDaysLeft } from '../../domain/bank.js';
-import { plural } from '../../lib/format.js';
+import { formatTime, plural } from '../../lib/format.js';
 import { Sheet } from '../../ui/index.js';
 import BankChecklist from './BankChecklist.jsx';
 import BankPriorities from './BankPriorities.jsx';
 import BankTransfers from './BankTransfers.jsx';
 
-const deadlineFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const DEADLINE = `${new Date(BANK_DEADLINE).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à ${formatTime(BANK_DEADLINE)}`;
 
 const TIPS = [
   'Ultra-Soleil / Ultra-Lune\u00a0: dans les Ultra-Brèches les plus rares, après 5\u00a0000 années-lumière, les Pokémon non légendaires ont jusqu\'à 36\u00a0% de chances d\'être shiny (tuto dans Outils → Tutos).',
@@ -26,7 +26,7 @@ export default function BankPlanSheet({ open, onClose }) {
             <span className="text-sm font-bold text-slate-300 mb-1">{plural(days, 'jour restant', 'jours restants')}</span>
           </div>
           <p className="text-sm text-slate-300 leading-relaxed">
-            Derniers transferts de la {BANK_NAME} vers HOME&nbsp;: <strong className="text-white">{deadlineFmt.format(BANK_DEADLINE)}</strong> (25 février, 19&nbsp;h heure du Pacifique). Après, les Pokémon des jeux DS, 3DS et Console virtuelle ne pourront plus aller dans HOME.
+            Derniers transferts de la {BANK_NAME} vers HOME&nbsp;: <strong className="text-white">{DEADLINE}</strong> (25 février, 19&nbsp;h heure du Pacifique). Après, les Pokémon des jeux DS, 3DS et Console virtuelle ne pourront plus aller dans HOME.
           </p>
         </section>
         <BankTransfers />

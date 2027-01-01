@@ -5,7 +5,7 @@ const openTool = async (page, name) => {
   await page.getByRole('tab', { name }).click();
 };
 
-test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et donuts', async ({ page }) => {
+test('Recettes : sandwichs sans Épice secrète, paires d\'Épices valides et donuts', async ({ page }) => {
   await openTool(page, 'Recettes');
   // Brillance : seule la paire valide est proposée (Roche : deux salées).
   await page.getByLabel('Chercher une recette').fill('roche');
@@ -14,7 +14,7 @@ test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et do
   await expect(rock).toContainText('Épice secrète salée + salée');
   await expect(rock.locator('li')).toHaveCount(1);
 
-  await page.getByRole('tab', { name: '🥪 Sans épice' }).click();
+  await page.getByRole('tab', { name: '🥪 Sans Épice secrète' }).click();
   await page.getByLabel('Chercher une recette').fill('électrik');
   const electric = page.getByRole('article', { name: 'Rencontre Électrik' });
   await expect(electric).toContainText('Mode libre');
@@ -23,7 +23,9 @@ test('Recettes : sandwichs sans Épice Secrète, paires d\'Épices valides et do
   await page.getByLabel('Chercher une recette').fill('feu');
   await expect(page.getByRole('article', { name: 'Rencontre Feu' })).toContainText('Testée en jeu');
   await page.getByLabel('Chercher une recette').fill('dragon');
-  await expect(page.getByRole('article', { name: 'Rencontre Dragon' })).toContainText('Recette du jeu n° 45');
+  const dragon = page.getByRole('article', { name: 'Rencontre Dragon' });
+  await expect(dragon).toContainText('Recette du jeu n° 45');
+  await expect(dragon.getByText('Recette du jeu')).toHaveCount(1);
   await page.getByLabel('Chercher une recette').fill('');
   await expect(page.getByRole('heading', { name: /Aura Œuf Nv\. 2/ })).toBeVisible();
   await expect(page.getByText('60 KO en apparition massive : 1/1366', { exact: false })).toBeVisible();

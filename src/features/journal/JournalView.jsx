@@ -77,19 +77,19 @@ export default function JournalView() {
           { label: 'Rencontres', value: fmtNumber(totals.count) },
           { label: 'Temps', value: formatDuration(totals.time, { short: true }) }
         ].map(s => (
-          <div key={s.label} className="card px-1 py-3 text-center">
-            <div style={{ '--chars': s.value.length }} className="text-[min(1.125rem,40vw/var(--chars))] font-black font-mono text-amber-400 truncate">{s.value}</div>
+          <div key={s.label} className="card px-1 py-3 text-center @container">
+            <div style={{ '--chars': s.value.length }} className="text-[min(1.125rem,160cqw/var(--chars))] font-black font-mono text-amber-400">{s.value}</div>
             <div className="text-[11px] font-bold text-slate-400">{s.label}</div>
           </div>
         ))}
       </div>
 
       {suspicious.length > 0 && (
-        <button onClick={() => setShowDateFix(true)} className="w-full flex items-center gap-3 min-h-14 px-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left">
+        <button onClick={() => setShowDateFix(true)} className="w-full flex items-center gap-3 min-h-14 px-3 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left">
           <CalendarX className="w-5 h-5 shrink-0 text-amber-400" />
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-bold text-slate-100 truncate">{suspicious[0].ids.length} shiny ajoutés le {formatDate(suspicious[0].date)}</span>
-            <span className="block text-xs text-slate-400 truncate">Ton historique saisi d'un coup&nbsp;? Corrige les dates</span>
+            <span className="block text-sm font-bold text-slate-100">{suspicious[0].ids.length} shiny ajoutés le {formatDate(suspicious[0].date)}</span>
+            <span className="block text-xs text-slate-400">Ton historique saisi d'un coup&nbsp;? Corrige les dates</span>
           </span>
           <ChevronRight className="w-4 h-4 shrink-0 text-amber-400" />
         </button>
@@ -137,9 +137,9 @@ export default function JournalView() {
           <section key={g.key} className="space-y-2">
             {label && (
               <div className="flex items-center justify-between gap-2 pt-2">
-                <h3 className="label-caps flex-1 min-w-0 flex items-center justify-between gap-2">
+                <h2 className="label-caps flex-1 min-w-0 flex items-center justify-between gap-2">
                   <span className="truncate">{label}</span><span>{g.items.length}</span>
-                </h3>
+                </h2>
                 {sel.active && (
                   <button onClick={() => sel.setMany(ids, !all)} className="shrink-0 min-h-11 -my-2 px-3 text-xs font-bold text-amber-400"
                     aria-label={`${all ? 'Aucun, désélectionner' : 'Tout sélectionner'}\u00a0: ${label}`}>

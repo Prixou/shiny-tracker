@@ -4,17 +4,18 @@ import { unitOf } from '../../data/methods.js';
 import { countOf, fmtRatio, formatDate } from '../../lib/format.js';
 import { Sprite } from '../../ui/index.js';
 
+/** Un nombre trop long pour la tuile rapetisse : coupé, il en dirait un autre. */
 export const Tile = ({ icon, label, value, sub }) => (
-  <div className="card p-3.5">
+  <div className="card p-3.5 @container">
     <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">{icon}{label}</div>
-    <div className="text-xl font-black font-mono text-slate-100 mt-1 truncate">{value}</div>
+    <div style={{ '--chars': String(value).length }} className="text-[min(1.25rem,160cqw/var(--chars))] font-black font-mono text-slate-100 mt-1">{value}</div>
     {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
   </div>
 );
 
 export const Panel = ({ title, children }) => (
   <section className="card p-4 space-y-2.5">
-    <h3 className="label-caps">{title}</h3>
+    <h2 className="label-caps">{title}</h2>
     <div className="space-y-2">{children}</div>
   </section>
 );
@@ -49,7 +50,7 @@ export function MonthlyChart({ months }) {
   return (
     <section className="card p-4 space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="label-caps">Captures sur 12 mois</h3>
+        <h2 className="label-caps">Captures sur 12 mois</h2>
         <span className="text-xs text-slate-400 text-right">
           {shown ? <><strong className="text-slate-100 capitalize">{shown.label}</strong>&nbsp;: {shown.value} shiny</> : <>{total} au total</>}
         </span>
@@ -77,12 +78,12 @@ export function MonthlyChart({ months }) {
 export function Podium({ title, icon, items, onOpen }) {
   return (
     <section className="card p-4 space-y-2">
-      <h3 className="label-caps flex items-center gap-1.5">{icon}{title}</h3>
+      <h2 className="label-caps flex items-center gap-1.5">{icon}{title}</h2>
       {items.map(({ p, rec, ratio }) => (
         <button key={rec.id} onClick={() => onOpen(p.key)} className="w-full flex items-center gap-3 p-1.5 rounded-2xl active:bg-slate-800 text-left">
           <Sprite pokemon={p} className="w-11 h-11" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold text-slate-100 truncate">{p.name}</div>
+            <div className="text-sm font-bold text-slate-100 leading-snug">{p.name}</div>
             <div className="text-[11px] text-slate-400">{countOf(rec.count, unitOf(rec))} · {formatDate(rec.date)}</div>
           </div>
           <span className="text-xs font-mono font-black text-slate-200">{fmtRatio(ratio)}</span>

@@ -138,11 +138,12 @@ function PokemonDetails({ p, titleRef, onClose }) {
               return (
                 <span key={g.id} title={locked ? 'Shiny Lock probable dans ce jeu' : g.name}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${locked ? 'bg-slate-950 border-rose-500/30 text-rose-300/80 line-through' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
-                  {g.icon} {g.short}{locked && <Lock className="w-3 h-3" />}
+                  {g.icon} {g.short}{locked && <Lock className="w-3 h-3" aria-label="Shiny Lock probable" />}
                 </span>
               );
             })}
           </div>
+          {available.some(g => isLockedIn(p, g.id)) && <p className="text-xs text-slate-400">Barré&nbsp;: Shiny Lock probable</p>}
         </section>
       )}
 
@@ -151,9 +152,9 @@ function PokemonDetails({ p, titleRef, onClose }) {
           <h3 className="label-caps">Formes et variantes</h3>
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
             {family.map(f => (
-              <button key={f.key} onClick={() => openPokemon(f.key)} className="shrink-0 w-20 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800">
+              <button key={f.key} onClick={() => openPokemon(f.key)} className="shrink-0 w-22 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800">
                 <Sprite pokemon={f} className="w-14 h-14" />
-                <span className="w-full text-[10px] font-bold text-slate-300 text-center leading-tight line-clamp-2">{f.name}</span>
+                <span className="w-full text-[11px] font-bold text-slate-300 text-center leading-tight">{f.name}</span>
               </button>
             ))}
           </div>

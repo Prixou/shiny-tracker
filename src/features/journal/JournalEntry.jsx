@@ -29,9 +29,11 @@ const JournalEntry = memo(function JournalEntry({ entry, selecting, selected, on
       </div>
       <div className="flex-1 min-w-0 space-y-0.5">
         <div className="flex items-center gap-1.5">
-          <span className="text-sm font-black text-amber-200 truncate">{rec.nickname || p.name}</span>
-          {rec.gender === 'm' && <span className="text-sky-400 text-sm">♂</span>}
-          {rec.gender === 'f' && <span className="text-pink-400 text-sm">♀</span>}
+          <span className="min-w-0 text-sm font-black text-amber-200 leading-snug break-words">
+            {rec.nickname || p.name}
+            {rec.gender === 'm' && <span className="text-sky-400 font-normal">&nbsp;♂</span>}
+            {rec.gender === 'f' && <span className="text-pink-400 font-normal">&nbsp;♀</span>}
+          </span>
           {rec.provisional && <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-black">Provisoire</span>}
         </div>
         {rec.nickname && <div className="text-[11px] text-slate-400 -mt-0.5">{p.name}</div>}

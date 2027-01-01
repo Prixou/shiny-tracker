@@ -54,8 +54,8 @@ describe('place d\'un nouveau point', () => {
 
   it('date en clair, avec l\'année si ce n\'est pas la nôtre', () => {
     const at = new Date(2026, 9, 12, 8, 42).getTime();
-    expect(pointDate(at, at)).toMatch(/^12 octobre (à )?08:42$/);
-    expect(pointDate(at, new Date(2027, 0, 1).getTime())).toMatch(/^12 octobre 2026 (à )?08:42$/);
+    expect(pointDate(at, at)).toBe('12 octobre à 8\u00a0h\u00a042');
+    expect(pointDate(at, new Date(2027, 0, 1).getTime())).toBe('12 octobre 2026 à 8\u00a0h\u00a042');
   });
 
   it('jamais deux fois le même contenu', () => {

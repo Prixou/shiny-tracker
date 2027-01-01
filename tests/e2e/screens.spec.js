@@ -1,7 +1,7 @@
 import { test, expect, linked } from './fakeCloud.js';
 import { CLAUDE_KEY, fakeClaude } from './fakeClaude.js';
 import { sampleCatches, TODAY } from './fixtures.js';
-import { paleTexts, smallTargets } from './measure.js';
+import { headingJumps, paleTexts, smallTargets, squashedIcons } from './measure.js';
 
 // Chaque écran, au pouce et en plein jour : zones à toucher d'au moins 44 px, contraste suffisant (et, comme partout,
 // ni erreur ni défilement horizontal). Un nouvel écran s'ajoute à la liste.
@@ -152,7 +152,7 @@ const SCREENS = {
     await expect(dialog(page).getByRole('button', { name: /^Voir les Pokémon/ }).first()).toBeVisible();
   } },
   'recettes de sandwichs': { tool: 'recipes', panel: false, open: page => loaded(page, 'Brillance') },
-  'recettes sans épice': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Sans épice/ }).click() },
+  'recettes sans Épice secrète': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Sans Épice secrète/ }).click() },
   'recettes de donuts': { tool: 'recipes', panel: false, open: page => page.getByRole('tab', { name: /Z-A/ }).click() },
   'réglages': { tool: 'settings', panel: false, open: page => expect(page.getByRole('switch').first()).toBeVisible() },
   'mes listes': { tool: 'settings', open: async page => {
@@ -215,8 +215,17 @@ for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, stora
     if (panel) await expect(dialog(page)).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).length), 'animations d\'ouverture finies').toBe(0);
     // Seule exception : les 12 barres du graphique des captures par mois, étroites mais hautes de plus de 100 px.
-    const small = (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
-    expect.soft(small, 'zones à toucher trop petites').toEqual([]);
+    const small = async () => (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
+    expect.soft(await small(), 'zones à toucher trop petites').toEqual([]);
     expect.soft(await paleTexts(page), 'textes trop pâles').toEqual([]);
+    expect.soft(await headingJumps(page), 'titres qui sautent un niveau').toEqual([]);
+    expect.soft(await squashedIcons(page), 'icônes écrasées').toEqual([]);
+    // Texte agrandi à 130 %, puis petit téléphone : tout se resserre.
+    await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });
+    expect.soft(await squashedIcons(page), 'icônes écrasées, texte à 130 %').toEqual([]);
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect.soft(await small(), 'zones à toucher trop petites, 360 px').toEqual([]);
+    expect.soft(await squashedIcons(page), 'icônes écrasées, 360 px').toEqual([]);
   });
 }

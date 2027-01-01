@@ -59,6 +59,25 @@ test('Texte agrandi à 130 % : onglets lisibles en entier, une liste au nom long
   expect(x + width).toBeLessThanOrEqual(412 - 26); // marge du panneau
 });
 
+test('Recherche : le texte d\'aide se lit en entier sur un petit téléphone, la croix ne recouvre pas le texte', async ({ page, seed }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seed({ catches: sampleCatches([{ key: '92' }]) });
+  const room = field => field.evaluate(el => {
+    const css = getComputedStyle(el);
+    return el.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, side) => sum + parseFloat(css[side]), 0);
+  });
+  // Largeur de chaque texte en Roboto, la police d'Android : celle de l'ordinateur de test n'est pas la même.
+  for (const [tab, label, text, width] of [['dex', 'Rechercher un Pokémon', 'Nom ou numéro…', 126], ['journal', 'Rechercher dans le journal', 'Nom, surnom, note…', 146]]) {
+    await page.goto(`/?tab=${tab}`);
+    const field = page.getByLabel(label);
+    await expect(field).toHaveAttribute('placeholder', text);
+    expect(await room(field), label).toBeGreaterThanOrEqual(width);
+    await field.fill('fantominus');
+    const [box, cross] = [await field.boundingBox(), await button(page, 'Effacer').boundingBox()];
+    expect(await field.evaluate(el => parseFloat(getComputedStyle(el).paddingRight)), label).toBeGreaterThanOrEqual(box.x + box.width - cross.x);
+  }
+});
+
 test('Panneaux : le focus y entre, y reste, et revient au bouton d\'origine', async ({ page, seed }) => {
   await seed(collection);
   await page.goto('/?tab=hunts');

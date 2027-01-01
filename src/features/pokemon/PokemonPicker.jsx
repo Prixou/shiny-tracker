@@ -35,7 +35,7 @@ export default function PokemonPicker({ onPick, autoFocus = true, placeholder = 
             className="flex items-center gap-3 p-2 pr-3 rounded-2xl bg-slate-950 border border-slate-800 active:bg-slate-800 text-left">
             <Sprite pokemon={p} className="w-12 h-12" />
             <span className="flex-1 min-w-0">
-              <span className="block text-sm font-bold text-slate-100 truncate">{p.name}</span>
+              <span className="block text-sm font-bold text-slate-100 leading-snug">{p.name}</span>
               <span className="block text-xs text-slate-400 font-mono">{padId(p.id)}</span>
             </span>
             {wishlist[p.key] && <Star className="w-4 h-4 text-amber-400 fill-amber-400" />}

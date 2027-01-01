@@ -50,7 +50,7 @@ export default function ProvisionalBanner() {
               <button onClick={() => { setShowList(false); openPokemon(p.key); }} className="w-full flex items-center gap-3 min-h-14 text-left rounded-2xl active:bg-slate-800/60">
                 <Sprite pokemon={p} className="w-12 h-12 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-slate-100 truncate">{p.name}</span>
+                  <span className="block text-sm font-bold text-slate-100 leading-snug">{p.name}</span>
                   <span className="block text-[11px] text-slate-400 truncate">{GAME_BY_ID[option.game]?.short} · {fmtOdds(option.odds)} · {option.label}</span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />

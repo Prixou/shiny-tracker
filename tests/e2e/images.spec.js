@@ -30,6 +30,12 @@ test('Fiche : sprite animé absent, puis illustration absente, puis petit sprite
   const { sheet, art } = await open('Miraidon');
   await expect.poll(() => shown(art)).toBe('other/official-artwork/shiny/1008.png');
   await expect(art).not.toHaveClass(/pixelated/); // une illustration reste lissée
+  // … et garde sa taille et son halo, comme quand on n'a pas demandé d'animation ; la place est la même, rien ne bouge dessous.
+  const look = () => art.evaluate(el => `${el.offsetWidth} px dans ${el.parentElement.offsetHeight} px, halo ${getComputedStyle(el).filter !== 'none'}`);
+  expect(await look()).toBe('208 px dans 280 px, halo true');
+  await sheet.getByRole('button', { name: 'Sprite animé' }).click();
+  expect(await look()).toBe('208 px dans 280 px, halo true');
+  await sheet.getByRole('button', { name: 'Sprite animé' }).click();
 
   // Sans illustration officielle : l'image de Pokémon HOME, dans les couleurs demandées.
   server.missing = ['.gif', 'official-artwork'];
@@ -70,13 +76,14 @@ test('Fiche d\'une forme ou d\'une femelle : sa propre illustration et sa propre
     // Son animation shiny est restée dans les couleurs normales : l'illustration, juste, reste affichée.
     ['Manglouton', 'other/official-artwork/shiny/734.png', 'other/official-artwork/shiny/734.png']
   ]) {
-    await page.getByRole('button', { name: `${name}, capturé` }).click();
+    await page.getByRole('button', { name: new RegExp(`^${name}, \\d+, capturé$`) }).click();
     const sheet = page.getByRole('dialog', { name });
     const img = sheet.getByRole('img', { name, exact: true }).first();
     await expect.poll(() => shown(img)).toBe(art);
     await expect(img).not.toHaveClass(/pixelated/);
     await sheet.getByRole('button', { name: 'Sprite animé' }).click();
     await expect.poll(() => shown(img)).toBe(animation);
+    expect(await img.evaluate(el => [el.offsetWidth, el.parentElement.offsetHeight])).toEqual([animation.endsWith('.gif') ? 160 : 208, 280]);
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
@@ -89,7 +96,7 @@ test('Hors ligne : la fiche montre le petit sprite, puis l\'illustration au reto
   await page.getByRole('tab', { name: 'Capturés' }).click();
   await expect.poll(() => shown(page.getByRole('img', { name: 'Dracaufeu' }))).toBe('shiny/6.png');
   await expect(page.getByRole('img', { name: 'Luxe Ball' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Dracaufeu, capturé' }).click();
+  await page.getByRole('button', { name: 'Dracaufeu, 006, capturé' }).click();
   const art = page.getByRole('dialog', { name: 'Dracaufeu' }).getByRole('img', { name: 'Dracaufeu', exact: true }).first();
   await expect.poll(() => shown(art)).toBe('shiny/6.png');
 

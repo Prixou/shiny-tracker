@@ -30,7 +30,7 @@ function Result({ pokemon: p, game, data }) {
           {GAME_BY_ID[hunt.game].short} · {shortMethodName(hunt.method)} · <span className="font-mono font-bold text-amber-300">{fmtOdds(oddsAt(hunt, METHOD_BY_ID[hunt.method].chain || 0))}</span>
         </p>
       )}
-      <div className="grid grid-cols-3 gap-2 pt-2">
+      <div className="flex flex-wrap gap-2 pt-2 *:flex-1">
         <button className="btn-secondary px-2" onClick={() => openNewHunt(p.key, hunt)}><Timer className="w-4 h-4" /> Chasser</button>
         <button className={`btn-secondary px-2 ${wished ? 'text-amber-300 border-amber-500/50' : ''}`} aria-pressed={wished} onClick={() => { toggleWish(p.key); feedback.tap(); }}>
           <Star className={`w-4 h-4 ${wished ? 'fill-amber-400' : ''}`} /> Objectif

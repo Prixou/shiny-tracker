@@ -45,6 +45,8 @@ export default function ToolsView() {
           </button>
         ))}
       </div>
+      {/* Titre de la section pour le lecteur d'écran : à l'image, la puce choisie le dit déjà. */}
+      <h2 className="sr-only">{SECTIONS.find(s => s.id === section).label}</h2>
       {section === 'map' && <MapTool />}
       {section === 'boxes' && <BoxesTool />}
       {section === 'random' && <RandomTool />}

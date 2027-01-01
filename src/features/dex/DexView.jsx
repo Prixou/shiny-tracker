@@ -25,6 +25,13 @@ const DENSITY_CLASSES = {
   5: 'grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10'
 };
 
+/** Onglet vide alors que rien n'est cherché ni filtré : comment le remplir. */
+const EMPTY_TABS = {
+  caught: { icon: <Sparkles className="w-7 h-7" />, title: 'Aucun shiny pour l\'instant', text: 'Dans «\u00a0Tous\u00a0», touche le rond d\'une carte pour noter ton premier shiny.' },
+  missing: { icon: <Sparkles className="w-7 h-7" />, title: 'Il ne t\'en manque aucun', text: 'Tous les Pokémon affichés sont capturés\u00a0: bravo\u00a0!' },
+  wish: { icon: <Star className="w-7 h-7" />, title: 'Aucun objectif', text: 'Touche l\'étoile sur une fiche pour en ajouter un.' }
+};
+
 export default function DexView() {
   const store = useStoreApi();
   const shinies = useShinies();
@@ -75,6 +82,8 @@ export default function DexView() {
   const pct = results.length ? Math.round((caughtInResults / results.length) * 100) : 0;
   const density = DENSITY_CLASSES[settings.density] ? settings.density : 4;
   const lockGame = singleGame(filters.game);
+
+  const emptyTab = !debouncedQuery.trim() && !activeCount && EMPTY_TABS[filters.status];
 
   const activeChips = filterChips(filters, setFilters, lists);
 
@@ -135,6 +144,8 @@ export default function DexView() {
         <div className="py-16 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Chargement des lieux de capture" /></div>
       ) : hunt.status === 'error' ? (
         <RetryNotice onRetry={hunt.retry}>Les Pokémon de cette méthode n'ont pas pu se charger.</RetryNotice>
+      ) : results.length === 0 && emptyTab ? (
+        <EmptyState icon={emptyTab.icon} title={emptyTab.title}>{emptyTab.text}</EmptyState>
       ) : results.length === 0 ? (
         <EmptyState icon={<Search className="w-7 h-7" />} title="Aucun Pokémon trouvé"
           action={<button className="btn-secondary" onClick={() => { setQuery(''); setFilters(DEFAULT_FILTERS); }}>Réinitialiser les filtres</button>}>

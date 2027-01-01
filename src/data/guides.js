@@ -40,7 +40,7 @@ const LIST = [
     intro: 'La méthode reine d\'Écarlate / Violet : on cumule les KO d\'une apparition massive, un sandwich Aura Brillance et le Charme Chroma.',
     needs: [
       'Une apparition massive du Pokémon voulu (icône sur la carte).',
-      'Un sandwich Aura Brillance Nv. 3 du type du Pokémon : il demande 2 Épices Secrètes, obtenues dans les raids 5★ et 6★ (voir Recettes).',
+      'Un sandwich Aura Brillance Nv. 3 du type du Pokémon : il demande 2 Épices secrètes, obtenues dans les raids 5★ et 6★ (voir Recettes).',
       'Le Charme Chroma : il s\'obtient en complétant le Pokédex de Paldea.'
     ],
     steps: [
@@ -51,7 +51,7 @@ const LIST = [
     ],
     tips: [
       'En combat automatique, ton Pokémon refuse d\'attaquer un shiny : s\'il reste planté là, regarde bien.',
-      'Sans Épice Secrète, un sandwich Aura Rencontre Nv. 2 du type fait apparaître plus de Pokémon de ce type (voir Recettes, « Sans épice »).',
+      'Sans Épice secrète, un sandwich Aura Rencontre Nv. 2 du type fait apparaître plus de Pokémon de ce type (voir Recettes, « Sans Épice secrète »).',
       'Certains évènements boostent les apparitions massives (+0,5 %) : coche « Évènement shiny boosté » dans la chasse (voir Agenda).',
       'Compte les KO dans l\'app avec l\'option « Apparition massive » : le taux affiché suit ton compteur.'
     ],
@@ -76,7 +76,7 @@ const LIST = [
     ],
     tips: [
       'Un Pokémon avec le talent Corps Ardent dans l\'équipe divise par deux les pas nécessaires à l\'éclosion.',
-      'En ÉV, un sandwich Aura Œuf fait venir beaucoup plus d\'œufs au pique-nique (voir Recettes, « Sans épice »).',
+      'En ÉV, un sandwich Aura Œuf fait venir beaucoup plus d\'œufs au pique-nique (voir Recettes, « Sans Épice secrète »).',
       'Le Charme Chroma s\'ajoute aux tirages de la méthode Masuda.'
     ],
     odds: [

@@ -23,7 +23,7 @@ export default function SheetBar({ p, body, title, onClose }) {
         {scrolled && (
           <span className="flex flex-1 min-w-0 items-center gap-2 animate-fade-in" aria-hidden="true">
             <Sprite pokemon={p} alt="" className="w-10 h-10 shrink-0" />
-            <span className="truncate text-base font-black text-white">{p.name}</span>
+            <span className="line-clamp-2 text-base font-black text-white leading-tight">{p.name}</span>
           </span>
         )}
         <button onClick={onClose} aria-label="Fermer" className={`icon-btn ml-auto shrink-0 pointer-events-auto border ${scrolled ? 'border-transparent' : 'bg-slate-900/90 border-slate-800'}`}><X className="w-5 h-5" /></button>

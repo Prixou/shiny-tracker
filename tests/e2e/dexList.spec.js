@@ -1,4 +1,5 @@
 import { test, expect, sampleCatches } from './fixtures.js';
+import { cutTexts } from './measure.js';
 
 const scrollY = page => page.evaluate(() => window.scrollY);
 /** Descend loin dans la grille, chargée au fur et à mesure (en repassant par le haut : le repère de fin est revu à chaque fois). */
@@ -73,6 +74,49 @@ test('Une variante capturée, voulue ou dans une liste se voit même quand les v
   await page.getByRole('dialog').getByRole('button', { name: /Méga 1$/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Voir 1 Pokémon' }).click();
   await expect(card(page, 'Méga-Dracaufeu X')).toBeVisible();
+});
+
+test('Le nom d\'une forme se lit en entier : « Méga-Dracaufeu X » ne se confond pas avec « Méga-Dracaufeu Y »', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: 'v-urshifu-rapid-strike-gmax' }]), settings: { showVariants: true } });
+  await page.goto('/');
+  const cards = page.getByRole('button', { name: /, (non )?capturé/ });
+  await expect(cards.nth(71)).toBeAttached();
+  for (const width of [412, 360]) {
+    await page.setViewportSize({ width, height: 915 });
+    expect(await cutTexts(cards.locator('span')), `cartes, ${width} px`).toEqual([]);
+    // Une rangée garde des cartes de même hauteur, à toucher jusqu'en bas même quand leur nom est court.
+    const heights = await cards.evaluateAll(list => Object.values(Object.groupBy(list, el => Math.round(el.getBoundingClientRect().top)))
+      .map(row => new Set(row.map(el => Math.round(el.getBoundingClientRect().height))).size));
+    expect(Math.max(...heights), `hauteurs par rangée, ${width} px`).toBe(1);
+  }
+  // Les formes au nom le plus long, et la barre de la fiche défilée.
+  await page.getByLabel('Rechercher un Pokémon').fill('charmilly');
+  await expect(card(page, 'Charmilly Mélange Caramel Baie en Sucre')).toBeVisible();
+  expect(await cutTexts(cards.locator('span')), 'Charmilly').toEqual([]);
+  await page.getByLabel('Rechercher un Pokémon').fill('shifours');
+  await card(page, 'Shifours Style Mille Poings Gigamax').click();
+  const sheet = page.getByRole('dialog');
+  expect(await cutTexts(sheet.getByRole('button', { name: /Shifours/ }).locator('span')), 'formes et variantes').toEqual([]);
+  await sheet.getByRole('link', { name: 'Voir sur Poképédia' }).scrollIntoViewIfNeeded();
+  await expect(sheet.getByText('Shifours Style Mille Poings Gigamax', { exact: true })).toHaveCount(2);
+  expect(await cutTexts(sheet.getByText('Shifours Style Mille Poings Gigamax', { exact: true })), 'barre de la fiche').toEqual([]);
+  await page.goto('/?tab=journal');
+  expect(await cutTexts(page.getByRole('button', { name: /Shifours/ }).getByText('Shifours')), 'Journal').toEqual([]);
+});
+
+test('Carte du Pokédex lue à voix haute : son nom contient tout ce qu\'elle affiche, numéro et exemplaires compris', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '3' }, { key: '3' }, { key: 'v-venusaur-mega' }]), settings: { showVariants: true } });
+  await page.goto('/');
+  for (const name of ['Bulbizarre, 001, non capturé', 'Florizarre, 003, 2 exemplaires, capturé', 'Méga-Florizarre, 003, capturé']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  // « Toucher Florizarre 003 » à la commande vocale : les mots affichés se suivent, dans le même ordre, dans le nom.
+  const mismatch = () => page.getByRole('button', { name: /, (non )?capturé$/ }).evaluateAll(cards => {
+    const words = text => ` ${text.match(/[\p{L}\p{N}]+/gu).join(' ')} `;
+    return cards.filter(el => !words(el.getAttribute('aria-label')).includes(words(el.textContent))).map(el => `${el.getAttribute('aria-label')} ≠ ${el.textContent}`);
+  });
+  expect(await mismatch()).toEqual([]);
+  await page.getByLabel('Tri et affichage').click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Compacte' }).click();
+  expect(await mismatch(), 'affichage compact').toEqual([]);
 });
 
 test('Décocher demande confirmation dès qu\'un détail serait perdu', async ({ page, seed }) => {

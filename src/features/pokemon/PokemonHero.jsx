@@ -12,6 +12,7 @@ export default function PokemonHero({ p, startAnimated }) {
   // Une forme régionale est apparue avec les jeux de sa région : Goupix d'Alola est de la 7e génération.
   const region = REGION_BY_ID[p.region];
   const animation = animated && animatedUrl(p, shiny);
+  const illustration = `w-52 h-52 sm:w-60 sm:h-60 animate-float ${shiny ? 'drop-shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''}`;
   return (
     <div className="relative rounded-3xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-slate-800 overflow-hidden">
       {/* À droite, la place de la croix de la fiche. */}
@@ -31,12 +32,13 @@ export default function PokemonHero({ p, startAnimated }) {
           </div>
         </div>
       </div>
-      <div className="flex justify-center pt-14 pb-4">
+      {/* Hauteur de l'illustration, même pour un sprite : la fiche ne bouge pas quand l'un remplace l'autre. */}
+      <div className="flex items-center justify-center h-70 sm:h-78 pt-14 pb-4">
         {animation ? (
-          <Sprite key={`a${shiny}`} src={animation} pixel alt={p.name} loading="eager" className="w-40 h-40 sm:w-48 sm:h-48" />
+          // Quelques Pokémon n'ont pas d'animation : leur illustration la remplace, à sa taille habituelle.
+          <Sprite key={`a${shiny}`} src={animation} pixel alt={p.name} loading="eager" className={small => (small ? 'w-40 h-40 sm:w-48 sm:h-48' : illustration)} />
         ) : (
-          <Sprite key={`s${shiny}`} src={artworkUrl(p, shiny)} alt={p.name} pixel={false} loading="eager"
-            className={`w-52 h-52 sm:w-60 sm:h-60 animate-float ${shiny ? 'drop-shadow-[0_0_24px_rgba(245,158,11,0.35)]' : ''}`} />
+          <Sprite key={`s${shiny}`} src={artworkUrl(p, shiny)} alt={p.name} pixel={false} loading="eager" className={illustration} />
         )}
       </div>
     </div>

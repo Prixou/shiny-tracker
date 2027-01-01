@@ -20,7 +20,7 @@ export const CATEGORIES = [
 const VARIANT_CATS = ['variant', 'mega', 'gmax'];
 
 export const SORTS = [
-  { id: 'id', label: 'N° Pokédex' },
+  { id: 'id', label: 'N° du Pokédex' },
   { id: 'name', label: 'Nom (A → Z)' },
   { id: 'recent', label: 'Capture la plus récente' },
   { id: 'encounters', label: 'Nombre de rencontres' },
@@ -75,11 +75,12 @@ export function usableFilters(filters, { lists, myGames }) {
 }
 
 /**
- * Nom entier, à la casse, aux accents et aux traits d'union près : la lettre et le signe comptent (« Zarbi D », « Zarbi ! »).
+ * Nom entier, à la casse, aux accents, aux traits d'union et à l'ordre des mots près : la lettre et le signe comptent
+ * (« Zarbi D », « Zarbi ! »).
  * @param {string} name
  * @returns {string}
  */
-const fullName = name => normalize(name) + name.replace(/[^!?]/g, '');
+const fullName = name => normalize(name).split(' ').sort().join(' ') + name.replace(/[^!?]/g, '');
 
 /**
  * Pokémon affichés pour des filtres, une recherche et l'état de la collection.

@@ -53,6 +53,17 @@ describe('Pokédex', () => {
     for (const p of MAIN_DEX) expect(p.enName, p.key).not.toMatch(/undefined|alola$|galar$|hisui$|paldea$/);
   });
 
+  it('nom anglais d\'une variante : lisible, jamais l\'identifiant technique', () => {
+    expect(POKEDEX.filter(p => !/^\p{Lu}/u.test(p.enName) || / (?:[xyz]|gmax|female)$/.test(p.enName)).map(p => p.enName)).toEqual([]);
+    expect(new Set(POKEDEX.map(p => p.enName)).size).toBe(POKEDEX.length);
+    const english = Object.fromEntries(POKEDEX.map(p => [p.key, p.enName]));
+    expect(english).toMatchObject({
+      'v-raichu-mega-x': 'Mega Raichu X', 'v-venusaur-mega': 'Mega Venusaur', 'v-meowstic-male-mega': 'Mega Meowstic (Male)',
+      'v-pikachu-gmax': 'Gigantamax Pikachu', 'v-urshifu-rapid-strike-gmax': 'Gigantamax Urshifu (Rapid Strike)', 'v-urshifu-rapid-strike': 'Urshifu (Rapid Strike)',
+      'v-deerling-autumn': 'Deerling (Autumn)', 'v-flabebe-blue': 'Flabébé (Blue)', 'v-unown-b': 'Unown B', 'v-unown-question': 'Unown ?', '3-f': 'Venusaur (Female)'
+    });
+  });
+
   it('pré-évolutions : jamais de boucle, et toujours un Pokémon connu', () => {
     for (const p of MAIN_DEX) {
       let key = p.key;

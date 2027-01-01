@@ -6,7 +6,7 @@ import SparklingTab from './recipes/SparklingTab.jsx';
 import NoSpiceTab from './recipes/NoSpiceTab.jsx';
 import DonutsTab from './recipes/DonutsTab.jsx';
 
-/** Recettes : sandwichs d'Écarlate / Violet (avec ou sans Épice Secrète) et donuts de Z-A. */
+/** Recettes : sandwichs d'Écarlate / Violet (avec ou sans Épice secrète) et donuts de Z-A. */
 export default function RecipesTool() {
   const [tab, setTab] = useState('sparkling');
   const [q, setQ] = useState('');
@@ -14,7 +14,7 @@ export default function RecipesTool() {
   return (
     <div className="space-y-4">
       <Segmented size="sm" value={tab} onChange={setTab}
-        options={[{ id: 'sparkling', label: '✨ Brillance' }, { id: 'nospice', label: '🥪 Sans épice' }, { id: 'donuts', label: '🍩 Z-A' }]} />
+        options={[{ id: 'sparkling', label: '✨ Brillance' }, { id: 'nospice', label: '🥪 Sans Épice secrète' }, { id: 'donuts', label: '🍩 Z-A' }]} />
       {tab !== 'donuts' && (
         <div className="relative">
           <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />

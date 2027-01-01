@@ -44,10 +44,14 @@ describe('variantes masquées', () => {
   it('le nom exact d\'une variante la montre toujours, avec sa lettre ou son signe', () => {
     expect(POKEDEX.filter(p => !show({ query: p.name }).includes(p.key)).map(p => p.name)).toEqual([]);
     expect(show({ query: 'mega meganium' })).toEqual(['154', 'v-meganium-mega']);
+    expect(show({ query: 'meganium mega' })).toEqual(['154', 'v-meganium-mega']);
     expect(show({ query: 'zarbi d' })).toEqual(['201', 'v-unown-d']);
     expect(show({ query: 'zarbi?' })).toEqual(['201', 'v-unown-question']);
     expect(show({ query: 'unown z' })).toEqual(['201', 'v-unown-z']);
     expect(show({ query: 'zarbi' })).toEqual(['201']);
+    // En anglais aussi : son nom, ou l'ordre des mots de PokéAPI (« raichu mega x », « venusaur gmax »).
+    expect(POKEDEX.filter(p => !show({ query: p.enName }).includes(p.key)).map(p => p.enName)).toEqual([]);
+    expect(POKEDEX.filter(p => p.key.startsWith('v-') && !show({ query: p.key.slice(2) }).includes(p.key)).map(p => p.key)).toEqual([]);
   });
 });
 

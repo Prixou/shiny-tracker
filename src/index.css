@@ -77,16 +77,16 @@ img { -webkit-user-drag: none; }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-amber-500 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20 active:scale-[0.97] active:bg-amber-400 transition;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-amber-500 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20 active:scale-[0.97] active:bg-amber-400 [&>svg]:shrink-0 transition;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700 active:scale-[0.97] active:bg-slate-700 transition;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-slate-800 text-slate-100 font-bold text-sm border border-slate-700 active:scale-[0.97] active:bg-slate-700 [&>svg]:shrink-0 transition;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-rose-600 text-white font-black text-sm active:scale-[0.97] active:bg-rose-500 transition;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-2xl bg-rose-600 text-white font-black text-sm active:scale-[0.97] active:bg-rose-500 [&>svg]:shrink-0 transition;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 min-h-11 px-3 rounded-xl text-slate-300 font-bold text-sm active:bg-slate-800 transition;
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-3 rounded-xl text-slate-300 font-bold text-sm active:bg-slate-800 [&>svg]:shrink-0 transition;
   }
   .icon-btn {
     @apply inline-flex items-center justify-center w-11 h-11 min-w-11 min-h-11 shrink-0 rounded-2xl text-slate-300 active:bg-slate-800 active:scale-95 transition;

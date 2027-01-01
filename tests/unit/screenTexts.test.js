@@ -20,6 +20,9 @@ const POLITE = /(?<!\p{L})(?!assez|chez|nez|rez)\p{L}+ez(?!\p{L})/iu;
 /** Mots de développeur : l'app parle à un chasseur de shiny. */
 const TECHNICAL = /README|JSON|VITE_|localStorage|(?<=\s)(build\b|\S*\.sql)/;
 
+/** Un seul mot par notion dans toute l'app : « Épice secrète », « Cadeaux Mystère », « N° du Pokédex », « rencontres ». */
+const OTHER_WORDS = /Épices? Secrète|Cadeau Mystère|N° Pokédex|\brenc\.|vs taux/;
+
 /** Textes du code (affichés, ou lus par le lecteur d'écran) qui correspondent à `pattern`. */
 const texts = (code, pattern) => new Linter().verify(code, [{
   files: ['**/*.{js,jsx}'],
@@ -61,5 +64,6 @@ describe('textes des écrans', () => {
     }
     expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
     expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
+    if (!file.startsWith('src/services/ai/')) expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
   });
 });

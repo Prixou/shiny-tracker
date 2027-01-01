@@ -62,6 +62,11 @@ export const paleTexts = page => page.evaluate(top => {
   return [...found];
 }, TOP);
 
+/** Icônes écrasées par le texte d'à côté : elles ne sont plus carrées. */
+export const squashedIcons = page => page.evaluate(top => [...eval(top).querySelectorAll('svg.lucide')]
+  .map(icon => ({ icon, box: icon.getBoundingClientRect() })).filter(({ box }) => box.width < box.height * 0.8)
+  .map(({ icon, box }) => `${Math.round(box.width)} × ${Math.round(box.height)} px : ${icon.parentElement.textContent.trim().slice(0, 50)}`), TOP);
+
 /** Nombres cachés, même en partie, par les points de suspension d'un texte trop long (seul le reste du texte peut l'être). */
 export const cutNumbers = locator => locator.evaluate(root => {
   const found = [];
@@ -80,3 +85,16 @@ export const cutNumbers = locator => locator.evaluate(root => {
   }
   return found;
 });
+
+/** Titres qui sautent un niveau (h1 puis h3) : le lecteur d'écran, qui passe de titre en titre, croit en avoir manqué un. */
+export const headingJumps = page => page.evaluate(top => {
+  const zone = eval(top);
+  const above = zone === document.body ? 0 : 1; // un panneau vient sous le h1 de la page
+  return [...zone.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(title => title.getClientRects().length)
+    .map(title => ({ level: Number(title.tagName[1]), text: title.textContent }))
+    .filter(({ level }, i, all) => level > (all[i - 1]?.level ?? above) + 1).map(({ level, text }) => `h${level} : ${text}`);
+}, TOP);
+
+/** Textes dont une partie est cachée, en largeur ou en hauteur. */
+export const cutTexts = locator => locator.evaluateAll(els => els
+  .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight).map(el => el.textContent));

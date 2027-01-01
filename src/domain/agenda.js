@@ -8,7 +8,7 @@ import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { getPokemon } from '../data/pokedex.js';
-import { NBSP, daysUntil, todayIso } from '../lib/format.js';
+import { NBSP, daysUntil, formatTime, todayIso } from '../lib/format.js';
 import { isProvisionalGift } from './provisional.js';
 import { hasCharm } from './settings.js';
 
@@ -73,11 +73,6 @@ const dayText = (iso, options) => new Date(iso)
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...options, ...(isDay(iso) ? { timeZone: 'UTC' } : {}) })
   .replace(/^1(?=\s)/, '1er');
 const fullDay = iso => dayText(iso, { year: 'numeric' });
-const hourText = iso => {
-  const d = new Date(iso);
-  const minutes = d.getMinutes();
-  return `${d.getHours()}${NBSP}h${minutes ? `${NBSP}${String(minutes).padStart(2, '0')}` : ''}`;
-};
 
 /**
  * Dates de l'évènement : sa fin s'il est en cours (avec l'heure, si elle est annoncée), sinon du début à la fin.
@@ -88,7 +83,7 @@ const hourText = iso => {
 export function eventPeriod(e, status) {
   if (status === 'live') {
     if (!e.end) return 'Sans date de fin connue';
-    return `Jusqu'au ${fullDay(e.end)}${isDay(e.end) ? '' : ` à ${hourText(e.end)}`}`;
+    return `Jusqu'au ${fullDay(e.end)}${isDay(e.end) ? '' : ` à ${formatTime(e.end)}`}`;
   }
   const start = fullDay(e.start);
   if (!e.end) return `À partir du ${start}`;
