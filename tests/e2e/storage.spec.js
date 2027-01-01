@@ -50,6 +50,21 @@ test('Données illisibles : l\'app le dit partout, et un point de restauration l
   await expect(unmark(page, 'Pikachu')).toBeVisible();
 });
 
+test('Réglages illisibles : l\'app le dit, et mène à « Mes jeux »', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '25' }]), settings: { myGames: ['sv'], charmGames: { sv: true } } });
+  await page.goto('/?tab=dex');
+  await page.evaluate(() => localStorage.setItem('shp:settings', localStorage.getItem('shp:settings').slice(0, 30)));
+  await page.goto('/?tab=dex');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('tes réglages n\'étaient plus lisibles');
+  await expect(unmark(page, 'Pikachu')).toBeVisible(); // la collection, elle, est intacte
+  await alert.getByRole('button', { name: 'Ouvrir les réglages' }).click();
+  await expect(page.getByRole('button', { name: /^Mes jeux et Charmes Chroma/ })).toBeVisible();
+  await alert.getByRole('button', { name: 'C\'est réglé' }).click();
+  await page.getByRole('dialog', { name: 'Réglages refaits ?' }).getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('ill:settings'))).toBe(null);
+});
 test('Données illisibles, puis appareil effacé : l\'alerte s\'en va avec le texte abîmé', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('shp:lists', '[{"id":'));

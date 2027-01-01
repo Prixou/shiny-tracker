@@ -196,7 +196,7 @@ const SCREENS = {
     open: page => button(page, 'Synchro en panne').click({ timeout: 25_000 }) // Supabase insiste 7 s avant de renoncer
   },
   'données illisibles': {
-    tab: 'dex', panel: false, before: page => page.addInitScript(() => localStorage.setItem('ill:catches', '[{')),
+    tab: 'dex', panel: false, before: page => page.addInitScript(() => { for (const key of ['ill:catches', 'ill:settings']) localStorage.setItem(key, '[{'); }),
     open: page => expect(page.getByRole('alert')).toContainText('tes shiny')
   },
   'importer un fichier': { tool: 'data', open: page => choose(page, JSON.stringify({ catches: [...collection.catches, 'illisible'], settings: { myGames: ['za'] } })) },

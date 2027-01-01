@@ -124,6 +124,26 @@ describe('données illisibles (stockage du téléphone abîmé)', () => {
     expect(createCloudMemory().load()).toMatchObject({ remoteStamp: 0, base: null });
   });
 
+  it('réglages illisibles : mis de côté eux aussi, sans toucher à la collection ni à la mémoire de la synchro', () => {
+    const settings = JSON.stringify({ charm: true, myGames: ['sv', 'za'], charmGames: { sv: true } }).slice(0, 40);
+    localStorage.setItem('shp:settings', settings);
+    localStorage.setItem('shp:catches', JSON.stringify([{ id: 'a', key: '25' }]));
+    createCloudMemory().save({ userId: 'u1', remoteStamp: 5, pushedStamp: 5, lastSync: 5, base: { catches: { a: 1 }, hunts: {}, lists: {}, wishlist: {} } });
+    const memory = createCloudMemory().load();
+    const state = loadState();
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+    expect(state.catches.map(c => c.key)).toEqual(['25']);
+    expect(textsAside()).toEqual({ 'shp:settings': settings });
+    expect(createCloudMemory().load()).toEqual(memory);
+    const store = createAppStore(state);
+    const { flush, detach } = attachPersistence(store);
+    store.getState().actions.setSettings({ myGames: ['za'] });
+    flush();
+    detach();
+    expect(loadState().settings.myGames).toEqual(['za']);
+    expect(textsAside()).toEqual({ 'shp:settings': settings });
+  });
+
   it('effacer cet appareil efface aussi le texte mis de côté', () => {
     localStorage.setItem('shp:lists', '[{');
     loadState();
