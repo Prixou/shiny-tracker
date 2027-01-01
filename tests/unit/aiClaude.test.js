@@ -108,7 +108,7 @@ describe('Claude : outils', () => {
       { type: 'thinking', signature: 's1' },
       { type: 'text', text: 'Début. ' },
       { type: 'tool_use', id: 'avant', name: 'mes_chasses' },
-      { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-4-8' } },
+      { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-9' } },
       { type: 'tool_use', id: 'apres', name: 'captures_recentes' }
     ], { stop: 'tool_use' }), claudeText('Fin.'));
     const { seen } = await run();
