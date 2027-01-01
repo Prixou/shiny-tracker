@@ -2,18 +2,23 @@
 /** @import { Tool } from './types.js' */
 import { isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID, activeOptions } from '../../../data/methods.js';
+import { METHOD_BY_ID, activeOptions, unitOf } from '../../../data/methods.js';
 import { isDynamic, oddsContext } from '../../../data/odds.js';
 import { UNKNOWN_DATE } from '../../../domain/catch.js';
 import { countedOdds, sameOdds } from '../../../domain/catchOrigin.js';
+import { ancestorsOf } from '../../../domain/family.js';
 import { huntTotal } from '../../../domain/hunt.js';
-import { huntMethodIn } from '../../../domain/newHunt.js';
+import { canHuntWith, huntMethodIn, huntWarning } from '../../../domain/newHunt.js';
 import { isProvisionalGift } from '../../../domain/provisional.js';
 import { countOf, fmtOdds, formatDate, isoFromTimestamp, timestampFromIso, todayIso } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveWithSex, splitSex } from './lookup.js';
 import { resolveMethodOptions } from './methodOptions.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
+import { clip } from './validate.js';
+
+/** Impossible ainsi dans ce jeu, même en faisant évoluer ensuite une de ses pré-évolutions ? */
+const cannotHunt = (p, cfg, data) => [p, ...ancestorsOf(p)].every(q => canHuntWith(q, cfg, data) === false);
 
 /** Date dictée (aujourd'hui par défaut), avec l'horodatage qui classe la capture. */
 function readDate(value) {
@@ -58,8 +63,8 @@ export const proposerCapture = {
   async run(args, { s, onAction }) {
     const { p, sex } = resolveWithSex(args.pokemon, splitSex(args.sexe).sex);
     const g = resolveGame(args.jeu || s.settings.defaultGame || 'sv');
-    const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id
-      : huntMethodIn(p, g.id, { data: await loadEncounters().catch(() => null), settings: s.settings });
+    const data = await loadEncounters().catch(() => null);
+    const method = args.methode ? resolveMethod(args.methode, g, { other: true }).id : huntMethodIn(p, g.id, { data, settings: s.settings });
     const opts = resolveMethodOptions(args.reglages || [], g, METHOD_BY_ID[method], args.methode);
     const count = readNumber('rencontres', args.rencontres);
     const auto = countedOdds({ game: g.id, method, opts, count }, s.settings);
@@ -79,7 +84,7 @@ export const proposerCapture = {
       ...readDate(args.date),
       ...(count ? { count } : {}),
       ...(args.ball ? { ball: resolveBall(args.ball, g).id } : {}),
-      ...(args.surnom?.trim() ? { nickname: args.surnom.trim().slice(0, 40) } : {})
+      ...(args.surnom?.trim() ? { nickname: clip(args.surnom.trim(), 40) } : {})
     };
 
     const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === p.key);
@@ -87,13 +92,15 @@ export const proposerCapture = {
     const warnings = [];
     if (isLockedIn(p, g.id) && !gift) warnings.push(`${p.name} est Shiny Lock dans ${g.short} d'après l'app : vérifie le jeu, ou dis s'il vient d'une distribution.`);
     else if (g.dexes && !isAvailableIn(p, g.id)) warnings.push(`${p.name} n'est pas dans ${g.short} d'après l'app : vérifie le jeu.`);
+    else if (!gift && cannotHunt(p, { game: g.id, method }, data)) warnings.push(`${huntWarning(p, { game: g.id, method }, data)} Vérifie la méthode.`);
     if (extra.date && s.catches.some(c => c.key === p.key && c.game === g.id && c.date === extra.date)) {
       warnings.push(`Déjà enregistré ${extra.date === todayIso() ? 'aujourd\'hui' : `le ${formatDate(extra.date)}`} dans ce jeu.`);
     }
     if (hunt) {
+      const counted = countOf(huntTotal(hunt), unitOf(hunt));
       warnings.push(hunt.game === g.id
-        ? `Une chasse est en cours pour ${p.name} (${countOf(huntTotal(hunt))}) : le bouton « Shiny trouvé ! » de la chasse garde ses rencontres et son temps.`
-        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${countOf(huntTotal(hunt))}) : vérifie le jeu.`);
+        ? `Une chasse est en cours pour ${p.name} (${counted}) : le bouton « Shiny trouvé ! » de la chasse garde son compteur et son temps.`
+        : `Ta chasse en cours pour ${p.name} est dans ${GAME_BY_ID[hunt.game]?.short} (${counted}) : vérifie le jeu.`);
     }
     if ((args.methode || args.reglages?.length) && !count && !rate && isDynamic(oddsContext(extra))) {
       warnings.push('Sans compteur (chaîne, KO), c\'est le taux de départ qui est noté.');

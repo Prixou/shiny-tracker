@@ -90,6 +90,13 @@ describe('nouvelle chasse : règles vérifiées sur toutes les données', () => 
     expect(huntWarning(p('132'), { game: 'sv', method: 'masuda' }, data)).toBe('Métamorph ne se reproduit pas\u00a0: pas d\'œufs possibles.');
   });
 
+  it('œufs sans Masuda : possibles pour un bébé ou Nidorina, comme la Masuda', () => {
+    for (const [key, game] of [['172', 'sv'], ['175', 'swsh'], ['447', 'bdsp'], ['30', 'xy']]) for (const method of ['masuda', 'egg']) {
+      expect(canHuntWith(p(key), { game, method }, data), `${key} ${game} ${method}`).toBe(true);
+      expect(huntWarning(p(key), { game, method }, null), `${key} ${game} ${method}, lieux absents`).toBe('');
+    }
+  });
+
   it('une évolution n\'est jamais proposée avec les réglages de sa pré-évolution', () => {
     // Dracolosse : la meilleure option passe par Minidraco ou Draco, la chasse proposée est la sienne.
     const { options } = quickOptions(p('149'), data, settings({ defaultGame: 'gsc' }));

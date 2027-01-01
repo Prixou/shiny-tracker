@@ -2,8 +2,9 @@
 /** @import { Tool } from './types.js' */
 import { MAIN_DEX, POKEDEX, getPokemon, gamesFor } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
-import { METHOD_BY_ID } from '../../../data/methods.js';
+import { METHOD_BY_ID, unitOf } from '../../../data/methods.js';
 import { REGIONS, POKEMON_TYPES, BALL_BY_ID } from '../../../data/constants.js';
+import { countOf } from '../../../lib/format.js';
 import { clampInt } from './validate.js';
 import { adviseName, findPokemon, describePokemon, huntSummary, regionName } from './lookup.js';
 import { resolveGame, resolveRegion, resolveType } from './resolve.js';
@@ -43,6 +44,8 @@ export const pokemonManquants = {
     const region = args.region ? resolveRegion(args.region) : null;
     const type = args.type ? resolveType(args.type) : null;
     const jeu = args.jeu ? resolveGame(args.jeu) : null;
+    // Pokémon GO n'a pas de Pokédex connu : répondre 0 ferait croire qu'il n'y manque rien.
+    if (jeu && !jeu.dexes) throw new Error(`L'app ne sait pas quels Pokémon sont dans « ${jeu.name} » : dis-le à l'utilisateur. Sans « jeu », la liste donne tous ses manquants.`);
     // Un objectif peut être une variante (Méga-Évolution, femelle…), comme dans l'onglet Objectifs.
     const pool = args.objectifs_seulement ? POKEDEX : MAIN_DEX;
     const matching = pool.filter(p => (!region || p.region === region.id)
@@ -64,7 +67,7 @@ export const pokemonManquants = {
 /** @type {Tool} */
 export const mesChasses = {
   name: 'mes_chasses',
-  description: 'Chasses en cours (rencontres, taux actuel, chance cumulée, durée) et dernières chasses terminées.',
+  description: 'Chasses en cours (compteur, taux actuel, chance cumulée, durée) et dernières chasses terminées.',
   schema: { type: 'object', properties: {} },
   async run(args, { s }) {
     const active = s.hunts.filter(h => h.status === 'active').sort((a, b) => b.updatedAt - a.updatedAt);
@@ -76,7 +79,7 @@ export const mesChasses = {
 /** @type {Tool} */
 export const capturesRecentes = {
   name: 'captures_recentes',
-  description: 'Derniers shiny capturés par l\'utilisateur, avec jeu, méthode, rencontres et date.',
+  description: 'Derniers shiny capturés par l\'utilisateur, avec jeu, méthode, compteur et date.',
   schema: {
     type: 'object',
     properties: { limite: { type: 'integer', description: 'Nombre de captures (10 par défaut, 50 au plus)' } }
@@ -91,7 +94,7 @@ export const capturesRecentes = {
         date: c.date || null,
         jeu: GAME_BY_ID[c.game]?.short || null,
         methode: METHOD_BY_ID[c.method]?.name || null,
-        rencontres: c.count || null,
+        compteur: c.count ? countOf(c.count, unitOf(c)) : null,
         taux: c.odds ? `1/${c.odds}` : null,
         ball: BALL_BY_ID[c.ball]?.name || null,
         surnom: c.nickname || undefined,

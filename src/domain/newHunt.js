@@ -7,6 +7,7 @@ import { METHOD_BY_ID } from '../data/methods.js';
 import { charmAvailable } from '../data/odds.js';
 import { getPokemon, isAvailableIn } from '../data/pokedex.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
+import { eggOf } from './family.js';
 import { defaultMethodFor } from './hunt.js';
 import { hasCharm, huntPrefs } from './settings.js';
 
@@ -34,8 +35,9 @@ function knownMethods(p, game, data) {
   const species = hunted(p);
   if (isLockedIn(species, game) || (species !== p && !isAvailableIn(p, game))) return new Set();
   const placed = new Set(data ? huntOptions(species, data, {}, { all: true }).filter(o => o.game === game).map(o => o.cfg.method) : []);
-  const breeds = species.canBreed && (placed.size > 0 || isAvailableIn(species, game));
-  return new Set((GAME_BY_ID[game]?.methods || []).filter(m => placed.has(m) || (breeds && METHOD_BY_ID[m]?.eggs)));
+  // Un bébé ou Nidorina ne se reproduit pas, mais un œuf peut le donner.
+  const hatches = !!eggOf(species, game) || (species.canBreed && (placed.size > 0 || isAvailableIn(species, game)));
+  return new Set((GAME_BY_ID[game]?.methods || []).filter(m => placed.has(m) || (hatches && METHOD_BY_ID[m]?.eggs)));
 }
 
 /**

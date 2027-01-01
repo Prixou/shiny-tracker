@@ -2,8 +2,11 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
-import { HuntCard } from '../../src/features/assistant/cards.jsx';
+import { ChangeCard, HuntCard } from '../../src/features/assistant/cards.jsx';
+import { StoreProvider } from '../../src/state/StoreProvider.jsx';
 import { NavContext } from '../../src/state/nav.jsx';
+import { createAppStore } from '../../src/state/store.js';
+import { ToastProvider } from '../../src/ui/index.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,4 +46,22 @@ it('Pokémon propre à une version : elle est écrite sur la carte', async () =>
   const { box } = await mount({ key: '228', cfg, versions: ['X'] });
   expect(box.textContent).toContain('X seulement');
   expect((await mount({ key: '65', cfg })).box.textContent).not.toContain('seulement');
+});
+
+it('façon de chasser écrite comme sur la fiche : réglages et Charme Chroma qui donnent ce taux', async () => {
+  const sandwich = { game: 'sv', method: 'sv_wild', opts: { sparkling: 3, outbreak: true }, charm: true };
+  const way = 'Apparition massive (60 KO) + sandwich Brillance Nv. 3';
+  expect((await mount({ key: '128-paldea-aqua', cfg: sandwich, way })).box.textContent).toContain(`ÉV · ${way} · Charme Chroma`);
+  // Carte d'une conversation plus ancienne, ou méthode que l'app ne peut pas vérifier : le nom de la méthode.
+  expect((await mount({ key: '65', cfg })).box.textContent).toContain('XY · Poké RadarTaux');
+});
+
+it('nom qui commence par une voyelle : « le chrono d\'Évoli », « vérifie si Évoli… »', async () => {
+  expect((await mount({ key: '133', cfg, confirmed: false })).box.textContent).toContain('vérifie si Évoli s\'obtient bien ainsi');
+  const box = document.createElement('div');
+  const root = createRoot(box);
+  const action = { type: 'change', kind: 'pause_chasse', keys: ['133'], huntId: 'h1', label: null };
+  await act(async () => root.render(<StoreProvider store={createAppStore()}><ToastProvider><ChangeCard action={action} /></ToastProvider></StoreProvider>));
+  expect(box.textContent).toContain('le chrono d\'Évoli');
+  await act(async () => root.unmount());
 });

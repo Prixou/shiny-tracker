@@ -1,6 +1,6 @@
 import { CLAUDE_KEY, claude, fakeClaude } from './fakeClaude.js';
 import { test, expect } from './fixtures.js';
-import { smallTargets } from './measure.js';
+import { cutTexts, smallTargets } from './measure.js';
 
 const sheet = page => page.getByRole('dialog', { name: 'Assistant', exact: true });
 const open = page => page.getByRole('button', { name: 'Assistant de chasse' }).click();
@@ -16,10 +16,10 @@ const overflowing = page => page.evaluate(() => [...document.querySelectorAll('[
 const received = (page, n) => page.evaluate(i => window.claude.calls[i - 1].body.messages.map(m => `${m.role}: ${typeof m.content === 'string' ? m.content : m.content.map(b => b.text ?? b.type).join(' + ')}`), n);
 
 /** Double appui du doigt au même endroit : le second tombe sur le bouton qui a pris la place du premier. */
-async function doubleTap(page, button) {
+async function doubleTap(page, button, side = 0.5) {
   await button.click({ trial: true }); // attend qu'il soit actif et que le panneau ait fini de glisser
   const { x, y, width, height } = await button.boundingBox();
-  const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
+  const tap = () => page.touchscreen.tap(x + width * side, y + height / 2);
   await tap();
   await page.waitForTimeout(120);
   await tap();
@@ -174,6 +174,10 @@ test('Double appui sur « Appliquer » : la modification reste faite', async ({ 
   await expect(apply).toBeEnabled();
   await expect(sheet(page).getByText('Annulé', { exact: true })).toBeVisible();
   await expect.poll(lists).toBe(0);
+  // À droite du bouton, c'est « Ignorer » qui arrive sous le doigt : la carte peut encore être appliquée.
+  await apply.click();
+  await doubleTap(page, undo, 0.8);
+  await expect(apply).toBeEnabled();
 });
 
 test('Double appui sur « Envoyer » : la réponse arrive ; sur « Arrêter » : la question suivante ne part pas', async ({ page }) => {
@@ -237,6 +241,22 @@ test('Cartes, sources et longue erreur : rien ne dépasse, tout se touche au pou
   await expect(sheet(page).getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(1);
   expect(await overflowing(page)).toEqual([]);
   expect(await smallTargets(page)).toEqual([]);
+});
+
+test('Cartes : noms, façon de chasser et boutons en entier, même en texte agrandi à 130 %', async ({ page }) => {
+  await page.evaluate(actions => localStorage.setItem('shp:ai-chat', JSON.stringify({ provider: 'claude', model: '', webSearch: true, tools: '', system: '', sent: {}, native: [], items: [{ role: 'user', text: 'Alors ?' }, { role: 'assistant', id: 'a', text: 'Voici.', actions }] })), [
+    { type: 'hunt', key: '128-paldea-aqua', cfg: { game: 'sv', method: 'sv_wild', opts: { sparkling: 3, outbreak: true }, charm: true }, way: 'Apparition massive (60 KO) + sandwich Brillance Nv. 3', versions: ['Violet'], confirmed: true, label: 'Le meilleur taux pour toi.' },
+    { type: 'capture', key: '128-paldea-aqua', extra: { game: 'sv', method: 'masuda', date: '', timestamp: 0 }, warnings: [], label: null }
+  ]);
+  await page.reload();
+  await open(page);
+  await expect(sheet(page).getByText('Tauros de Paldea (Aquatique)')).toHaveCount(2);
+  await expect(sheet(page).getByText(/Apparition massive \(60\sKO\) \+ sandwich Brillance Nv\. 3 · Charme Chroma/)).toBeVisible();
+  for (const size of ['100%', '130%']) {
+    await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
+    expect(await cutTexts(sheet(page).locator('.truncate, button')), size).toEqual([]);
+    expect(await overflowing(page), size).toEqual([]);
+  }
 });
 
 test('Modèles Claude : lus avec la clé, sans changer le choix de l\'utilisateur', async ({ page }) => {

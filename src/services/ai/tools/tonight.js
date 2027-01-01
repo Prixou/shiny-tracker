@@ -4,7 +4,7 @@ import { GAME_BY_ID } from '../../../data/games.js';
 import { METHOD_BY_ID, activeOptions, unitOf } from '../../../data/methods.js';
 import { bankOpen } from '../../../domain/bank.js';
 import { personalPace } from '../../../domain/pace.js';
-import { bestOptionsPrefs } from '../../../domain/settings.js';
+import { huntPrefs } from '../../../domain/settings.js';
 import { defaultPlatforms, rankTonight, tonightSessions, tonightSteps } from '../../../domain/tonight.js';
 import { countOf, fmtPercent, formatDuration } from '../../../lib/format.js';
 import { spreadSteps } from '../../../lib/steps.js';
@@ -35,7 +35,7 @@ export const ceSoir = {
     const platforms = [...new Map(asked.map(q => resolvePlatform(String(q))).map(pl => [pl.id, pl])).values()];
     const data = await loadEncounters();
     // Calcul long, réparti pour que l'écran ne se fige pas pendant la réponse.
-    const candidates = await spreadSteps(tonightSteps(data, { shinies: s.shinies, prefs: bestOptionsPrefs(s.settings) }));
+    const candidates = await spreadSteps(tonightSteps(data, { shinies: s.shinies, prefs: huntPrefs(s.settings) }));
     const sessions = tonightSessions(rankTonight(candidates, {
       hours, platforms: platforms.map(pl => pl.id), personal: personalPace(s.hunts), wishlist: s.wishlist, bankTime: bankOpen()
     }));

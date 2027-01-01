@@ -3,7 +3,7 @@ import { useActions, useStoreApi } from '../../state/StoreProvider.jsx';
 import { useNav } from '../../state/nav.jsx';
 import { BALL_BY_ID } from '../../data/constants.js';
 import { GAME_BY_ID } from '../../data/games.js';
-import { METHOD_BY_ID, activeOptions, unitOf } from '../../data/methods.js';
+import { activeOptions, shortMethodName, unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { countOf, fmtOdds, formatDate, frSpaces } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
@@ -34,7 +34,7 @@ export default function CaptureCard({ action, onChange }) {
           <div className="text-sm font-black text-white break-words">
             {p.name}{gender === 'm' && <span className="text-sky-400"> ♂</span>}{gender === 'f' && <span className="text-pink-400"> ♀</span>}{nickname && ` «\u00a0${nickname}\u00a0»`}
           </div>
-          <div className="text-xs text-slate-400">{game?.icon} {game?.short} · {METHOD_BY_ID[action.extra.method]?.name}</div>
+          <div className="text-xs text-slate-400">{game?.icon} {game?.short} · {shortMethodName(action.extra.method)}</div>
           {options.length > 0 && <div className="text-xs text-slate-400">{options.join(' · ')}</div>}
           <div className="text-xs text-slate-400">
             {count ? countOf(count, unitOf(action.extra)) : 'Compteur non précisé'}{odds > 1 && ` · ${fmtOdds(odds)}`} · <span className="whitespace-nowrap">{date ? formatDate(date) : 'Date inconnue'}</span>
@@ -49,7 +49,7 @@ export default function CaptureCard({ action, onChange }) {
         <div key={w} className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">{frSpaces(w)}</span></div>
       ))}
       <CardFooter action={action} applyLabel="Enregistrer" doneLabel="Capture enregistrée" onApply={save} onDismiss={() => onChange({ status: 'dismissed' })}>
-        <button className="btn-secondary min-h-11 flex-1" onClick={() => openPokemon(p.key)}><Info className="w-4 h-4" /> Fiche</button>
+        <button className="btn-secondary min-h-11" onClick={() => openPokemon(p.key)}><Info className="w-4 h-4" /> Fiche</button>
       </CardFooter>
     </div>
   );

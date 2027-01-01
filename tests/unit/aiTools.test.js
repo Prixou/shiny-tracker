@@ -3,16 +3,17 @@ import { runTool, TOOL_DEFS, TOOLS, findPokemon } from '../../src/services/ai/to
 import { buildContext } from '../../src/services/ai/context.js';
 import { GAMES, GAME_BY_ID } from '../../src/data/games.js';
 import { GUIDES } from '../../src/data/guides.js';
+import { METHOD_BY_ID } from '../../src/data/methods.js';
 import { oddsAt } from '../../src/data/odds.js';
 import { MAIN_DEX, POKEDEX, isAvailableIn } from '../../src/data/pokedex.js';
 import { SPARKLING_SANDWICHES } from '../../src/data/sandwiches.js';
-import { BANK_DEADLINE } from '../../src/domain/bank.js';
+import { BANK_DEADLINE, bankPriorities } from '../../src/domain/bank.js';
 import { bestOptions } from '../../src/domain/bestOptions.js';
 import { createHunt, huntLuck, huntOdds } from '../../src/domain/hunt.js';
-import { bestOptionsPrefs } from '../../src/domain/settings.js';
+import { bestOptionsPrefs, huntPrefs } from '../../src/domain/settings.js';
 import { hasOwnPlaces } from '../../src/domain/places.js';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
+import { countOf, formatDate, formatDuration, timestampFromIso, todayIso } from '../../src/lib/format.js';
 
 // Avant la fermeture de la Banque, quelle que soit la date du jour.
 const NOW = new Date('2026-12-10T19:00:00').getTime();
@@ -198,6 +199,21 @@ describe('outils de l\'assistant', () => {
     expect(none.out).toMatchObject({ total_manquants: 0, total_correspondants: 0 });
   });
 
+  it('meilleures_options : la condition d\'un lieu (heure, cartouche…) est donnée, comme sur la fiche et la Carte', async () => {
+    const places = async (pokemon, jeu) => (await call('meilleures_options', { pokemon })).out.options.find(o => o.jeu_id === jeu).lieux;
+    expect(await places('Chenipan', 'dpp')).toContain('Forêt Vestigion (Platine) · 4 % (cartouche Rouge Feu)');
+    // Par la pré-évolution : les lieux sont les siens.
+    expect(await places('Feunard', 'dpp')).toContain('Route 209 · 8 % (cartouche Vert Feuille)');
+    // Lac Savoir : en Surf il est là à toute heure, mais le Poké Radar le cherche dans les herbes. Lac Courage : rien de particulier.
+    expect(await places('Psykokwak', 'dpp')).toEqual(expect.arrayContaining(['Lac Courage', 'Lac Savoir · 30 % (sauf la nuit)']));
+    // Appels à l'aide : il faut d'abord le rencontrer.
+    expect(await places('Rattata d\'Alola', 'usum')).toContain('Route 1 · 35 % (la nuit)');
+  });
+
+  it('pokemon_manquants dans Pokémon GO : Pokédex inconnu de l\'app, et non « rien ne te manque »', async () => {
+    await expect(call('pokemon_manquants', { jeu: 'Pokémon GO' })).rejects.toThrow(/ne sait pas quels Pokémon sont dans « Pokémon GO »/);
+  });
+
   it('pokemon_manquants : tous les objectifs de l\'onglet, variantes comprises', async () => {
     const keys = ['6', '26-alola', '3-f', 'v-charizard-mega-x'];
     const s = store({ wishlist: Object.fromEntries(['25', ...keys].map(k => [k, true])) });
@@ -375,6 +391,14 @@ describe('outils de l\'assistant', () => {
       expect(out).toMatchObject({ methode_id: 'egg', confirmee: true });
     });
 
+    it('la carte dit comment chasser, comme la fiche : chaîne, sandwich, KO', async () => {
+      for (const [pokemon, jeu, methode, way] of [['Évoli', 'xy', 'radar', /^Poké Radar \(chaîne 40\)/], ['Évoli', 'sv', 'sv_wild', /60\sKO.*sandwich Brillance/]]) {
+        const { out, actions } = await call('proposer_chasse', { pokemon, jeu, methode });
+        expect(actions[0].way).toMatch(way);
+        expect(actions[0].way).toBe(out.reglages);
+      }
+    });
+
     it('jeu sans option connue : la méthode est demandée, pas devinée', async () => {
       await expect(call('proposer_chasse', { pokemon: 'Zacian', jeu: 'pogo', methode: 'toto' })).rejects.toThrow(/Méthode inconnue/);
       await expect(call('proposer_chasse', { pokemon: 'Pikachu', jeu: 'rbj' })).rejects.toThrow(/méthode/i);
@@ -394,6 +418,31 @@ describe('outils de l\'assistant', () => {
   it.each([['❤️‍🔥', '❤️‍🔥'], ['👨‍👩‍👧', '👨‍👩‍👧'], ['🇫🇷', '🇫🇷'], ['🗼 Z-A', '🗼'], ['favoris', '📌'], [undefined, '📌']])('nouvelle liste, emoji « %s » : gardé en entier, sinon 📌', async (emoji, expected) => {
     const { actions } = await call('proposer_action', { action: 'creer_liste', liste: 'Préférés', pokemon: ['Évoli'], ...(emoji ? { emoji } : {}) });
     expect(actions[0]).toMatchObject({ name: 'Préférés', emoji: expected });
+  });
+
+  it('textes trop longs : coupés, jamais au milieu d\'un emoji (la synchro refuserait la fiche)', async () => {
+    const long = `${'a'.repeat(39)}🔥🔥`;
+    const list = await call('proposer_action', { action: 'creer_liste', liste: long, pokemon: ['Évoli'], resume: 'mot '.repeat(1250) });
+    expect(list.actions[0]).toMatchObject({ name: 'a'.repeat(39) });
+    expect(list.actions[0].label.length).toBeLessThanOrEqual(200);
+    expect((await call('proposer_capture', { pokemon: 'Évoli', surnom: long })).actions[0].extra.nickname).toBe('a'.repeat(39));
+    const hunt = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'sv', resume: `${'a'.repeat(199)}🔥` });
+    expect(hunt.actions[0].label).toBe('a'.repeat(199));
+  });
+
+  it('meilleures_options : ce que la réponse ne détaille pas est compté (jeux, lieux, méthodes)', async () => {
+    const s = store();
+    const { out } = await call('meilleures_options', { pokemon: 'Léviator' }, s);
+    const { main } = bestOptions(findPokemon('130')[0], await loadEncounters(), bestOptionsPrefs(s.settings));
+    expect(main.length).toBeGreaterThan(8);
+    expect(out.options.length + out.autres_jeux.length).toBe(main.length);
+    expect(out.autres_jeux).toContainEqual(expect.stringMatching(/^RFVF \(1\/8/));
+    out.options.forEach((o, i) => {
+      expect(o.lieux.length + (o.autres_lieux || 0), o.jeu_id).toBe(main[i].locations.length);
+      expect(o.autres_methodes?.length || 0, o.jeu_id).toBe(main[i].more?.length || 0);
+    });
+    // Rien à ajouter : rien d'annoncé.
+    expect((await call('meilleures_options', { pokemon: 'Miraidon' }, s)).out.autres_jeux).toBeUndefined();
   });
 
   describe('ce_soir', () => {
@@ -428,6 +477,18 @@ describe('outils de l\'assistant', () => {
       const { out } = await call('ce_soir', { minutes: 60, consoles: ['switch'] }, s);
       expect(out.sessions.filter(x => x.espece_au_hasard).map(x => x.methode_id).sort()).toEqual(['pla_mmo', 'pla_mo']);
       expect(out.sessions.map(x => x.methode_id)).toContain('pla_wild');
+    });
+
+    it('Charme Chroma non déclaré : pas compté, ni ici ni avant la Banque, comme sur leurs écrans', async () => {
+      const s = charm => store({ settings: { charm, myGames: [], charmGames: {}, hiddenMethods: [] } });
+      const rate = charm => `1/${Math.round(oddsAt({ game: 'xy', method: 'chain_fishing', opts: {}, charm }, METHOD_BY_ID.chain_fishing.chain))}`;
+      for (const charm of [false, true]) {
+        const { out } = await call('ce_soir', { minutes: 60, consoles: ['3ds'] }, s(charm));
+        expect(out.sessions.find(x => x.jeu_id === 'xy' && x.methode_id === 'chain_fishing').taux).toBe(rate(charm));
+        const bank = (await call('priorites_banque', { limite: 50 }, s(charm))).out;
+        expect(bank.bien_plus_faciles.total).toBe(bankPriorities(await loadEncounters(), { shinies: s(charm).shinies, prefs: huntPrefs(s(charm).settings) }).easier.length);
+      }
+      expect(rate(false)).not.toBe(rate(true));
     });
   });
 
@@ -610,12 +671,36 @@ describe('outils de l\'assistant', () => {
       expect(await warnings([{ ...hunt, status: 'done' }], 'xy')).toEqual([]);
     });
 
+    it('compteurs dans l\'unité des écrans : des œufs, des KO, pas des « rencontres »', async () => {
+      const [hunt] = store().hunts;
+      const s = store({
+        hunts: [{ ...hunt, targetId: '133', game: 'sv', method: 'masuda', count: 41 }, { ...hunt, id: 'h2', targetId: '25', game: 'sv', method: 'sv_wild', opts: { outbreak: true }, count: 75 }],
+        catches: [{ id: 'c1', key: '25', date: '2026-10-01', game: 'bw', method: 'egg', count: 1200, odds: 8192, timestamp: 1 }]
+      });
+      expect((await call('proposer_capture', { pokemon: 'Évoli', jeu: 'sv' }, s)).actions[0].warnings).toEqual([expect.stringContaining('(41 œufs)')]);
+      expect((await call('mes_chasses', {}, s)).out.en_cours.map(h => h.compteur)).toEqual(['41 œufs', '75 KO']);
+      expect((await call('captures_recentes', {}, s)).out.captures[0].compteur).toBe(countOf(1200, 'œufs'));
+      expect(buildContext(s, '')).toMatch(/Chasses en cours : .*41 œufs.*75 KO/);
+    });
+
     it('déjà enregistré ce jour-là dans ce jeu : la carte le dit', async () => {
       const warnings = async (args, s) => (await call('proposer_capture', { pokemon: 'Pikachu', jeu: 'sv', ...args }, s)).actions[0].warnings;
       expect(await warnings({ date: '2026-10-01' })).toEqual([`Déjà enregistré le ${formatDate('2026-10-01')} dans ce jeu.`]);
       expect(await warnings({}, store({ catches: [{ id: 'c1', key: '25', date: todayIso(), game: 'sv' }] }))).toEqual(['Déjà enregistré aujourd\'hui dans ce jeu.']);
       for (const other of [{ date: '2026-10-02' }, { date: '2026-10-01', jeu: 'xy' }, { date: '2026-10-01', pokemon: 'Raichu' }]) expect(await warnings(other)).toEqual([]);
       expect(await warnings({ date: 'inconnue' }, store({ catches: [{ id: 'c1', key: '25', date: '', game: 'sv' }] }))).toEqual([]);
+    });
+
+    it('méthode impossible pour ce Pokémon : la carte avertit, sauf si sa pré-évolution s\'obtient ainsi', async () => {
+      const capture = (pokemon, jeu, methode) => call('proposer_capture', { pokemon, jeu, methode });
+      const egg = await capture('Artikodin', 'Épée', 'masuda');
+      expect(egg.actions[0].warnings).toEqual([expect.stringMatching(/^Artikodin ne se reproduit pas.*Vérifie la méthode\.$/)]);
+      expect(egg.out.alertes).toEqual(egg.actions[0].warnings);
+      expect((await capture('Ptéra', 'xy', 'Safari des Amis')).actions[0].warnings).toEqual([expect.stringMatching(/Safari des Amis.*aucun lieu connu pour Ptéra dans XY.*Vérifie la méthode\.$/)]);
+      // Dracolosse : Draco vit au Safari des Amis, puis il évolue.
+      for (const [pokemon, jeu, methode] of [['Dracolosse', 'xy', 'Safari des Amis'], ['Pichu', 'sv', 'œufs'], ['Pikachu', 'swsh', 'Soft Reset'], ['Miraidon', 'sv', 'distribution'], ['Évoli', 'pogo', 'go_cday']]) {
+        expect((await capture(pokemon, jeu, methode)).actions[0].warnings, `${pokemon} ${methode}`).toEqual([]);
+      }
     });
   });
 
@@ -631,6 +716,7 @@ describe('outils de l\'assistant', () => {
   it('mêmes règles de collection que les écrans : à son ID, sans échange, Pokémon GO à part, distribution provisoire', async () => {
     const ctx = buildContext(store(), '');
     expect(ctx).toMatch(/shiny doit porter l'ID de l'utilisateur.*ne conseille pas d'échange/);
+    expect(ctx).toMatch(/ne conseille pas.*élevage avec un parent shiny/);
     expect(ctx).toMatch(/Shiny Lock reçu par distribution.*« provisoire »/);
     expect(ctx).toMatch(/Pokémon GO.*living dex/);
     // Aucun outil ne suggère l'inverse.
