@@ -33,7 +33,7 @@ export function Sheet({ open, onClose, title, label, subtitle, icon, actions, ch
             <div className="flex items-center gap-3 px-5 pt-0.5 sm:pt-5 pb-3 border-b border-slate-800/80">
               {icon && <div className="shrink-0 text-amber-400">{icon}</div>}
               <div className="min-w-0 flex-1">
-                <h2 className="text-base font-black text-white leading-tight line-clamp-2">{title}</h2>
+                <h2 className="text-base font-black text-white leading-tight line-clamp-2 break-words">{title}</h2>
                 {subtitle && <p className="text-xs text-slate-400 mt-0.5 line-clamp-3">{subtitle}</p>}
               </div>
               {actions}

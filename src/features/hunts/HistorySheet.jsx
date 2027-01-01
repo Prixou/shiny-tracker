@@ -6,7 +6,7 @@ import { getPokemon } from '../../data/pokedex.js';
 import { shortMethodName, unitOf } from '../../data/methods.js';
 import { huntLuck, huntTotal } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
-import { countOf, formatDate, formatDuration, isoFromTimestamp } from '../../lib/format.js';
+import { countOf, formatDate, formatDuration, isoFromTimestamp, ofUnit } from '../../lib/format.js';
 import { Sheet, Sprite } from '../../ui/index.js';
 import ResumeSheet from './ResumeSheet.jsx';
 
@@ -31,8 +31,8 @@ export default function HistorySheet({ open, onClose, hunts }) {
                   <div className="text-xs text-slate-400 leading-snug">{GAME_BY_ID[h.game]?.short} · {shortMethodName(h.method)}</div>
                   {h.notes && <div className="text-xs text-slate-400 leading-snug mt-0.5 whitespace-pre-line line-clamp-3">{h.notes}</div>}
                 </div>
-                <button className="icon-btn text-slate-400" aria-label={`Reprendre la chasse de ${p?.name}`} onClick={() => setResuming(h)}><RotateCcw className="w-4 h-4" /></button>
-                <button className="icon-btn text-slate-400" aria-label={`Supprimer la chasse de ${p?.name}`} onClick={() => deleteHunt(h.id)}><Trash2 className="w-4 h-4" /></button>
+                <button className="icon-btn text-slate-400" aria-label={`Reprendre la chasse ${ofUnit(p?.name)}`} onClick={() => setResuming(h)}><RotateCcw className="w-4 h-4" /></button>
+                <button className="icon-btn text-slate-400" aria-label={`Supprimer la chasse ${ofUnit(p?.name)}`} onClick={() => deleteHunt(h.id)}><Trash2 className="w-4 h-4" /></button>
               </div>
             );
           })}

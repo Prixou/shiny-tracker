@@ -283,20 +283,20 @@ test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nou
   await page.goto('/?tab=hunts');
   await page.getByRole('button', { name: /Chasses terminées/ }).click();
   await expect(page.getByRole('dialog', { name: 'Chasses terminées' })).toContainText('Pension de Mesaledo');
-  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  await page.getByRole('button', { name: 'Reprendre la chasse d\'Évoli' }).click();
   const choice = page.getByRole('dialog', { name: 'Évoli : reprendre ?' });
   await page.goBack(); // retour Android : seul ce panneau se ferme
   await expect(choice).toBeHidden();
   await expect(page.getByRole('dialog', { name: 'Chasses terminées' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  await page.getByRole('button', { name: 'Reprendre la chasse d\'Évoli' }).click();
   await choice.getByRole('button', { name: /En chercher un autre/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 0' })).toBeVisible();
   await expect.poll(collection).toBe(1);
 
   await page.getByRole('button', { name: /Chasses terminées/ }).click();
-  await page.getByRole('button', { name: 'Reprendre la chasse de Évoli' }).click();
+  await page.getByRole('button', { name: 'Reprendre la chasse d\'Évoli' }).click();
   await choice.getByRole('button', { name: /Continuer cette chasse/ }).click();
   await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 320' })).toBeVisible();
   await expect.poll(collection).toBe(0);
@@ -308,16 +308,16 @@ test('Reprendre une chasse à phases : le compteur annoncé est celui de la dern
   const phases = [{ count: 41, at: 1 }, { count: 12, at: 2 }];
   await seed({ hunts: [running({ id: 'h1', status: 'done', finishedAt: 3, count: 23, phases }), running({ id: 'h2', targetId: '25', status: 'done', finishedAt: 3 })] });
   await page.goto('/?tab=hunts');
-  const resume = async name => {
+  const resume = async ofName => {
     await page.getByRole('button', { name: /Chasses terminées/ }).click();
-    await page.getByRole('button', { name: `Reprendre la chasse de ${name}` }).click();
+    await page.getByRole('button', { name: `Reprendre la chasse ${ofName}` }).click();
     return page.getByRole('button', { name: /Continuer cette chasse/ });
   };
-  const choice = await resume('Évoli');
+  const choice = await resume('d\'Évoli');
   await expect(choice).toContainText('Le compteur repart de 23 (76 au total).');
   await choice.click();
   await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 23' })).toContainText('Total : 76');
-  await expect(await resume('Pikachu')).toContainText('Le compteur repart de 40 œufs.');
+  await expect(await resume('de Pikachu')).toContainText('Le compteur repart de 40 œufs.');
 });
 
 test('Phase : le shiny apparu rejoint la collection, et tout s\'annule d\'un coup', async ({ page, seed }) => {

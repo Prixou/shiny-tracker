@@ -2,7 +2,7 @@ import { Headphones } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
 import { unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
-import { countOf } from '../../lib/format.js';
+import { countOf, ofUnit } from '../../lib/format.js';
 import { remoteSupported, startRemote, stopRemote } from '../../lib/mediaRemote.js';
 import { useToast } from '../../ui/index.js';
 import { useRemote } from './HeadsetRemote.jsx';
@@ -39,7 +39,7 @@ export default function HeadsetToggle({ hunt }) {
     <div className="space-y-1.5">
       <button onClick={start} className="btn-secondary w-full min-h-12 text-sm">
         <Headphones className="w-4 h-4" />
-        {otherName ? `Écouteurs\u00a0: passer de ${otherName} à cette chasse` : remote.interrupted ? 'Écouteurs coupés\u00a0: reprendre' : 'Compter avec les écouteurs'}
+        {otherName ? `Écouteurs\u00a0: passer ${ofUnit(otherName)} à cette chasse` : remote.interrupted ? 'Écouteurs coupés\u00a0: reprendre' : 'Compter avec les écouteurs'}
       </button>
       {!remote.active && (
         <p className="text-[11px] text-slate-400 px-1">

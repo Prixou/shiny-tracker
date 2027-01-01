@@ -7,7 +7,7 @@ import { huntTotal } from '../../domain/hunt.js';
 import { useNav } from '../../state/nav.jsx';
 import { getPokemon, POKEDEX, gamesFor, VARIANT_LABELS } from '../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../data/games.js';
-import { fmtNumber } from '../../lib/format.js';
+import { fmtNumber, ofUnit } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import CopyCard from './CopyCard.jsx';
 import { SpareNotice } from './Evolution.jsx';
@@ -58,7 +58,7 @@ function PokemonDetails({ p, titleRef, onClose }) {
   const available = gamesFor(p);
 
   const onAdd = () => {
-    addCatch(p.key, quickAddFields(store.getState().settings), copies.length ? `Exemplaire de ${p.name} ajouté` : `${p.name} shiny capturé ✨`);
+    addCatch(p.key, quickAddFields(store.getState().settings), copies.length ? `Exemplaire ${ofUnit(p.name)} ajouté` : `${p.name} shiny capturé ✨`);
     feedback.success();
   };
 

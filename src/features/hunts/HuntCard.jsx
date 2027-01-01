@@ -6,7 +6,7 @@ import { GAME_BY_ID } from '../../data/games.js';
 import { METHOD_BY_ID, activeOptions, chainText, shortMethodName } from '../../data/methods.js';
 import { isDynamic, nextTier, oddsContext } from '../../data/odds.js';
 import { huntOdds } from '../../domain/hunt.js';
-import { fmtOdds, formatDuration } from '../../lib/format.js';
+import { fmtOdds, formatDuration, ofUnit } from '../../lib/format.js';
 import { feedback } from '../../lib/feedback.js';
 import { Sprite } from '../../ui/index.js';
 
@@ -25,7 +25,7 @@ export default function HuntCard({ hunt, elapsed, wakeLocked, onSettings }) {
   return (
     <div className="card p-4 space-y-3">
       <div className="flex items-start gap-3">
-        <button onClick={() => openPokemon(hunt.targetId)} className="shrink-0 rounded-2xl bg-slate-950 border border-slate-800 p-1" aria-label={`Fiche de ${p?.name}`}>
+        <button onClick={() => openPokemon(hunt.targetId)} className="shrink-0 rounded-2xl bg-slate-950 border border-slate-800 p-1" aria-label={`Fiche ${ofUnit(p?.name)}`}>
           <Sprite pokemon={p} className="w-16 h-16 drop-shadow-[0_0_10px_rgba(245,158,11,0.4)]" />
         </button>
         <div className="flex-1 min-w-0">
