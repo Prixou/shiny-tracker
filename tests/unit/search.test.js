@@ -31,6 +31,14 @@ describe('recherche d\'un Pokémon', () => {
     expect(names('dracaufeu fer')).toEqual([]);
   });
 
+  it('la forme de base répond aussi au nom de sa forme, qu\'elle n\'affiche pas', () => {
+    expect(names('zarbi a')).toEqual(['Zarbi']);
+    expect(names('flabébé rouge')).toEqual(['Flabébé']);
+    expect(names('vivaldaim printemps')).toEqual(['Vivaldaim']);
+    expect(names('flabébé jaune')).toEqual(['Flabébé Jaune']);
+    expect(filterPokedex({ filters: DEFAULT_FILTERS, query: 'zarbi a', shinies: {}, catchesByKey: {}, wishlist: {}, lists: [] }).map(p => p.name)).toEqual(['Zarbi']);
+  });
+
   it('« mâle » ne trouve jamais une femelle ; la fiche de base est celle du mâle quand la femelle a la sienne', () => {
     expect(names('nidoran mâle')).toEqual(['Nidoran♂']);
     expect(names('pikachu mâle')).toEqual(['Pikachu']);

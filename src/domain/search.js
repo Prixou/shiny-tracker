@@ -15,6 +15,12 @@ const OTHER_WORDS = /** @type {Array<[RegExp, string]>} */ ([
   [/♂/, MALE]
 ]);
 
+// La forme de base n'a pas de nom de forme : « Zarbi » est la lettre A, « Flabébé » a une fleur rouge.
+const BASE_FORMS = /** @type {Record<string, string>} */ ({
+  201: 'a', 386: 'normale', 412: 'plante', 413: 'plante', 422: 'occident', 423: 'occident', 493: 'normal', 550: 'rouge', 585: 'printemps',
+  586: 'printemps', 666: 'floraison', 669: 'rouge', 670: 'rouge', 671: 'rouge', 741: 'flamenco', 745: 'diurne', 773: 'normal', 931: 'vert'
+});
+
 /** @type {WeakMap<Pokemon, string>} */
 const texts = new WeakMap();
 
@@ -29,6 +35,7 @@ function searchableText(p) {
     const words = OTHER_WORDS.filter(([when]) => when.test(p.search)).map(([, w]) => w);
     // Quand la femelle a sa fiche, celle de l'espèce est la fiche du mâle.
     if (getPokemon(`${p.key}-f`)) words.push(MALE);
+    if (BASE_FORMS[p.key]) words.push(BASE_FORMS[p.key]);
     text = [p.search, ...words].join(' ');
     texts.set(p, text);
   }
