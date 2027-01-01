@@ -10,6 +10,7 @@ import { isBigLoss } from '../domain/sync.js';
 import { syncCycle } from '../services/cloud.js';
 import { cloudError } from '../services/cloudAccount.js';
 import { createCloudMemory } from '../services/cloudMemory.js';
+import { inTurn } from '../services/cloudTurn.js';
 
 /** Envoi peu après la dernière modification, sans attendre plus d'une minute quand on compte en continu. */
 const AFTER_CHANGE = 2500;
@@ -37,8 +38,9 @@ const STUCK_AFTER = 10 * 60_000;
  * @param {ReturnType<typeof createCloudMemory>} [env.memory]
  * @param {() => number} [env.now]
  * @param {() => boolean} [env.isOnline]
+ * @param {typeof inTurn} [env.alone] Fait un échange sans qu'un autre onglet en fasse un.
  */
-export function createCloudSync(store, { disk, keepPoint, memory = createCloudMemory(), now = Date.now, isOnline = () => navigator.onLine }) {
+export function createCloudSync(store, { disk, keepPoint, memory = createCloudMemory(), now = Date.now, isOnline = () => navigator.onLine, alone = inTurn }) {
   /** @type {SyncView} */
   const calm = { status: 'idle', error: null, isStuck: false, lastSync: null, conflict: null };
   const view = createStore(() => ({ ...calm, lastSync: memory.load().lastSync || null }));
@@ -151,7 +153,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
 
   /** Un seul échange à la fois ; `work` ne signale jamais d'erreur. */
   function only(work) {
-    current = work.finally(() => {
+    current = alone(work).finally(() => {
       current = null;
       if (again) { again = false; run(); }
     });
@@ -166,7 +168,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
   function run(force = null) {
     if (current && force) return current.then(() => run(force));
     if (current) { again = true; return current; }
-    return only(cycle(force));
+    return only(() => cycle(force));
   }
 
   store.subscribe((s, prev) => {
@@ -236,7 +238,7 @@ export function createCloudSync(store, { disk, keepPoint, memory = createCloudMe
         if (account === link) remember(res, store.getState().stamp);
       };
       let error = null;
-      await only(erase().catch(e => {
+      await only(() => erase().catch(e => {
         if (!isSent) throw e;
         return erase();
       }).catch(e => {
