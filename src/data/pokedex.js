@@ -204,6 +204,19 @@ const imageFile = (p, shiny) => (p?.spritePath || `shiny/${p?.pokeId ?? 0}.png`)
 const MISCOLORED_ANIMATION = /^shiny\/(734|493-\w+)\.png$/;
 /** Formes que Pokémon HOME n'a pas en image : Pichu Troizépi et les formes rares des Pokémon thé. */
 const NOT_IN_HOME = /(^|\/)(172-spiky-eared|85[45]-antique|1012-artisan|1013-masterpiece)\.png$/;
+/**
+ * Illustrations officielles à ne jamais montrer : l'image de Pokémon HOME les remplace, en shiny comme en normal (pour
+ * que les deux se comparent). Comparées une à une à Pokémon HOME et au petit sprite, qui s'accordent contre elles.
+ */
+const WRONG_ARTWORK = new Set([
+  201, // Zarbi : le dessin est la lettre F, le sprite et la fiche sont le A
+  774, 10130, 10131, 10132, 10133, 10134, 10135, // Météno en forme Météore : grisé, alors que son shiny ne change pas
+  // Méga-Évolutions de Légendes : Z-A : shiny resté en partie aux couleurs normales, ou d'une autre couleur
+  10280, 10288, 10293, 10304, 10305, 10306, 10307, 10310, 10319, 10321, 10325,
+  10309, 10318, 10322, 10323 // Méga-Évolutions de Légendes : Z-A sans illustration shiny
+].map(String));
+/** L'illustration officielle de ce numéro montre-t-elle le bon Pokémon, aux bonnes couleurs ? @param {string} id */
+export const hasRightArtwork = id => !WRONG_ARTWORK.has(id);
 
 /** Petit sprite shiny. */
 export const spriteUrl = p => `${SPRITES}/pokemon/${imageFile(p, true)}`;
@@ -217,11 +230,12 @@ export function animatedUrl(p, shiny = true) {
   const file = imageFile(p, shiny);
   return MISCOLORED_ANIMATION.test(file) ? null : `${SPRITES}/pokemon/other/showdown/${file.replace(/png$/, 'gif')}`;
 }
-/** Grande image : illustration officielle, ou celle de Pokémon HOME pour les formes et les femelles sans numéro à elles. */
+/**
+ * Grande image : illustration officielle, ou celle de Pokémon HOME pour les formes et les femelles sans numéro à elles,
+ * et quand l'illustration officielle est fausse.
+ */
 export function artworkUrl(p, shiny = true) {
-  if (p?.isVariant && !p.hasArtwork) {
-    const file = imageFile(p, shiny);
-    return `${SPRITES}/pokemon/other/${NOT_IN_HOME.test(file) ? 'official-artwork' : 'home'}/${file}`;
-  }
-  return `${SPRITES}/pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${p?.pokeId ?? 0}.png`;
+  const file = imageFile(p, shiny);
+  const official = p?.isVariant && !p.hasArtwork ? NOT_IN_HOME.test(file) : hasRightArtwork(String(p?.pokeId));
+  return `${SPRITES}/pokemon/other/${official ? 'official-artwork' : 'home'}/${file}`;
 }

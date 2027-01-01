@@ -13,10 +13,27 @@ describe('images de secours', () => {
     expect(chain(animatedUrl(miraidon, false))).toEqual(['other/showdown/1008.gif', 'other/official-artwork/1008.png', 'other/home/1008.png', '1008.png']);
   });
 
-  it('illustration officielle absente (Méga-Carchacrok Z) : celle de Pokémon HOME, puis le petit sprite', () => {
+  it('illustration shiny absente (Méga-Carchacrok Z) : celle de Pokémon HOME, puis le petit sprite', () => {
     const mega = POKEDEX.find(p => p.name === 'Méga-Carchacrok Z');
-    expect(chain(artworkUrl(mega))).toEqual([short(artworkUrl(mega)), `other/home/shiny/${mega.pokeId}.png`, short(spriteUrl(mega))]);
-    expect(chain(artworkUrl(mega, false)).at(-1)).toBe(`${mega.pokeId}.png`);
+    expect(chain(artworkUrl(mega))).toEqual([`other/home/shiny/${mega.pokeId}.png`, short(spriteUrl(mega))]);
+    expect(chain(artworkUrl(mega, false))).toEqual([`other/home/${mega.pokeId}.png`, `${mega.pokeId}.png`]);
+  });
+
+  it('illustrations officielles fausses : celle de Pokémon HOME, et jamais la fausse en secours', () => {
+    const replaced = POKEDEX.filter(p => (!p.isVariant || p.hasArtwork) && short(artworkUrl(p)).startsWith('other/home/'));
+    expect(replaced.map(p => p.name).sort((a, b) => a.localeCompare(b, 'fr'))).toEqual([
+      'Méga-Absol Z', 'Méga-Brutapode', 'Méga-Carchacrok Z', 'Méga-Éoko', 'Méga-Floréclat', 'Méga-Glaivodo', 'Méga-Goupelin', 'Méga-Lucario Z',
+      'Méga-Magearna Couleur du Passé', 'Méga-Nigirigon Forme Affalée', 'Méga-Nigirigon Forme Courbée', 'Méga-Raichu X', 'Méga-Raichu Y', 'Méga-Staross', 'Méga-Zeraora',
+      'Météno', 'Météno Forme Météore Noyau Bleu', 'Météno Forme Météore Noyau Indigo', 'Météno Forme Météore Noyau Jaune', 'Météno Forme Météore Noyau Orange',
+      'Météno Forme Météore Noyau Vert', 'Météno Forme Météore Noyau Violet', 'Zarbi'
+    ]);
+    for (const p of replaced) for (const shiny of [true, false]) {
+      // En normal aussi : les deux images se comparent.
+      expect(short(artworkUrl(p, shiny))).toBe(`other/home/${shiny ? 'shiny/' : ''}${p.pokeId}.png`);
+      expect([artworkUrl(p, shiny), animatedUrl(p, shiny)].flatMap(chain).filter(u => u.includes('official-artwork')), p.name).toEqual([]);
+    }
+    expect(short(artworkUrl(getPokemon('25')))).toBe('other/official-artwork/shiny/25.png');
+    expect(short(artworkUrl(POKEDEX.find(p => p.name === 'Méga-Dracolosse')))).toBe('other/official-artwork/shiny/10281.png');
   });
 
   it('formes : leur image de Pokémon HOME et leur propre animation, jamais celles de l\'espèce', () => {

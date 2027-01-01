@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hasRightArtwork } from '../data/pokedex.js';
 
 /** Attentes avant de réessayer une image qui n'a pas pu se charger (coupure de réseau, serveur chargé). */
 const RETRY_AFTER = [5_000, 30_000];
@@ -11,7 +12,8 @@ export const isIllustration = url => /\/other\/(official-artwork|home)\//.test(u
 /**
  * Adresses à essayer dans l'ordre pour montrer un Pokémon : l'image demandée, puis les autres visuels du même Pokémon
  * dans les mêmes couleurs (illustration officielle, image de Pokémon HOME, petit sprite). Quelques images n'existent pas
- * (sprites animés et illustrations des derniers venus), d'autres ne sont pas encore gardées hors ligne.
+ * (sprites animés et illustrations des derniers venus), d'autres ne sont pas encore gardées hors ligne. Une illustration
+ * officielle fausse n'est jamais proposée, même en secours.
  * Un petit sprite ordinaire existe toujours : s'il échoue, le réseau est en cause et une image plus lourde n'aiderait pas.
  * @param {string} url
  * @returns {string[]}
@@ -22,8 +24,8 @@ export function imageSources(url) {
   const [, root, kind, shiny = '', female = '', id] = m;
   const at = path => `${root}/${path}${id}.png`;
   const small = at(shiny);
-  const art = at(`other/official-artwork/${shiny}`);
   const home = at(`other/home/${shiny}`);
+  const art = hasRightArtwork(id) ? at(`other/official-artwork/${shiny}`) : home;
   if (female) return unique([url, at(`other/home/${shiny}${female}`), at(`${shiny}${female}`), ...(kind ? [art] : []), small]);
   // Une forme (« 201-b ») garde l'image de sa fiche : celle de Pokémon HOME d'abord.
   return kind ? unique([url, ...(/^\d+$/.test(id) ? [art, home] : [home, art]), small]) : [url];
