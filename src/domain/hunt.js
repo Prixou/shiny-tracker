@@ -1,8 +1,8 @@
 // Chasses : création, migration des anciennes sauvegardes et calculs (compteur, chrono, chance).
-/** @import { Hunt } from './types.js' */
+/** @import { Hunt, OddsConfig } from './types.js' */
 import { GAME_BY_ID } from '../data/games.js';
 import { migrateMethod } from '../data/methods.js';
-import { cumulativeChance, encountersLeft, luckRatio, oddsAt, oddsContext, probAt } from '../data/odds.js';
+import { averageEncounters, cumulativeChance, encountersLeft, luckRatio, oddsAt, oddsContext, probAt } from '../data/odds.js';
 import { uid } from '../lib/id.js';
 import { getPokemon, spriteUrl } from '../data/pokedex.js';
 import { fmtNumber, fmtOdds, fmtPercent } from '../lib/format.js';
@@ -55,6 +55,13 @@ export const huntLuck = h => (huntTotal(h) > 0 ? luckRatio(h, huntSegments(h)) :
  */
 export const huntLeft = (h, target = 0.9) => encountersLeft(h, huntSegments(h), target);
 /**
+ * Ces réglages changent-ils le taux de rencontres déjà comptées ?
+ * @param {Hunt} h
+ * @param {OddsConfig} cfg
+ * @returns {boolean}
+ */
+export const changesOdds = (h, cfg) => huntTotal(h) > 0 && averageEncounters(cfg) !== averageEncounters(h);
+/**
  * Taux actuel (1/x), chaîne en cours comprise.
  * @param {Hunt} h
  * @returns {number}
@@ -71,7 +78,7 @@ export function remoteInfo(h) {
   return {
     title: `${p?.name || 'Chasse'} · ${fmtNumber(h.count)}`,
     artist: `${fmtOdds(huntOdds(h))} · ${fmtPercent(huntChance(h))} de chance cumulée`,
-    album: 'Shiny Hunter · 1 appui\u00a0: +1 · 3 appuis\u00a0: −1',
+    album: `Shiny Hunter · 1 appui\u00a0: +${h.step} · 3 appuis\u00a0: −${h.step}`,
     image: p ? spriteUrl(p) : undefined
   };
 }
@@ -98,6 +105,8 @@ export const withoutIdle = h => {
   return rest;
 };
 
+/** Rien compté depuis ce temps, chrono en marche : il est sans doute oublié. */
+export const IDLE_MS = 60 * 60000;
 /** Une chasse à laquelle on n'a pas touché depuis ce temps, alors qu'on compte sur une autre, est finie pour ce soir. */
 export const FORGOTTEN_MS = 15 * 60000;
 /**
@@ -172,8 +181,9 @@ export function normalizeHunt(h) {
   };
   if (asCount(h.offTimer)) out.offTimer = asCount(h.offTimer);
   if (asCount(h.idleMs)) out.idleMs = asCount(h.idleMs);
+  if (h.wished === true) out.wished = true;
   if (Object.keys(later).length) Object.assign(out, { later });
-  return { ...unknownFields(h, out, ['offTimer', 'idleMs', 'later', 'odds', 'baseOdds', 'elapsedSeconds', 'isRunning']), ...out };
+  return { ...unknownFields(h, out, ['offTimer', 'idleMs', 'wished', 'later', 'odds', 'baseOdds', 'elapsedSeconds', 'isRunning']), ...out };
 }
 /**
  * @param {unknown} arr

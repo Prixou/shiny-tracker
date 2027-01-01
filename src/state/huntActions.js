@@ -4,8 +4,8 @@
 import { getPokemon } from '../data/pokedex.js';
 import { createCatch } from '../domain/catch.js';
 import { changeOrigin } from '../domain/catchOrigin.js';
-import { createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
-import { withoutKey } from '../domain/lists.js';
+import { IDLE_MS, createHunt, huntLuck, huntOdds, huntTotal, lastActivity, pauseForgotten, pauseHunt, withoutIdle } from '../domain/hunt.js';
+import { setKeys, withoutKey } from '../domain/lists.js';
 
 /**
  * @param {() => AppState} get
@@ -54,13 +54,14 @@ export function createHuntActions(get, commit, now) {
       commit(null, s => ({ hunts: s.hunts.map(h => (h.id === id ? { ...withoutIdle(h.startedAt ? pauseHunt(h, now()) : { ...h, startedAt: now() }), updatedAt: now() } : h)) }));
     },
     /**
-     * L'écran n'a plus été touché depuis longtemps : les chronos s'arrêtent. Le temps passé sans rien compter n'est
-     * pas retiré d'office (on peut chasser sans compter) : la chasse le propose, avec celui d'un arrêt resté sans réponse.
+     * Arrête les chronos oubliés, et eux seuls. Le temps passé sans rien compter n'est pas retiré d'office (on peut
+     * chasser sans compter) : la chasse le propose, avec celui d'un arrêt resté sans réponse.
      */
     stopIdleTimers() {
-      if (!get().hunts.some(h => h.startedAt)) return;
       const t = now();
-      commit(null, s => ({ hunts: s.hunts.map(h => (h.startedAt ? { ...pauseHunt(h, t), idleMs: (h.idleMs || 0) + t - lastActivity(h), updatedAt: t } : h)) }));
+      const isIdle = h => h.startedAt && t - lastActivity(h) >= IDLE_MS;
+      if (!get().hunts.some(isIdle)) return;
+      commit(null, s => ({ hunts: s.hunts.map(h => (isIdle(h) ? { ...pauseHunt(h, t), idleMs: (h.idleMs || 0) + t - lastActivity(h), updatedAt: t } : h)) }));
     },
     /**
      * Réponse à la proposition : retire du chrono le temps passé sans rien compter, ou le garde.
@@ -104,9 +105,10 @@ export function createHuntActions(get, commit, now) {
     /**
      * @param {string} id
      * @param {number} index
+     * @param {string} [label]
      */
-    removePhase(id, index) {
-      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), 'Phase supprimée');
+    removePhase(id, index, label = 'Phase supprimée') {
+      actions.updateHunt(id, h => ({ phases: h.phases.filter((_, i) => i !== index) }), label);
     },
     /**
      * Termine la chasse et enregistre la capture ; renvoie la capture.
@@ -130,20 +132,26 @@ export function createHuntActions(get, commit, now) {
       }, settings, t);
       commit('Capture enregistrée', s => ({
         catches: [c, ...s.catches],
-        hunts: s.hunts.map(x => (x.id === id ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t } : x)),
+        hunts: s.hunts.map(x => (x.id === id
+          ? { ...pauseHunt(x, t), status: 'done', finishedAt: t, updatedAt: t, ...(s.wishlist[h.targetId] ? { wished: true } : {}) } : x)),
         wishlist: withoutKey(s.wishlist, h.targetId)
       }));
       return c;
     },
     /**
-     * Rouvre une chasse terminée. `dropCatch` : ce n'était pas le bon shiny, sa capture quitte la collection.
+     * Rouvre une chasse terminée ; son Pokémon redevient un objectif s'il l'était. `dropCatch` : ce n'était pas le bon
+     * shiny, sa capture quitte la collection.
      * @param {string} id
      * @param {{ dropCatch?: boolean }} [options]
      */
     resumeHunt(id, { dropCatch = false } = {}) {
+      const found = get().hunts.find(h => h.id === id);
+      if (!found) return;
+      const { wished, ...hunt } = found;
       commit('Chasse reprise', s => ({
-        ...mapHunt(id, () => ({ status: 'active', finishedAt: null }))(s),
+        hunts: s.hunts.map(h => (h.id === id ? { ...hunt, status: 'active', finishedAt: null, updatedAt: now() } : h)),
         ...(dropCatch ? { catches: s.catches.filter(c => c.huntId !== id) } : {}),
+        ...(wished ? { wishlist: setKeys(s.wishlist, [hunt.targetId], true) } : {}),
         ui: { ...s.ui, activeHuntId: id }
       }));
     },

@@ -1,10 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useActions, useAppState, useStoreApi } from '../../state/StoreProvider.jsx';
 import { getRemoteState, setRemoteHandlers, setRemoteInfo, stopRemote, subscribeRemote } from '../../lib/mediaRemote.js';
-import { remoteInfo } from '../../domain/hunt.js';
+import { IDLE_MS, remoteInfo } from '../../domain/hunt.js';
 import { feedback } from '../../lib/feedback.js';
-
-const IDLE_MS = 60 * 60000;
 
 /** État de la télécommande (écouteurs, écran verrouillé), mis à jour en direct. */
 export const useRemote = () => useSyncExternalStore(subscribeRemote, getRemoteState);

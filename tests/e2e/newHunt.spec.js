@@ -56,8 +56,10 @@ test('Changer de jeu propose une méthode possible ; une méthode sans lieu conn
   await expect(method(page)).toHaveValue('radar');
   await method(page).selectOption('chain_fishing');
   await expect(sheet(page).getByText('« Pêche à la chaîne » : aucun lieu connu pour Tarsal dans XY')).toBeVisible();
+  await expect(sheet(page).getByLabel('Prises par appui')).toHaveValue('1');
   // Méthode présente et possible dans l'autre jeu : gardée.
   await method(page).selectOption('masuda');
+  await expect(sheet(page).getByLabel('Œufs par appui')).toHaveValue('1');
   await expect(sheet(page).getByText('aucun lieu connu')).toHaveCount(0);
   await game(page).selectOption('swsh');
   await expect(method(page)).toHaveValue('masuda');

@@ -176,3 +176,25 @@ test('Grand nombre et texte agrandi à 130 % : aucun chiffre coupé', async ({ p
   expect(await cut()).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(412);
 });
+
+test('« Shiny trouvé ! » reste au-dessus de la barre du bas : petit écran, texte agrandi, question sur le chrono', async ({ page, seed }) => {
+  const bonus = { method: 'sv_wild', opts: { outbreak: true, sparkling: 3 } };
+  await seed({ hunts: [hunt('h1', '443', { ...bonus, phases: [{ count: 12, at: 1 }] }), hunt('h2', '133', { ...bonus, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  /** Place entre le bouton et la barre, et hauteur du compteur. */
+  const measure = async (width, height, size) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(percent => { document.documentElement.style.fontSize = `${percent}%`; }, size);
+    const [found, bar, counter] = await Promise.all([page.getByRole('button', { name: 'Shiny trouvé !' }), nav, plus(page)].map(x => x.boundingBox()));
+    return { room: bar.y - found.y - found.height, counter: counter.height };
+  };
+  for (const [width, height, size] of [[360, 740, 100], [412, 732, 100], [412, 850, 130], [412, 915, 130]]) {
+    expect((await measure(width, height, size)).room, `${width} × ${height}, texte à ${size} %`).toBeGreaterThan(0);
+  }
+  // Quand la place ne manque pas, le compteur garde 36 % de l'écran ; il en cède à la question sur le chrono.
+  expect((await measure(412, 915, 100)).counter).toBeCloseTo(0.36 * 915, 0);
+  await chips(page).filter({ hasText: 'Évoli' }).click();
+  await expect(page.getByText('Chrono arrêté')).toBeVisible();
+  expect((await measure(412, 915, 100)).room, 'question affichée').toBeGreaterThan(0);
+});

@@ -78,6 +78,7 @@
  * @property {number} createdAt
  * @property {number} updatedAt
  * @property {number | null} finishedAt
+ * @property {boolean} [wished] Chasse terminée : son Pokémon était un objectif, la reprendre l'y remet.
  * @property {string} notes
  */
 

@@ -1,6 +1,8 @@
 import { Headphones } from 'lucide-react';
 import { useAppState } from '../../state/StoreProvider.jsx';
+import { unitOf } from '../../data/methods.js';
 import { getPokemon } from '../../data/pokedex.js';
+import { countOf } from '../../lib/format.js';
 import { remoteSupported, startRemote, stopRemote } from '../../lib/mediaRemote.js';
 import { useToast } from '../../ui/index.js';
 import { useRemote } from './HeadsetRemote.jsx';
@@ -43,7 +45,7 @@ export default function HeadsetToggle({ hunt }) {
         <p className="text-[11px] text-slate-400 px-1">
           {remote.interrupted
             ? 'Un appel ou une autre app audio a repris la main.'
-            : 'Téléphone en poche\u00a0: un appui sur tes écouteurs Bluetooth (ou ▶ sur l\'écran verrouillé) compte une rencontre.'}
+            : `Téléphone en poche\u00a0: un appui sur tes écouteurs Bluetooth (ou ▶ sur l'écran verrouillé) compte ${countOf(hunt.step, unitOf(hunt))}.`}
         </p>
       )}
     </div>

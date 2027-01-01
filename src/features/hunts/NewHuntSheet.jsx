@@ -8,7 +8,7 @@ import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { encountersFor } from '../../data/odds.js';
 import { hasCharm } from '../../domain/settings.js';
 import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions } from '../../domain/newHunt.js';
-import { countOf } from '../../lib/format.js';
+import { capitalize, countOf } from '../../lib/format.js';
 import { useBackClose } from '../../lib/hooks.js';
 import PokemonPicker from '../pokemon/PokemonPicker.jsx';
 import OddsConfig from './OddsConfig.jsx';
@@ -104,7 +104,7 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
           <OddsConfig charmFor={id => hasCharm(settings, id)} methodFor={(id, current) => huntMethodIn(target, id, { data, settings, current })} value={form} onChange={updateOdds} />
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Pas (+x par appui)">
+            <Field label={`${capitalize(unit)} par appui`}>
               <NumberInput min={1} max={100} value={form.step} onChange={step => update({ step })} />
             </Field>
             <Field label="Compteur de départ">

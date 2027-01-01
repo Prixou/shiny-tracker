@@ -2,13 +2,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { artworkUrl } from '../../data/pokedex.js';
 import { getLuckTier } from '../../domain/luck.js';
+import { useAppState } from '../../state/StoreProvider.jsx';
 import { useBackClose } from '../../lib/hooks.js';
 import { Sprite, useModal } from '../../ui/index.js';
 import { useBoxPlace } from '../boxes/BoxPlace.jsx';
 
 const COLORS = ['#fbbf24', '#fde68a', '#f59e0b', '#ffffff', '#38bdf8', '#f472b6'];
 
-/** « Félicitations ! » : plein écran, fermé d'un toucher, par le bouton retour, ou tout seul après quelques secondes. */
+/**
+ * « Félicitations ! » : plein écran, fermé d'un toucher, par le bouton retour, quand la capture est annulée, ou tout
+ * seul après quelques secondes.
+ */
 export default function Celebration({ data, onClose }) {
   useBackClose(!!data, onClose);
   const frameRef = useRef(null);
@@ -22,6 +26,8 @@ export default function Celebration({ data, onClose }) {
     const t = setTimeout(() => onCloseRef.current(), 4500);
     return () => clearTimeout(t);
   }, [data]);
+  const undone = useAppState(s => !!data && !s.catches.some(c => c.id === data.id));
+  useEffect(() => { if (undone) onCloseRef.current(); }, [undone]);
 
   const particles = useMemo(() => Array.from({ length: 36 }, (_, i) => {
     const angle = (i / 36) * Math.PI * 2 + Math.random() * 0.3;

@@ -45,7 +45,7 @@ test('Chasse : shiny trouvé, journal sans débordement et annulation', async ({
   // Libellé de méthode long : la carte doit rester dans l'écran (le test vérifie aussi l'absence de défilement horizontal).
   const entry = page.getByRole('button', { name: /Évoli/ });
   await expect(entry).toContainText('Sauvage / Apparition massive');
-  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' });
   await expect(entry).toContainText(today);
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'défilement horizontal du journal').toBeLessThanOrEqual(412);
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeInViewport();
@@ -57,6 +57,25 @@ test('Chasse : shiny trouvé, journal sans débordement et annulation', async ({
 const running = extra => ({
   targetId: '133', game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 40, step: 1, phases: [], elapsedMs: 600000,
   startedAt: null, status: 'active', createdAt: 1, updatedAt: 2, finishedAt: null, notes: '', ...extra
+});
+
+test('« Annuler » pendant « Félicitations ! » : l\'écran se ferme avec la capture, et « Rétablir » ne le rouvre pas', async ({ page, seed }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Shiny trouvé !' }).click();
+  await page.clock.pauseAt(now + 60000); // plus aucune minuterie : il ne se fermera pas tout seul
+  await page.getByRole('button', { name: 'Enregistrer la capture' }).click();
+  const cheers = page.getByText('Félicitations !');
+  const toast = page.getByRole('status');
+  await expect(cheers).toBeVisible();
+  await toast.getByRole('button', { name: 'Annuler' }).click();
+  await expect(cheers).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 40' })).toBeVisible();
+  await toast.getByRole('button', { name: 'Rétablir' }).click();
+  await expect(page.getByRole('button', { name: /Chasses terminées/ })).toBeVisible();
+  await expect(cheers).toHaveCount(0);
 });
 
 test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est compté entre-temps', async ({ page, context, seed }) => {
@@ -71,11 +90,11 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await sheet.getByLabel('Compteur').click();
   await page.keyboard.type('250');
   await expect(sheet.getByLabel('Compteur')).toHaveValue('250');
-  await sheet.getByLabel('Pas', { exact: true }).click();
+  await sheet.getByLabel('Œufs par appui').click();
   await page.keyboard.press('Backspace');
-  await expect(sheet.getByLabel('Pas', { exact: true })).toHaveValue('');
+  await expect(sheet.getByLabel('Œufs par appui')).toHaveValue('');
   await page.keyboard.type('5');
-  await expect(sheet.getByLabel('Pas', { exact: true })).toHaveValue('5');
+  await expect(sheet.getByLabel('Œufs par appui')).toHaveValue('5');
   await sheet.getByLabel('Minutes').click();
   await page.keyboard.type('75');
   await expect(sheet.getByLabel('Minutes')).toHaveValue('59');
@@ -94,6 +113,21 @@ test('Paramètres de la chasse : saisie au téléphone, sans écraser ce qui est
   await sheet.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(plus).toContainText('255');
   await other.close();
+});
+
+test('Paramètres de la chasse : un taux changé en cours de route vaut aussi pour les rencontres déjà faites', async ({ page, seed }) => {
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await page.getByRole('button', { name: 'Paramètres de la chasse' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Paramètres de la chasse' });
+  const note = sheet.getByText('Ce taux vaut pour toute la chasse, rencontres déjà faites comprises.');
+  await sheet.getByLabel('Compteur').fill('60');
+  await expect(note).toHaveCount(0);
+  const charm = sheet.getByRole('switch', { name: 'Charme Chroma' });
+  await charm.click();
+  await expect(note).toBeVisible();
+  await charm.click();
+  await expect(note).toHaveCount(0);
 });
 
 test('Félicitations : se ferment seules même si une autre chasse est chronométrée', async ({ page, seed }) => {
@@ -171,6 +205,49 @@ test('Chrono oublié : arrêté après une heure sans appui, ce temps se retire'
   await expect(page.getByText('rien compté pendant')).toHaveCount(0);
 });
 
+test('Chrono : le premier +1 après une longue pause le démarre', async ({ page, seed }) => {
+  await page.clock.install({ time: Date.now() });
+  await seed({ hunts: [running({ id: 'h1' })], ui: { activeHuntId: 'h1' } });
+  await page.goto('/?tab=hunts');
+  await expect(page.getByRole('button', { name: 'Démarrer le chrono' })).toContainText('10:00');
+  await page.clock.runFor(11 * 60000);
+  await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+  await page.clock.runFor(3 * 60000);
+  await expect(page.getByRole('button', { name: 'Mettre le chrono en pause' })).toContainText(/^13:/);
+});
+
+for (const back of ['téléphone déverrouillé', 'app rouverte']) {
+  test(`Chrono oublié sans pause automatique : une nuit de veille se retire (${back})`, async ({ page, seed }) => {
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.addInitScript(() => {
+      let state = 'visible';
+      Object.defineProperty(document, 'visibilityState', { get: () => state });
+      window.show = next => { state = next; document.dispatchEvent(new Event('visibilitychange')); };
+    });
+    await seed({ hunts: [running({ id: 'h1' })], settings: { autoPause: false }, ui: { activeHuntId: 'h1' } });
+    await page.goto('/?tab=hunts');
+    await page.getByRole('button', { name: /^Ajouter 1 œuf/ }).tap();
+    const inProgress = page.getByRole('button', { name: 'Mettre le chrono en pause' });
+    await expect(inProgress).toBeVisible();
+    const sleep = async ms => {
+      await page.evaluate(() => window.show('hidden'));
+      await page.clock.setSystemTime(now + ms); // page gelée : aucune minuterie ne passe
+      if (back === 'app rouverte') await page.reload();
+      else await page.evaluate(() => window.show('visible'));
+    };
+    // Une demi-heure sans compter : la chasse continue peut-être.
+    await sleep(30 * 60000);
+    await expect(inProgress).toContainText(/^(39|40):/);
+    await sleep(8 * 3600000);
+    const chrono = page.getByRole('button', { name: 'Démarrer le chrono' });
+    await expect(chrono).toContainText(/8:(09|10):/);
+    await expect(page.getByRole('status')).toContainText(/Chrono arrêté\s: rien compté pendant (7 h 59|8 h 00)/);
+    await page.getByRole('button', { name: /^Retirer (7|8) h/ }).click();
+    await expect(chrono).toContainText('10:0');
+  });
+}
+
 test('Chrono oublié : la question suit le chrono, et disparaît quand le temps est saisi ou remis à zéro', async ({ page, seed }) => {
   await seed({ hunts: [running({ id: 'h1', elapsedMs: 2 * 3600000, idleMs: 3600000 })], ui: { activeHuntId: 'h1' } });
   await page.goto('/?tab=hunts');
@@ -224,6 +301,22 @@ test('Reprendre une chasse terminée : la même en retirant le shiny, ou une nou
   await expect.poll(collection).toBe(0);
   await page.getByRole('button', { name: 'Annuler : Chasse reprise' }).click();
   await expect.poll(collection).toBe(1);
+});
+
+test('Reprendre une chasse à phases : le compteur annoncé est celui de la dernière phase', async ({ page, seed }) => {
+  const phases = [{ count: 41, at: 1 }, { count: 12, at: 2 }];
+  await seed({ hunts: [running({ id: 'h1', status: 'done', finishedAt: 3, count: 23, phases }), running({ id: 'h2', targetId: '25', status: 'done', finishedAt: 3 })] });
+  await page.goto('/?tab=hunts');
+  const resume = async name => {
+    await page.getByRole('button', { name: /Chasses terminées/ }).click();
+    await page.getByRole('button', { name: `Reprendre la chasse de ${name}` }).click();
+    return page.getByRole('button', { name: /Continuer cette chasse/ });
+  };
+  const choice = await resume('Évoli');
+  await expect(choice).toContainText('Le compteur repart de 23 (76 au total).');
+  await choice.click();
+  await expect(page.getByRole('button', { name: 'Ajouter 1 œuf, compteur à 23' })).toContainText('Total : 76');
+  await expect(await resume('Pikachu')).toContainText('Le compteur repart de 40 œufs.');
 });
 
 test('Phase : le shiny apparu rejoint la collection, et tout s\'annule d\'un coup', async ({ page, seed }) => {

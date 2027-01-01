@@ -1,13 +1,53 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getPokemon } from '../../src/data/pokedex.js';
+import { createHunt } from '../../src/domain/hunt.js';
+import HuntCard from '../../src/features/hunts/HuntCard.jsx';
 import HuntStats from '../../src/features/hunts/HuntStats.jsx';
+import PhaseList from '../../src/features/hunts/PhaseList.jsx';
 import TonightSession from '../../src/features/hunts/TonightSession.jsx';
+import { NavContext } from '../../src/state/nav.jsx';
+import { StoreProvider } from '../../src/state/StoreProvider.jsx';
+import { createAppStore } from '../../src/state/store.js';
 
 /** Texte affiché, sans les balises ; espaces insécables lues comme des espaces. */
 const text = node => renderToStaticMarkup(node).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
+/** Composant qui se sert des actions de l'app ou de sa navigation. */
+const inApp = node => <NavContext.Provider value={/** @type {any} */ ({})}><StoreProvider store={createAppStore()}>{node}</StoreProvider></NavContext.Provider>;
+
+/** Noms des boutons, tels que le lecteur d'écran les annonce. */
+const buttonNames = node => [...renderToStaticMarkup(node).matchAll(/<button [^>]*aria-label="([^"]*)"/g)].map(m => m[1]);
+
 describe('textes des chasses', () => {
+  it('palier suivant de la chaîne : « bonus », ou « maximum » si c\'est le dernier', () => {
+    const card = (game, method, count) => text(inApp(<HuntCard hunt={{ ...createHunt({ targetId: '133', game, method }), count }} elapsed={0} />));
+    expect(card('usum', 'sos', 12)).toContain('chaîne 12 · bonus à 21');
+    expect(card('usum', 'sos', 21)).toContain('chaîne 21 · maximum à 31');
+    expect(card('xy', 'radar', 12)).toContain('chaîne 12 · maximum à 40'); // le taux monte à chaque maillon
+    expect(card('xy', 'radar', 40)).toContain('chaîne 40 · au maximum');
+  });
+
+  it('phases d\'une chasse : « Chaîne » pour une méthode à chaîne, « Phase » sinon', () => {
+    const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
+    const list = (dynamic, n = 2) => text(inApp(<PhaseList hunt={{ id: 'h1', phases: phases.slice(0, n) }} dynamic={dynamic} />));
+    expect(list(false)).toMatch(/^ Phases \(2\).* Phase 1 .* Phase 2 /);
+    expect(list(false, 1)).toMatch(/^ Phase \(1\)/);
+    expect(list(true)).toMatch(/^ Chaînes \(2\).* Chaîne 1 .* Chaîne 2 /);
+    expect(list(true)).not.toContain('hase');
+  });
+
+  it('lecteur d\'écran : chaque bouton des phases a son nom, et les puces de « ce soir » disent ce qu\'elles affichent', () => {
+    const phases = [41, 12].map(count => ({ count, at: 1, key: '', note: '' }));
+    const list = dynamic => buttonNames(inApp(<PhaseList hunt={{ id: 'h1', phases }} dynamic={dynamic} />));
+    expect(list(false)).toEqual(['Supprimer la phase 1', 'Supprimer la phase 2']);
+    expect(list(true)).toEqual(['Supprimer la chaîne 1', 'Supprimer la chaîne 2']);
+    const option = { game: 'xy', cfg: { game: 'xy', method: 'radar', opts: {} }, odds: 100, label: '' };
+    const items = [{ p: getPokemon('133'), option }, { p: getPokemon('229'), option: { ...option, via: '228', versions: ['X'] }, wished: true }];
+    expect(buttonNames(<TonightSession session={{ best: { option, chance: 0.2, avgHours: 3, pace: 100, mine: false }, items }} hours={1} onHunt={() => {}} />))
+      .toEqual(['Chasser Évoli', 'Chasser Malosse pour avoir Démolosse, version X, objectif']);
+  });
+
   it('au-delà du taux : dit en français, et sans faute d\'accord pour des œufs', () => {
     const hunt = { targetId: '133', game: 'sv', method: 'masuda', opts: {}, charm: true, customOdds: null, count: 5000, step: 1, phases: [] };
     expect(text(<HuntStats hunt={hunt} elapsed={0} />)).toMatch(/Progression vers le taux 9,77× le taux/);

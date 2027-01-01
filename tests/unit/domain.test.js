@@ -4,7 +4,7 @@ import { computeStats, monthlyCatches, totalEncounters } from '../../src/domain/
 import { journalCsv } from '../../src/domain/journal.js';
 import { getLuckTier, catchRatio, LUCK_TIERS, NO_LUCK } from '../../src/domain/luck.js';
 import { createCatch, latestByKey, groupByKey } from '../../src/domain/catch.js';
-import { createHunt, huntTotal, huntElapsed, pauseHunt, defaultMethodFor } from '../../src/domain/hunt.js';
+import { changesOdds, createHunt, huntTotal, huntElapsed, pauseHunt, defaultMethodFor } from '../../src/domain/hunt.js';
 import { createList, setKeys, withoutKey } from '../../src/domain/lists.js';
 import { homeTransfer, BANK_DEADLINE } from '../../src/domain/bank.js';
 import { isoFromTimestamp, timestampFromIso, fmtOdds, fmtPercent, formatDuration } from '../../src/lib/format.js';
@@ -102,6 +102,17 @@ describe('statistiques', () => {
     expect(stats.byBall.map(b => b.id).sort()).toEqual(['loveball', 'pokeball']);
   });
 
+  it('les plus chanceux, les plus douloureux : jamais le même shiny des deux côtés', () => {
+    const sides = n => {
+      const list = Array.from({ length: n }, (_, i) => createCatch(String(i + 1), { count: 100 * (i + 1), odds: 512 }));
+      const { luckiest, unluckiest } = computeStats({ shinies: latestByKey(list), catches: list, hunts: [] });
+      return [luckiest, unluckiest].map(side => side.map(r => r.p.key).join(' '));
+    };
+    expect(sides(3)).toEqual(['1 2 3', '']);
+    expect(sides(4)).toEqual(['1 2 3', '4']);
+    expect(sides(7)).toEqual(['1 2 3', '7 6 5']);
+  });
+
   it('12 mois, le mois en cours en dernier', () => {
     const months = monthlyCatches(catches, new Date('2026-10-08T12:00:00'));
     expect(months).toHaveLength(12);
@@ -181,6 +192,16 @@ describe('chance, captures, chasses et listes', () => {
     expect(huntTotal(h)).toBe(15);
     expect(huntElapsed(h, 3000)).toBe(2500);
     expect(pauseHunt(h, 3000)).toMatchObject({ startedAt: null, elapsedMs: 2500 });
+  });
+
+  it('réglages d\'une chasse commencée : le taux de ce qui est déjà compté change-t-il ?', () => {
+    const h = createHunt({ targetId: '133', game: 'sv', method: 'sv_wild', charm: false, count: 5 });
+    expect(changesOdds(h, { ...h, count: 40 })).toBe(false);
+    expect(changesOdds(h, { ...h, charm: true })).toBe(true);
+    expect(changesOdds(h, { ...h, customOdds: 99 })).toBe(true);
+    expect(changesOdds(h, { ...h, opts: { outbreak: true } })).toBe(true); // même taux au départ, meilleur ensuite
+    expect(changesOdds({ ...h, count: 0 }, { ...h, charm: true })).toBe(false);
+    expect(changesOdds({ ...h, count: 0, phases: [{ count: 12, at: 1, key: '', note: '' }] }, { ...h, charm: true })).toBe(true);
   });
 
   it('listes : nom nettoyé, clés ajoutées et retirées', () => {

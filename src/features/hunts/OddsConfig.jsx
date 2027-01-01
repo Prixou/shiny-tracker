@@ -7,9 +7,9 @@ import { Field, NumberInput, Toggle, GameOptions } from '../../ui/index.js';
 
 /**
  * Choix jeu + méthode + options + Charme, avec calcul du taux en direct. `methodFor(jeu, méthode)` : méthode à garder ou
- * à proposer en changeant de jeu, quand on connaît le Pokémon chassé.
+ * à proposer en changeant de jeu, quand on connaît le Pokémon chassé. `note` : à savoir, écrit sous le taux.
  */
-export default function OddsConfig({ value, onChange, allowCustom = true, charmFor, methodFor }) {
+export default function OddsConfig({ value, onChange, allowCustom = true, charmFor, methodFor, note }) {
   const game = GAME_BY_ID[value.game] || GAME_BY_ID.other;
   const methods = gameMethods(game.id);
   // Une méthode retirée de la liste du jeu reste affichée pour les chasses déjà créées avec.
@@ -78,6 +78,7 @@ export default function OddsConfig({ value, onChange, allowCustom = true, charmF
         )}
         {method.note && <p className="text-xs text-slate-400 flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />{method.note}</p>}
       </div>
+      {note && <p role="status" className="text-xs text-sky-200 bg-sky-500/10 border border-sky-500/30 rounded-2xl p-3">{note}</p>}
 
       {allowCustom && (
         <Field label="Taux personnalisé (facultatif)" hint="Remplace le calcul automatique, par exemple pour un évènement.">

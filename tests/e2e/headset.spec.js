@@ -61,6 +61,13 @@ test('Écouteurs : un appui compte, même hors de l\'écran de chasse et en arri
   expect(await page.evaluate(() => [navigator.mediaSession.playbackState, navigator.mediaSession.metadata])).toEqual(['none', null]);
 });
 
+test('Écouteurs : l\'aide dit ce qu\'un appui compte, dans l\'unité de la méthode', async ({ page, seed }) => {
+  const { hunts: [hunt], ...rest } = huntSeed();
+  await seed({ hunts: [{ ...hunt, method: 'masuda', step: 5 }], ...rest });
+  await page.goto('/?tab=hunts');
+  await expect(page.getByText('un appui sur tes écouteurs Bluetooth')).toContainText('compte 5 œufs.');
+});
+
 test('Écouteurs : arrêt automatique quand le shiny est trouvé', async ({ page, seed }) => {
   await page.addInitScript(captureMediaHandlers);
   await seed(huntSeed());

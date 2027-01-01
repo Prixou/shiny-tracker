@@ -81,11 +81,11 @@ export default function ActiveHunt({ hunt, now, wakeLocked, onFound }) {
       <HuntCard hunt={hunt} elapsed={elapsed} wakeLocked={wakeLocked} onSettings={() => setSheet('edit')} />
       <IdleNotice hunt={hunt} />
 
-      <CountButton onCount={plus} onTakeBack={minus} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
-        {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">Phase {hunt.phases.length + 1}</span>}
+      <CountButton onCount={plus} onTakeBack={minus} hasNotice={!!hunt.idleMs} label={`Ajouter ${countOf(hunt.step, unit)}, compteur à ${count}`}>
+        {hunt.phases.length > 0 && <span className="text-xs font-black uppercase tracking-widest">{dynamic ? 'Chaîne n°' : 'Phase'} {hunt.phases.length + 1}</span>}
         {/* Un grand nombre s'écrit plus petit : il tient toujours dans le bouton, même avec un texte agrandi. */}
         <span key={bump} style={{ '--chars': count.length }}
-          className="text-[min(9rem,24vw,130vw/var(--chars))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
+          className="text-[min(9rem,24vw,11dvh,130vw/var(--chars))] leading-none font-black font-mono tabular-nums animate-bump">{count}</span>
         <span className="text-sm font-black uppercase tracking-wider">{dynamic ? method.chainName : unit} · toucher pour +{hunt.step}</span>
         {method.eggs && hunt.count >= EGGS_PER_BOX && <span className="text-xs font-bold">{boxesText(hunt.count)}</span>}
         {hunt.phases.length > 0 && <span className="text-xs font-bold">Total&nbsp;: {fmtNumber(total)}</span>}
