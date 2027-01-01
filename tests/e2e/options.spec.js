@@ -91,3 +91,14 @@ test('Plan Banque : « 1 Pokémon ajouté », au singulier, quand le groupe n\'e
   await plan.getByRole('button', { name: /Ajouter à ma liste/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '1 Pokémon ajouté à « Avant la Banque »' })).toBeVisible();
 });
+
+test('Plan Banque : sans jeu DS ou 3DS parmi ses jeux, « Bien plus faciles » est vide mais ne dit pas « bravo »', async ({ page, seed }) => {
+  await seed({ settings: { myGames: ['sv'] } });
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Banque : J-\d+/ }).click();
+  const plan = page.getByRole('dialog', { name: 'Plan Banque Pokémon' });
+  await plan.getByRole('tab', { name: 'Bien plus faciles (0)' }).click();
+  await expect(plan).toContainText('Aucun jeu DS ou 3DS parmi tes jeux');
+  await expect(plan).not.toContainText('bravo');
+});
