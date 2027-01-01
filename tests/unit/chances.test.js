@@ -31,6 +31,7 @@ describe('chance d\'apparition', () => {
     expect(row('16', 'frlg', 'Route 1', 'walk').when).toBe(''); // Roucool
     expect(row('19', 'gsc', 'Route 38', 'walk').when).toBe('la nuit'); // Rattata
     expect(row('193', 'gsc', 'Route 35', 'walk').when).toBe('apparition massive'); // Yanma
+    expect(row('83', 'gsc', 'Route 38', 'walk').when).toBe('sauf la nuit'); // Canarticho, même pendant une apparition massive
     expect(row('29', 'dpp', 'Route 201', 'walk').when).toBe('Poké Radar'); // Nidoran♀
     expect(row('311', 'hgss', 'Route 29', 'walk').when).toBe('Son Hoenn'); // Posipi
     expect(row('37', 'swsh', 'Plaine Verdoyante', 'overworld').when).toBe('plein soleil'); // Goupix

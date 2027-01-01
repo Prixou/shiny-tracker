@@ -10,6 +10,7 @@
 const DAY = 'time-day';
 const MORNING = 'time-morning';
 const NIGHT = 'time-night';
+const SWARM = 'swarm-yes';
 const NO_BLOCK = 'johto-safari-blocks-inactive';
 const GS = 'gold silver';
 const HGSS = 'heartgold soulsilver';
@@ -19,10 +20,12 @@ const SWSH = 'sword shield';
 const ARMOR = 'the-isle-of-armor-sword the-isle-of-armor-shield';
 const TUNDRA = 'the-crown-tundra-sword the-crown-tundra-shield';
 const FISHING = 'super-rod bubbling-spots';
+/** En apparition massive, un autre Pokémon prend la place la nuit ; la source l'oublie. */
+const atNight = key => [{ conditions: [SWARM, MORNING, DAY] }, { key, conditions: [SWARM, NIGHT] }];
 
 /**
- * Versions, zones, lignes visées, puis ce qui change (`null` : cette rencontre n'existe pas).
- * @type {Array<[string, string, Match, Partial<Row> | null]>}
+ * Versions, zones, lignes visées, puis ce qui change (`null` : cette rencontre n'existe pas ; une liste : la ligne se partage).
+ * @type {Array<[string, string, Match, Partial<Row> | Partial<Row>[] | null]>}
  */
 const FIXES = [
   // Un Pokémon noté à la place d'un autre.
@@ -34,6 +37,10 @@ const FIXES = [
   ['gold', 'kanto-route-4-area', { key: '19', when: NIGHT, chance: [30] }, { key: '21' }],
   ['silver', 'kanto-route-9-area', { key: '19', when: `${MORNING} ${DAY}`, level: 15 }, { key: '21' }],
   ['silver', 'johto-route-38-area johto-route-39-area', { key: '19', when: NIGHT }, { key: '52' }],
+  ['silver', 'johto-route-38-area', { key: '20', when: SWARM }, { key: '52' }],
+  ['silver', 'johto-route-38-area', { key: '83', when: SWARM }, atNight('52')],
+  ['gold', 'johto-route-38-area', { key: '83', when: SWARM }, atNight('19')],
+  [GS, 'johto-route-35-area', { key: '16', when: SWARM }, atNight('163')],
   ['crystal', 'johto-route-31-area', { key: '10', level: 5 }, { key: '69' }],
   ['crystal', 'johto-route-35-area', { key: '52' }, { key: '54' }],
   ['crystal', 'johto-route-37-area', { key: '163', when: MORNING }, { key: '165' }],
@@ -84,7 +91,7 @@ const FIXES = [
   ['ruby sapphire emerald firered leafgreen', 'hoenn-pokecenter-area kanto-pokecenter-area', { method: 'colosseum-bonus-disc-jpn' }, null], // don fait au Japon
   [SM, 'new-mauville-area', { method: '*' }, null], // à Hoenn
   ['firered leafgreen', [...'bcdefghi'].map(zone => `kanto-altering-cave-${zone}`).join(' '), {}, null], // jamais distribuées
-  [HGSS, 'vermilion-city-ss-anne-dock', { key: '129', method: 'good-rod super-rod', when: 'swarm-yes' }, null],
+  [HGSS, 'vermilion-city-ss-anne-dock', { key: '129', method: 'good-rod super-rod', when: SWARM }, null],
   [SM, 'alola-route-15-main', { key: '739', method: 'berry-trees' }, null],
   [ARMOR, 'honeycalm-sea-area', { key: '72' }, null], // pas d'herbe en pleine mer
   [ARMOR, 'brawlers-cave-area', { key: '54', method: 'overworld' }, null], // toujours le même temps dans une grotte
@@ -117,6 +124,6 @@ export function fixRows(rows) {
       const id = [row.area, row.edition, row.min, ...row.conditions].join();
       if (!twins.delete(id)) { twins.add(id); return [row]; }
     }
-    return fix.change ? [{ ...row, ...fix.change }] : [];
+    return [fix.change ?? []].flat().map(change => ({ ...row, ...change }));
   });
 }
