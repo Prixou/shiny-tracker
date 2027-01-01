@@ -1,7 +1,9 @@
 // Lieux de capture de PokéAPI : jeux Game Boy à 3DS, Let's Go et Épée / Bouclier (DLC compris), forme par forme.
 import { REGIONAL_FORMS } from '../../src/data/forms.js';
+import { chancesOf, hasTable } from './chances.mjs';
 import { apiPath, fr, getJson, nameIn, pool } from './net.mjs';
 import { placeName } from './placeNames.mjs';
+import { fixRows } from './pokeapi-fixes.mjs';
 
 // Version PokéAPI → jeu de l'application et rang de la version (ordre de `versions` dans data/games.js).
 const VERSIONS = {
@@ -15,19 +17,15 @@ const VERSIONS = {
   'the-crown-tundra-sword': ['swsh', 0], 'the-crown-tundra-shield': ['swsh', 1]
 };
 
-// Zones mal nommées à la source, par jeu.
-const AREA_FIXES = {
-  // Boréas (Noir) et Fulguris (Blanc) parcourent Unys ; la zone indiquée par PokéAPI est un lieu de Kalos.
-  'team-flare-secret-hq-area|bw': { place: 'Unys (errant)', method: 'roaming-grass' },
-  'unova-route-23-area|b2w2': { place: 'Route 23' }
-};
-// Rencontres rangées par erreur dans un autre jeu (New Lavandia est à Hoenn), ou jamais distribuées (Grotte Métamo de RFVF).
-const WRONG_ROWS = new Set(['sm|New Lavandia', ...[...'BCDEFGHI'].map(zone => `frlg|Grotte Métamo (${zone})`)]);
-
 // Alola : ces espèces n'y existent que dans leur forme régionale, parfois rangée à la source sous l'espèce de base.
 const ALOLA_GAMES = new Set(['sm', 'usum']);
 const ALOLA_KEYS = new Set(REGIONAL_FORMS.filter(f => f.region === 'alola').map(f => f.id));
 const keyIn = (key, game) => (ALOLA_GAMES.has(game) && ALOLA_KEYS.has(`${key}-alola`) ? `${key}-alola` : key);
+// L'heure y manque à la source : les premiers sortent le jour, les autres prennent leur place la nuit.
+const ALOLA_HOURS = {
+  ...Object.fromEntries(['165', '166', '734', '735', '751'].map(k => [k, 'time-day'])),
+  ...Object.fromEntries(['167', '168', '19-alola', '20-alola', '283'].map(k => [k, 'time-night']))
+};
 
 // Visiteurs du Poké Loisir : ni un cadeau ni une rencontre.
 const POKE_PELAGO = 'Poké Loisir';
@@ -63,20 +61,23 @@ export async function addPokeApiPlaces(places, list) {
     return [u, placeName(base || fr(l?.names, nameIn(l?.names, 'en') || a.name), sub)];
   }));
 
-  used.forEach((encounters, i) => {
-    for (const e of encounters) {
-      const place = nameByArea.get(e.location_area.url);
-      if (!place) continue;
-      for (const vd of e.version_details) {
-        const [game, version] = VERSIONS[vd.version.name] || [];
-        if (!game || WRONG_ROWS.has(`${game}|${place}`)) continue;
-        const fix = AREA_FIXES[`${e.location_area.name}|${game}`];
-        const key = keyIn(list[i].key, game);
-        for (const d of vd.encounter_details) {
-          const mode = modeOf(fix?.method || d.method.name, key, game, place);
-          places.add(key, game, fix?.place || place, mode, d.min_level, d.max_level, { chance: vd.max_chance, version });
-        }
-      }
-    }
-  });
+  const rows = fixRows(used.flatMap((encounters, i) => encounters.flatMap(e => e.version_details.flatMap(vd => {
+    const [game, version] = VERSIONS[vd.version.name] || [];
+    const place = nameByArea.get(e.location_area.url);
+    if (!game || !place) return [];
+    const key = keyIn(list[i].key, game);
+    return vd.encounter_details.map(d => ({
+      key, game, version, area: e.location_area.name, edition: vd.version.name, place, method: modeOf(d.method.name, key, game, place),
+      min: d.min_level, max: d.max_level, chance: d.chance,
+      conditions: [...d.condition_values.map(c => c.name), ...(ALOLA_GAMES.has(game) && ALOLA_HOURS[key] ? [ALOLA_HOURS[key]] : [])]
+    }));
+  }))));
+  const tableOf = r => `${r.area}|${r.edition}|${r.method}`;
+  const chances = new Map(); // table → chance de chaque Pokémon et son moment
+  for (const [table, slots] of Map.groupBy(rows, tableOf)) {
+    if (hasTable(slots[0].game, slots[0].method)) chances.set(table, chancesOf(slots));
+  }
+  for (const row of rows) {
+    places.add(row.key, row.game, row.place, row.method, row.min, row.max, { ...chances.get(tableOf(row))?.get(row.key), version: row.version });
+  }
 }

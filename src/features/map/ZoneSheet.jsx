@@ -5,10 +5,17 @@ import { useEncounters } from '../../state/encounters.js';
 import { useNav } from '../../state/nav.jsx';
 import { GAME_BY_ID } from '../../data/games.js';
 import { zonesOf, zoneProgress, isMissingHere, huntConfigIn, canHuntIn } from '../../domain/zones.js';
+import { fmtLevels } from '../../lib/format.js';
 import { RetryNotice, Sheet, Sprite } from '../../ui/index.js';
 
 // Ordre d'affichage : shiny manquants d'abord, puis déjà obtenus, puis ceux qui ne peuvent pas être shiny ici.
 const rank = (e, shinies, huntable) => (huntable && isMissingHere(e, shinies) ? 0 : shinies[e.p.key] ? 1 : 2);
+
+/** « Surf · Nv. 20–30 · 40 % (la nuit) · Épée » */
+const describe = e => [
+  ...e.methods, fmtLevels(e.minLevel, e.maxLevel),
+  e.chance > 0 && `${e.chance}\u00a0%${e.when && ` (${e.when})`}`, e.versions?.join(', ')
+].filter(Boolean).join(' · ');
 
 /** Pokémon d'une zone d'un jeu : shiny manquants en premier, fiche et chasse pré-réglée d'un geste. */
 export default function ZoneSheet({ gameId, zoneName, onClose }) {
@@ -39,15 +46,13 @@ export default function ZoneSheet({ gameId, zoneName, onClose }) {
                 <button onClick={() => openPokemon(e.p.key)} className="flex-1 min-w-0 flex items-center gap-3 min-h-14 text-left rounded-2xl active:bg-slate-800/60">
                   <Sprite pokemon={e.p} className={`w-12 h-12 shrink-0 ${caught || missing || !huntable ? '' : 'opacity-50 grayscale'}`} />
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
-                      <span className="truncate">{e.p.name}</span>
+                    <span className="flex items-center gap-1.5 text-sm font-bold leading-snug text-slate-100">
+                      <span>{e.p.name}</span>
                       {caught ? <Check className="w-4 h-4 shrink-0 text-emerald-400" aria-label="Déjà shiny" />
                         : missing ? <span className="w-2 h-2 shrink-0 rounded-full bg-amber-400" aria-label="Shiny manquant" />
                           : huntable ? <Lock className="w-3.5 h-3.5 shrink-0 text-rose-400" aria-label="Jamais shiny ici" /> : null}
                     </span>
-                    <span className="block text-[11px] text-slate-400 truncate">
-                      {e.methods.join(' · ')} · Nv. {e.minLevel === e.maxLevel ? e.minLevel : `${e.minLevel}–${e.maxLevel}`}{e.chance ? ` · ${e.chance}\u00a0%` : ''}{e.versions ? ` · ${e.versions.join(', ')}` : ''}
-                    </span>
+                    <span className="block text-[11px] leading-snug text-slate-400">{describe(e)}</span>
                   </span>
                 </button>
                 {missing && (

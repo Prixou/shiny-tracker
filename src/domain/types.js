@@ -131,9 +131,10 @@
  */
 
 /**
- * Un lieu où l'on rencontre un Pokémon : [jeu, lieu, mode, niveau min, niveau max, chance %, versions].
- * Le dernier élément est absent quand toutes les versions du jeu sont concernées (sinon : bits, dans l'ordre de `versions`).
- * @typedef {[number, number, number, number, number, number, number?]} PlaceRow
+ * Un lieu où l'on rencontre un Pokémon : [jeu, lieu, mode, niveau min, niveau max, chance %, versions, condition].
+ * `versions` est absent (ou 0) quand toutes les versions du jeu sont concernées (sinon : bits, dans l'ordre de `versions`),
+ * `condition` quand la chance est celle du cas ordinaire.
+ * @typedef {[number, number, number, number, number, number, number?, number?]} PlaceRow
  */
 
 /**
@@ -143,6 +144,7 @@
  * @property {string[]} games Identifiants de jeu.
  * @property {string[]} methods Modes de rencontre PokéAPI (« walk », « old-rod »…).
  * @property {string[]} locations
+ * @property {string[]} [conditions] Quand une chance est vraie : « la nuit », « apparition massive »…
  * @property {Record<string, PlaceRow[]>} encounters Par Pokémon (clé d'espèce ou de forme régionale).
  * @property {Record<string, number>} [svRaids] Raids Téracristal classiques d'ÉV : versions (bits) par Pokémon.
  * @property {number[]} [svEventOutbreaks] Espèces déjà vues en apparition massive évènementielle (ÉV).

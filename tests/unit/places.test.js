@@ -35,6 +35,24 @@ describe('lieux de rencontre', () => {
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
+  it('un seul nom français par lieu : ni identifiant, ni doublon à l\'orthographe près dans un jeu', () => {
+    const plain = name => name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b[dl]'|\b(?:d[eu]s?|l[ae]s?)\b|[^a-z0-9]/g, '');
+    const games = new Map();
+    for (const [g, loc] of Object.values(data.encounters).flat()) games.set(g, (games.get(g) || new Set()).add(data.locations[loc]));
+    for (const [g, names] of games) {
+      const seen = new Map();
+      for (const name of names) {
+        expect(name).not.toMatch(/^[a-z0-9]+(-[a-z0-9]+)+$/);
+        expect(seen.get(plain(name)), `${data.games[g]} : ${name}`).toBeUndefined();
+        seen.set(plain(name), name);
+        const [place, zone] = name.split(' · ').map(plain); // « Pré Floraville · Pré de Floraville »
+        expect(zone, name).not.toBe(place);
+      }
+    }
+    expect(at('412', 'dpp').map(x => x.name)).toContain('Pré Floraville');
+    expect(at('102', 'hgss').map(x => x.name)).toContain('Portail Safari');
+  });
+
   it('versions : seulement quand elles ne sont pas toutes concernées', () => {
     expect(versionNames('letsgo', 1)).toEqual(['Let\'s Go Pikachu']);
     expect(versionNames('letsgo', 3)).toBeNull();
@@ -71,9 +89,49 @@ describe('lieux de rencontre', () => {
 });
 
 describe('lieux faux à la source', () => {
+  it('disque bonus de Colosseum : distribution japonaise, pas un lieu du jeu', () => {
+    for (const game of ['rse', 'frlg']) expect(at('251', game), game).toEqual([]);
+    expect(at('25', 'frlg').map(x => x.name).sort()).toEqual(['Centrale', 'Forêt de Jade']);
+  });
+
   it('Grotte Métamo (RFVF) : seulement Nosferapti, les huit autres n\'ont jamais été distribués', () => {
     expect(data.locations.filter(name => name.startsWith('Grotte Métamo'))).toEqual(['Grotte Métamo']);
     expect(at('41', 'frlg').map(x => x.name)).toContain('Grotte Métamo');
     for (const key of ['179', '190', '204', '213', '216', '228', '234', '235']) expect(option(key, 'frlg', 'wild'), key).toBeUndefined();
+  });
+
+  /** Lieux d'un Pokémon dans un jeu, un mode précis au besoin. */
+  const names = (key, game, mode) => at(key, game).filter(x => !mode || x.mode === mode).map(x => x.name);
+
+  it('un Pokémon noté à la place d\'un autre : le vrai prend sa place', () => {
+    // HeartGold / SoulSilver : le Parc Safari a Gravalanch et Nidoran♂, pas Grolem.
+    expect(option('76', 'hgss', 'wild')).toBeUndefined();
+    expect(names('75', 'hgss')).toContain('Parc Safari - Rochers');
+    expect(names('17', 'hgss')).not.toContain('Parc Safari - Prairie');
+    expect(names('19', 'hgss')).toContain('Parc Safari - Prairie');
+    for (const key of ['29', '32']) expect(at(key, 'hgss').find(x => x.name === 'Parc Safari - Savane').chance, key).toBe(30);
+    // Or / Argent / Cristal
+    expect(names('198', 'gsc')).not.toContain('Route 18'); // Cornèbre
+    expect(names('52', 'gsc')).not.toContain('Route 35'); // Miaouss
+    expect(names('54', 'gsc', 'walk')).toContain('Route 35'); // Psykokwak
+    expect(names('27', 'gsc')).toEqual(expect.arrayContaining(['Route 3', 'Route 4'])); // Sabelette
+    // Bouclier : Nénupiot, et chaque singe dans sa version.
+    expect(names('271', 'swsh', 'walk')).not.toContain('Plaine Verdoyante');
+    expect(names('270', 'swsh', 'walk')).toContain('Plaine Verdoyante');
+    expect(at('765', 'swsh').find(x => x.name === 'Forêt Flexion').versions).toBe(2);
+    expect(at('766', 'swsh').find(x => x.name === 'Forêt Flexion').versions).toBe(1);
+  });
+
+  it('aucune table recopiée d\'une zone voisine', () => {
+    for (const key of ['37', '58', '106', '107', '202', '302', '303', '355', '449', '592', '686']) {
+      expect(names(key, 'swsh', 'overworld').concat(names(key, 'swsh', 'overworld-water')), key).not.toContain('Miroir du Géant');
+    }
+    expect(names('349', 'swsh', 'overworld-water')).not.toContain('Empreinte du Géant'); // Barpau : Cavernes Gronde-Mer
+    for (const game of ['sm', 'usum']) {
+      for (const key of ['359', '361', '735', '20-alola', '27-alola', '37-alola']) expect(names(key, game), key).not.toContain('Route 14');
+      expect(names('129', game)).not.toContain('Village Toko');
+    }
+    expect(names('739', 'sm')).toContain('Plage d\'Ula-Ula');
+    expect(names('739', 'sm')).not.toContain('Route 12');
   });
 });

@@ -19,6 +19,30 @@ test('Carte : zones d\'un jeu, shiny manquants et chasse pré-réglée', async (
   await expect(hunt.locator('select').first()).toHaveValue('frlg');
 });
 
+/** Textes coupés en bout de ligne. */
+const cut = lines => lines.evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent));
+
+test('Carte : noms, chance, condition et version entiers, à 360 px', async ({ page, seed }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await seed({ settings: { defaultGame: 'dpp' } });
+  await page.goto('/?tab=tools');
+  await page.getByRole('tab', { name: 'Carte' }).click();
+  await expect(page.getByText('Tunnel Ruinemaniac')).toBeVisible();
+  expect(await cut(page.getByRole('listitem').locator('span'))).toEqual([]);
+
+  for (const [game, name] of [['usum', 'Route 1'], ['sv', 'Désert Rôtissable']]) { // « Tauros de Paldea (Flamboyante) »
+    await page.getByRole('combobox', { name: 'Jeu' }).selectOption(game);
+    await page.getByLabel('Rechercher une zone').fill(name);
+    await page.getByRole('button', { name: new RegExp(`^${name} \\d+ ✨`) }).click();
+    const lines = page.getByRole('dialog', { name }).getByRole('listitem');
+    await expect(lines.first()).toBeVisible();
+    expect(await lines.count()).toBeGreaterThan(20);
+    expect(await cut(lines.locator('span'))).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+});
+
 test('Carte : filtre « Manquants » et retour à la liste', async ({ page }) => {
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name: 'Carte' }).click();
@@ -46,6 +70,19 @@ test('Fiche : un lieu de « Où le trouver » ouvre la zone', async ({ page }) =
   await page.goBack(); // le bouton retour ferme la zone, la fiche reste ouverte
   await expect(page.getByRole('dialog', { name: 'Route 1' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
+});
+
+test('Fiche : noms de jeu et de lieu entiers dans « Où le trouver », à 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  await page.getByLabel('Rechercher un Pokémon').fill('Hippopotas');
+  await page.getByRole('button', { name: /^Hippopotas, / }).first().click();
+  const places = page.getByRole('dialog').first().locator('section', { hasText: 'Où le trouver' });
+  await expect(places.getByText('Méga-Dimension')).toBeVisible();
+  expect(await cut(places.locator('button[aria-expanded] > span:first-child'))).toEqual([]);
+  await places.getByRole('button', { name: /Diamant \/ Perle/ }).click();
+  await expect(places.getByText('Tunnel Ruinemaniac')).toBeVisible();
+  expect(await cut(places.locator('li button span'))).toEqual([]);
 });
 
 test('Provisoire : rappel quand le Pokémon devient chassable, puis remplacement', async ({ page, seed }) => {

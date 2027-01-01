@@ -19,6 +19,7 @@ import { hasCharm, huntPrefs } from './settings.js';
  * @property {number} minLevel
  * @property {number} maxLevel
  * @property {number} chance Meilleure probabilité d'apparition connue (%), 0 si inconnue.
+ * @property {string} when Quand cette probabilité est vraie (« la nuit »…), vide si c'est le cas ordinaire.
  * @property {boolean} huntable Un shiny à soi y est possible (ni Shiny Lock, ni échange en jeu…).
  * @property {string[] | null} versions Versions concernées (null : toutes).
  */
@@ -63,19 +64,20 @@ export function zonesOf(data, gameId) {
   if (!byGame) cache.set(data, (byGame = new Map()));
   if (byGame.has(gameId)) return byGame.get(gameId);
 
-  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, shine: boolean, rows: Array<{ versions: number }> }>>} */
+  /** @type {Map<string, Map<string, { methods: Set<string>, minLevel: number, maxLevel: number, chance: number, when: string, shine: boolean, rows: Array<{ versions: number }> }>>} */
   const places = new Map();
   for (const [key, rows] of Object.entries(data.encounters)) {
-    for (const [g, loc, m, min, max, chance, versions] of rows) {
+    for (const [g, loc, m, min, max, chance, versions, condition] of rows) {
       if (data.games[g] !== gameId) continue;
       const name = data.locations[loc];
       if (!places.has(name)) places.set(name, new Map());
       const zone = places.get(name);
-      const e = zone.get(key) || { methods: new Set(), minLevel: min, maxLevel: max, chance: 0, shine: false, rows: [] };
+      const e = zone.get(key) || { methods: new Set(), minLevel: min, maxLevel: max, chance: 0, when: '', shine: false, rows: [] };
       e.methods.add(encounterMethodName(data.methods[m]));
       e.minLevel = Math.min(e.minLevel, min);
       e.maxLevel = Math.max(e.maxLevel, max);
-      e.chance = Math.max(e.chance, chance || 0);
+      const when = data.conditions?.[condition] || '';
+      if (chance > e.chance || (chance === e.chance && !when)) Object.assign(e, { chance, when });
       e.shine ||= canShine(gameId, data.methods[m], key);
       e.rows.push({ versions: versions || 0 });
       zone.set(key, e);

@@ -5,6 +5,7 @@ import { replaceableProvisionals, hasOwnCopy } from '../../src/domain/provisiona
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
 import { getPokemon } from '../../src/data/pokedex.js';
+import { fmtLevels } from '../../src/lib/format.js';
 
 let data;
 beforeAll(async () => { data = await loadEncounters(); });
@@ -35,6 +36,17 @@ describe('explorateur par zones', () => {
     expect(pidgey.minLevel).toBeLessThanOrEqual(pidgey.maxLevel);
     const ids = route1.encounters.map(e => e.p.id);
     expect(ids).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it('la meilleure chance de la zone garde sa condition', () => {
+    const at = (game, name, key) => zone(game, name).encounters.find(e => e.p.key === key);
+    expect(at('hgss', 'Route 30', '129')).toMatchObject({ chance: 85, when: '' }); // Magicarpe, à la Canne
+    expect(at('gsc', 'Route 38', '19')).toMatchObject({ chance: 40, when: 'la nuit' }); // Rattata
+  });
+
+  it('niveaux d\'une rencontre : jamais coupés en fin de ligne', () => {
+    expect(fmtLevels(5, 5)).toBe('Nv.\u00a05');
+    expect(fmtLevels(2, 4)).toBe('Nv.\u00a02–\u20604');
   });
 
   it('affiche la forme régionale dans les jeux qui la remplacent', () => {

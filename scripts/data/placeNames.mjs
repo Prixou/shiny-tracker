@@ -22,6 +22,8 @@ const FIXED = {
   'Sillonnant Johto': 'Johto (errant)',
   'Sillonnant Sinnoh': 'Sinnoh (errant)',
   'Mont Argenté · Mon Argenté (sommet)': 'Mont Argenté (sommet)',
+  'Pré Floraville · Pré de Floraville': 'Pré Floraville',
+  'Portail Safari · Porte du Parc Safari': 'Portail Safari',
   'Tunnel Runiem. · Tunnel Ruinemaniac (+ de 26 Zarbi différents attrapés)': 'Tunnel Ruinemaniac (plus de 26 Zarbi différents capturés)',
   'Ile Nouvellelune': 'Île Nouvellune',
   'Chemin Enfoui (entrée des égoûts de Volucité)': 'Chemin Enfoui (entrée des Égouts de Volucité)',

@@ -14,6 +14,7 @@ import { VARIANT_PLACES } from '../data/variantPlaces.js';
  * @property {number} min
  * @property {number} max
  * @property {number} chance Probabilité d'apparition (%), 0 si inconnue.
+ * @property {string} when Quand cette probabilité est vraie (« la nuit »…), vide si c'est le cas ordinaire.
  * @property {number} versions Versions concernées (bits, dans l'ordre de `versions`), 0 : toutes.
  */
 
@@ -54,8 +55,10 @@ export function placesOf(data, p) {
   if (!cache.has(key)) {
     /** @type {Record<string, Place[]>} */
     const byGame = {};
-    for (const [g, loc, m, min, max, chance, versions] of data.encounters[key] || []) {
-      (byGame[data.games[g]] ||= []).push({ name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, versions: versions || 0 });
+    for (const [g, loc, m, min, max, chance, versions, when] of data.encounters[key] || []) {
+      (byGame[data.games[g]] ||= []).push({
+        name: data.locations[loc], mode: data.methods[m], min, max, chance: chance || 0, when: data.conditions?.[when] || '', versions: versions || 0
+      });
     }
     cache.set(key, byGame);
   }

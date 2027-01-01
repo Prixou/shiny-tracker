@@ -20,7 +20,7 @@ export const METHOD_NAMES = {
   'sky-ambush': 'Embuscade (ciel)', 'ground-ambush': 'Embuscade (sol)', 'ceiling-ambush': 'Embuscade (plafond)',
   'trash-can-ambush': 'Poubelle', 'rustling-bush-ambush': 'Buisson qui bouge', 'berry-trees': 'Arbre à baies',
   'feebas-tile-fishing': 'Pêche (Barpau)', 'poke-pelago': 'Poké Loisir (visiteur)', 'pokemon-ranger': 'Pokémon Ranger', 'pokemon-channel-pal': 'Pokémon Channel',
-  'colosseum-bonus-disc-jpn': 'Disque bonus de Colosseum (Japon)', 'colosseum-bonus-disc-us': 'Disque bonus de Colosseum (États-Unis)'
+  'colosseum-bonus-disc-us': 'Disque bonus de Colosseum (États-Unis)'
 };
 
 /**
@@ -37,7 +37,7 @@ export const RESET_MODES = new Set(['static', 'only-one', 'pokeflute', 'roaming-
 export const GIFT_MODES = new Set(['gift', 'gift-egg', 'fossil']);
 /** Jamais un shiny à soi : Pokémon d'un autre Dresseur (échange), visiteurs, Trouées Cachées, autres appareils. */
 export const NO_SHINY_MODES = new Set(['npc-trade', 'poke-pelago', 'hidden-grotto', 'pokemon-ranger', 'pokemon-channel-pal',
-  'colosseum-bonus-disc-jpn', 'colosseum-bonus-disc-us']);
+  'colosseum-bonus-disc-us']);
 // Rencontres qui ont leur propre méthode (raids, expéditions, alliés appelés à l'aide).
 const OWN_METHOD_MODES = new Set(['max-raid', 'dynamax-adventure', 'sos-ally']);
 /** Rencontre sauvage ordinaire ? */
