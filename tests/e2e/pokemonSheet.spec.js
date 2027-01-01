@@ -95,6 +95,16 @@ test('Fiche : corriger le jeu et la méthode recalcule le taux et la chance ; un
   await expect.poll(async () => (await saved(page, 'q1')).odds).toBe(1639);
 });
 
+test('Fiche : « Disponible dans » explique les jeux barrés, seulement quand il y en a', async ({ page }) => {
+  const mew = await openSheet(page, 'Mew');
+  const legend = sheet => sheet.getByText('Barré : Shiny Lock probable');
+  await expect(legend(mew)).toBeVisible();
+  await expect(mew.getByLabel('Shiny Lock probable').first()).toBeVisible();
+  const bulbasaur = await openSheet(page, 'Bulbizarre');
+  await expect(bulbasaur.getByRole('heading', { name: 'Disponible dans' })).toBeVisible();
+  await expect(legend(bulbasaur)).toHaveCount(0);
+});
+
 test('Fiche : « Date inconnue » se défait d\'un second appui', async ({ page, seed }) => {
   await page.clock.setFixedTime(TODAY);
   await seed({ catches: [quick('7')] });
@@ -139,14 +149,4 @@ test('Fiche : les Balls de Hisui sont proposées pour Légendes Arceus, pas pour
   await expect(ball('Plume Ball')).toHaveAttribute('aria-pressed', 'true');
   await ball('Luxe Ball').click();
   await expect(ball('Plume Ball')).toHaveCount(0);
-});
-
-test('Fiche : « Disponible dans » explique les jeux barrés, seulement quand il y en a', async ({ page }) => {
-  const mew = await openSheet(page, 'Mew');
-  const legend = sheet => sheet.getByText('Barré : Shiny Lock probable');
-  await expect(legend(mew)).toBeVisible();
-  await expect(mew.getByLabel('Shiny Lock probable').first()).toBeVisible();
-  const bulbasaur = await openSheet(page, 'Bulbizarre');
-  await expect(bulbasaur.getByRole('heading', { name: 'Disponible dans' })).toBeVisible();
-  await expect(legend(bulbasaur)).toHaveCount(0);
 });

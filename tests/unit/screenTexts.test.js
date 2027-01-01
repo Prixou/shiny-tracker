@@ -56,7 +56,7 @@ describe('textes des écrans', () => {
     const code = source(file);
     if (!ELSEWHERE.some(path => path.test(file))) expect(texts(code, LOOSE), 'signe qui peut passer seul à la ligne').toEqual([]);
     expect(texts(code, POLITE), 'vouvoiement').toEqual([]);
-    if (!file.startsWith('src/services/ai/')) expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
     expect(code.match(/\b(text|fill|placeholder)-slate-[56]00\b/g), 'gris trop foncé sur fond sombre').toBeNull();
+    if (!file.startsWith('src/services/ai/')) expect(texts(code, OTHER_WORDS), 'mot différent du reste de l\'app').toEqual([]);
   });
 });
