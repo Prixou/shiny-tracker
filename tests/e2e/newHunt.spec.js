@@ -1,4 +1,5 @@
 import { test, expect, TODAY } from './fixtures.js';
+import { cutTexts } from './measure.js';
 
 // « Nouvelle chasse » : meilleures options d'un appui, méthode toujours possible, retour au Pokémon précédent.
 
@@ -102,6 +103,30 @@ test('« Changer de Pokémon » puis Retour : le choix précédent est intact', 
   await expect(game(page)).toHaveValue('swsh');
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Le nom d\'une forme se lit en entier : « Tauros de Paldea (Aquatique) » ne se confond pas avec « (Flamboyante) »', async ({ page, seed }) => {
+  const hunt = (id, targetId) => ({ id, targetId, game: 'sv', method: 'sv_wild', opts: {}, charm: true, count: 12, step: 1, phases: [], elapsedMs: 0, startedAt: null, status: 'active', createdAt: 1, updatedAt: 1 });
+  const card = { type: 'hunt', key: '128-paldea-aqua', cfg: { game: 'sv', method: 'sv_wild', opts: {}, charm: true } };
+  await seed({
+    hunts: [hunt('h1', '128-paldea-combat'), hunt('h2', '128-paldea-blaze')],
+    ai: { provider: 'gemini', keys: { gemini: 'AIza-test' }, models: {}, webSearch: true },
+    'ai-chat': { native: [], items: [{ role: 'user', text: 'Une idée ?' }, { role: 'assistant', text: 'Celui-ci.', actions: [card] }] }
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/?tab=hunts');
+  const names = page.getByText(/^Tauros de Paldea \(/);
+  await expect(names).toHaveCount(3); // deux chasses en cours, et le titre de celle qui est affichée
+  expect(await cutTexts(names), 'chasses en cours').toEqual([]);
+  await page.getByRole('button', { name: 'Nouvelle', exact: true }).click();
+  await pick(page, 'Tauros de Paldea');
+  await expect(sheet(page).getByRole('button', { name: 'Lancer la chasse' })).toBeVisible();
+  expect(await cutTexts(sheet(page).getByText(/^Tauros de Paldea \(/)), 'Nouvelle chasse').toEqual([]);
+  await page.goto('/?tab=dex');
+  await page.getByRole('button', { name: 'Assistant de chasse' }).click();
+  const proposed = page.getByRole('dialog', { name: 'Assistant' }).getByText('Tauros de Paldea (Aquatique)');
+  await expect(proposed).toBeVisible();
+  expect(await cutTexts(proposed), 'carte « Chasser » de l\'assistant').toEqual([]);
 });
 
 /** Écrans qui préparent une chasse avec les réglages d'une option. */

@@ -85,7 +85,7 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
           <div className="flex items-center gap-3 p-3 rounded-3xl bg-gradient-to-r from-amber-500/10 to-slate-950 border border-amber-500/30">
             <Sprite pokemon={target} className="w-20 h-20" />
             <div className="flex-1 min-w-0">
-              <div className="text-lg font-black text-white truncate">{target.name}</div>
+              <div className="text-lg font-black text-white leading-tight break-words">{target.name}</div>
               <div className="flex flex-wrap gap-1 mt-1">{target.types.map(t => <TypeBadge key={t} type={t} small />)}</div>
             </div>
             <button onClick={() => setPicking(true)} className="icon-btn bg-slate-900 border border-slate-800" aria-label="Changer de Pokémon">
