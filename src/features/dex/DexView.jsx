@@ -10,6 +10,7 @@ import { feedback } from '../../lib/feedback.js';
 import { plural } from '../../lib/format.js';
 import { Segmented, EmptyState, RetryNotice, SearchField } from '../../ui/index.js';
 import { useRemoveCopies } from '../pokemon/useRemoveCopies.js';
+import DexGrid, { BLOCK, DENSITY_CLASSES } from './DexGrid.jsx';
 import PokemonCard from './PokemonCard.jsx';
 import FilterSheet from './FilterSheet.jsx';
 import SortSheet from './SortSheet.jsx';
@@ -18,12 +19,6 @@ import ProvisionalBanner from './ProvisionalBanner.jsx';
 import { filterChips } from './filterChips.jsx';
 import { useHuntFilter } from './useHuntFilter.js';
 import { useListTop } from './useListTop.js';
-
-const DENSITY_CLASSES = {
-  3: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7',
-  4: 'grid-cols-4 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-8',
-  5: 'grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10'
-};
 
 /** Onglet vide alors que rien n'est cherché ni filtré : comment le remplir. */
 const EMPTY_TABS = {
@@ -63,7 +58,7 @@ export default function DexView() {
   const caughtInResults = useMemo(() => results.reduce((n, p) => n + (shinies[p.key] ? 1 : 0), 0), [results, shinies]);
   // Nouvelle recherche ou nouveaux filtres : on repart du haut de la liste.
   const listKey = `${JSON.stringify(filters)}|${debouncedQuery}`;
-  const [limit, sentinel] = useProgressiveList({ resetKey: listKey });
+  const [limit, sentinel] = useProgressiveList({ page: BLOCK, resetKey: listKey });
   useListTop(listKey);
 
   const toggleCaught = useCallback(async p => {
@@ -84,6 +79,7 @@ export default function DexView() {
   const lockGame = singleGame(filters.game);
 
   const emptyTab = !debouncedQuery.trim() && !activeCount && EMPTY_TABS[filters.status];
+  const onlySearch = !activeCount && filters.status === DEFAULT_FILTERS.status;
 
   const activeChips = filterChips(filters, setFilters, lists);
 
@@ -148,12 +144,12 @@ export default function DexView() {
         <EmptyState icon={emptyTab.icon} title={emptyTab.title}>{emptyTab.text}</EmptyState>
       ) : results.length === 0 ? (
         <EmptyState icon={<Search className="w-7 h-7" />} title="Aucun Pokémon trouvé"
-          action={<button className="btn-secondary" onClick={() => { setQuery(''); setFilters(DEFAULT_FILTERS); }}>Réinitialiser les filtres</button>}>
-          Essaie un autre nom ou retire quelques filtres.
+          action={<button className="btn-secondary" onClick={() => { setQuery(''); if (!onlySearch) setFilters(DEFAULT_FILTERS); }}>{onlySearch ? 'Effacer la recherche' : 'Réinitialiser les filtres'}</button>}>
+          {onlySearch ? 'Essaie un autre nom ou un numéro.' : 'Essaie un autre nom ou retire quelques filtres.'}
         </EmptyState>
       ) : (
-        <div className={`grid ${DENSITY_CLASSES[density]} gap-2`}>
-          {results.slice(0, limit).map(p => (
+        <DexGrid items={results.slice(0, limit)} density={density}>
+          {p => (
             <PokemonCard
               key={p.key}
               p={p}
@@ -166,8 +162,8 @@ export default function DexView() {
               onOpen={openPokemon}
               onToggle={toggleCaught}
             />
-          ))}
-        </div>
+          )}
+        </DexGrid>
       )}
       {limit < results.length && <div ref={sentinel} className="h-20 flex items-center justify-center"><Sparkles className="w-5 h-5 text-slate-400 animate-pulse" /></div>}
 

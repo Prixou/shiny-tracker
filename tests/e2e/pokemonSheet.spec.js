@@ -1,4 +1,5 @@
 import { test, expect, sampleCatches, TODAY } from './fixtures.js';
+import { cutTexts } from './measure.js';
 
 const quick = (key, extra = {}) => ({ id: `q${key}`, key, ball: 'pokeball', count: 0, method: 'sv_wild', game: 'sv', date: '2026-10-01', timestamp: 1790848800000, odds: 4096, ...extra });
 const openSheet = async (page, name) => {
@@ -167,4 +168,12 @@ test('Fiche : une forme montre ses propres lieux, et prévient seulement quand o
   const other = await openSheet(page, 'Cheniti');
   await other.getByRole('button', { name: 'Cheniti Sable' }).click();
   await expect(page.getByRole('dialog', { name: 'Cheniti Sable' })).toContainText(warning);
+});
+
+test('Exemplaire au long surnom : son sexe, « Baron » et « Provisoire » se lisent quand même', async ({ page, seed }) => {
+  await seed({ catches: [quick('25', { nickname: 'Capitaine Crochet Magnif', gender: 'f', alpha: true, provisional: true })] });
+  const sheet = await openSheet(page, 'Pikachu');
+  const title = sheet.getByText('Capitaine Crochet Magnif ♀ · Baron');
+  await expect(title).toContainText('Provisoire');
+  expect(await cutTexts(title)).toEqual([]);
 });

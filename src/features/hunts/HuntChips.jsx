@@ -25,10 +25,10 @@ export default function HuntChips({ hunts, selectedId, onSelect, onNew }) {
             const selected = h.id === selectedId;
             return (
               <button key={h.id} ref={selected ? selectedRef : null} onClick={() => onSelect(h.id)} aria-pressed={selected}
-                className={`shrink-0 flex items-center gap-1.5 pl-1 pr-3 h-12 rounded-2xl border transition ${selected ? 'bg-amber-500/15 border-amber-500/60' : 'bg-slate-900 border-slate-800'}`}>
+                className={`shrink-0 flex items-center gap-1.5 pl-1 pr-3 min-h-12 rounded-2xl border transition ${selected ? 'bg-amber-500/15 border-amber-500/60' : 'bg-slate-900 border-slate-800'}`}>
                 <Sprite pokemon={p} className="w-10 h-10" alt="" />
                 <span className="text-left leading-tight">
-                  <span className={`block text-xs font-bold max-w-24 truncate ${selected ? 'text-amber-200' : 'text-slate-300'}`}>{p?.name}</span>
+                  <span className={`block text-xs font-bold max-w-28 ${selected ? 'text-amber-200' : 'text-slate-300'}`}>{p?.name}</span>
                   <span className="flex items-center gap-1 text-[11px] font-mono text-slate-400">
                     {h.startedAt && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-blink" role="img" aria-label="chrono en marche" />}
                     {fmtNumber(huntTotal(h))}

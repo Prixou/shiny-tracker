@@ -58,7 +58,15 @@ test('Pokédex entièrement défilé : les cartes hors de l\'écran ne ralentiss
   await page.goto('/');
   await scrollToEnd(page);
   const cards = page.getByRole('button', { name: /^(Marquer .+ capturé|Retirer .+)$/ });
-  expect(await cards.evaluateAll(list => [...new Set(list.map(b => getComputedStyle(b.parentElement).contentVisibility))])).toEqual(['auto']);
+  // Seules les cartes proches de l'écran sont calculées, et le navigateur surveille des blocs :
+  // carte par carte, c'est le défilement qui demandait deux fois plus de calcul.
+  const work = () => page.evaluate(() => {
+    const cards = [...document.querySelectorAll('main button[aria-label^="Marquer "], main button[aria-label^="Retirer "]')];
+    const watched = [...document.querySelectorAll('main *')].filter(e => getComputedStyle(e).contentVisibility === 'auto');
+    return { drawn: cards.filter(b => b.checkVisibility({ contentVisibilityAuto: true })).length, watched: watched.length };
+  });
+  await expect.poll(async () => (await work()).drawn).toBeLessThan(240);
+  expect((await work()).watched).toBeLessThan(40);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
   /** Première carte entière sous l'en-tête, et sa hauteur à l'écran. */
   const shown = () => cards.evaluateAll(list => {
@@ -73,4 +81,29 @@ test('Pokédex entièrement défilé : les cartes hors de l\'écran ne ralentiss
   await expect(page.getByRole('heading', { name: 'Chasses', exact: true })).toBeAttached();
   await tab('Pokédex').click();
   expect(await shown()).toBe(before);
+});
+
+test('Pokédex : des rangées pleines dans les trois tailles de grille, et aucune carte vide en chemin', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.getByRole('button', { name: /^(Marquer .+ capturé|Retirer .+)$/ });
+  await scrollToEnd(page);
+  for (const [size, columns] of [['Grande', 3], ['Moyenne', 4], ['Compacte', 5]]) {
+    await page.getByRole('button', { name: 'Tri et affichage' }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: size }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const rows = await cards.evaluateAll(list => {
+      const count = {};
+      for (const b of list) { const top = Math.round(b.getBoundingClientRect().top + window.scrollY); count[top] = (count[top] || 0) + 1; }
+      return Object.values(count);
+    });
+    expect([...new Set(rows.slice(0, -1))], size).toEqual([columns]);
+    for (const part of [0.2, 0.7, 0.4]) {
+      await page.evaluate(p => window.scrollTo(0, document.documentElement.scrollHeight * p), part);
+      await expect.poll(() => cards.evaluateAll(list => list.filter(b => {
+        const r = b.getBoundingClientRect();
+        return r.bottom > 0 && r.top < innerHeight && !b.checkVisibility({ contentVisibilityAuto: true });
+      }).length), `${size} à ${part}`).toBe(0);
+    }
+  }
 });

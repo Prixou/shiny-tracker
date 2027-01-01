@@ -80,7 +80,10 @@ test('Le nom d\'une forme se lit en entier : « Méga-Dracaufeu X » ne se confo
   await seed({ catches: sampleCatches([{ key: 'v-urshifu-rapid-strike-gmax' }]), settings: { showVariants: true } });
   await page.goto('/');
   const cards = page.getByRole('button', { name: /, (non )?capturé/ });
-  await expect(cards.nth(71)).toBeAttached();
+  // Deux blocs de cartes : le second s'ajoute en défilant.
+  await expect(cards.first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(cards.nth(119)).toBeAttached();
   for (const width of [412, 360]) {
     await page.setViewportSize({ width, height: 915 });
     expect(await cutTexts(cards.locator('span')), `cartes, ${width} px`).toEqual([]);

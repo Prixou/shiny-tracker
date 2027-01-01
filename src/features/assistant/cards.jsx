@@ -28,7 +28,7 @@ export function HuntCard({ action }) {
       <div className="flex items-center gap-3">
         <Sprite pokemon={p} className="w-12 h-12 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-black text-white break-words">{p.name}</div>
+          <div className="text-sm font-black text-white leading-snug break-words">{p.name}</div>
           <div className="text-xs text-slate-400">{game?.icon} {game?.short} · {describeOption({ label: way, cfg })}</div>
           {versions && <div className="text-xs font-bold text-amber-300">{versions.join(' / ')} seulement</div>}
         </div>

@@ -34,6 +34,18 @@ test('Fiche Pokémon : meilleures options et chasse pré-réglée', async ({ pag
   await expect(hunt.locator('select').first()).toHaveValue('xy');
 });
 
+test('Recherche sans résultat et sans filtre : on propose de l\'effacer, et l\'ordre choisi reste', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tri et affichage' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Nom \(/ }).click();
+  await expect(page.getByRole('button', { name: /^Abo, / })).toBeVisible();
+  await page.getByLabel('Rechercher un Pokémon').fill('zzzz');
+  await expect(page.getByRole('heading', { name: 'Aucun Pokémon trouvé' })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('filtres');
+  await page.getByRole('button', { name: 'Effacer la recherche' }).click();
+  await expect(page.getByRole('button', { name: /^Abo, / })).toBeVisible();
+});
+
 test('Onglets « Capturés », « Manquants » et « Objectifs » vides : le message dit quoi faire, sans parler de filtres', async ({ page, seed }) => {
   await page.goto('/');
   const tab = name => page.getByRole('tab', { name }).click();
