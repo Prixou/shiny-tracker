@@ -42,6 +42,9 @@ const FIXES = [
   ['silver', 'johto-route-38-area', { key: '83', when: SWARM }, atNight('52')],
   ['gold', 'johto-route-38-area', { key: '83', when: SWARM }, atNight('19')],
   [GS, 'johto-route-35-area', { key: '16', when: SWARM }, atNight('163')],
+  [GS, 'whirl-islands-b3f', { key: '116', method: 'surf', level: 15 }, { min: 20, max: 24 }],
+  [GS, 'whirl-islands-b3f', { key: '116', method: 'surf', level: 20 }, { key: '73' }],
+  [GS, 'whirl-islands-b3f', { key: '73', method: 'surf' }, { key: '117' }],
   ['crystal', 'johto-route-31-area', { key: '10', level: 5 }, { key: '69' }],
   ['crystal', 'johto-route-35-area', { key: '52' }, { key: '54' }],
   ['crystal', 'johto-route-37-area', { key: '163', when: MORNING }, { key: '165' }],
@@ -92,6 +95,7 @@ const FIXES = [
   [TUNDRA, 'giants-foot-area', { method: 'overworld-water' }, null],
 
   // Rencontre qui n'existe pas dans ce jeu.
+  ['emerald', 'cave-of-origin-b1f cave-of-origin-b2f cave-of-origin-b3f', {}, null], // étages absents d'Émeraude
   ['ruby sapphire emerald firered leafgreen', 'hoenn-pokecenter-area kanto-pokecenter-area', { method: 'colosseum-bonus-disc-jpn' }, null], // don fait au Japon
   [SM, 'new-mauville-area', { method: '*' }, null], // à Hoenn
   ['firered leafgreen', [...'bcdefghi'].map(zone => `kanto-altering-cave-${zone}`).join(' '), {}, null], // jamais distribuées

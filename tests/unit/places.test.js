@@ -133,6 +133,7 @@ describe('lieux faux à la source', () => {
     expect(names('52', 'gsc')).not.toContain('Route 35'); // Miaouss
     expect(names('54', 'gsc', 'walk')).toContain('Route 35'); // Psykokwak
     expect(names('27', 'gsc')).toEqual(expect.arrayContaining(['Route 3', 'Route 4'])); // Sabelette
+    expect(at('117', 'gsc').find(x => x.name === 'Tourb\'Îles (3e s-sol)' && x.mode === 'surf').versions).toBe(0); // Hypocéan, aussi en Or et Argent
     // Bouclier : Nénupiot, et chaque singe dans sa version.
     expect(names('271', 'swsh', 'walk')).not.toContain('Plaine Verdoyante');
     expect(names('270', 'swsh', 'walk')).toContain('Plaine Verdoyante');
@@ -151,5 +152,14 @@ describe('lieux faux à la source', () => {
     }
     expect(names('739', 'sm')).toContain('Plage d\'Ula-Ula');
     expect(names('739', 'sm')).not.toContain('Route 12');
+  });
+
+  it('Émeraude : pas de sous-sols à la Grotte Origine, seulement dans Rubis et Saphir', () => {
+    const versions = (key, place) => versionNames('rse', at(key, 'rse').find(x => x.name === `Grotte Origine (${place})`).versions);
+    for (const place of ['1er s-sol', '2e s-sol', '3e s-sol']) {
+      expect(versions('41', place), place).toEqual(['Rubis', 'Saphir']); // Nosferapti
+      expect(versions('302', place), place).toEqual(['Saphir']); // Ténéfix
+    }
+    expect(versions('302', 'RdC')).toEqual(['Saphir', 'Émeraude']);
   });
 });

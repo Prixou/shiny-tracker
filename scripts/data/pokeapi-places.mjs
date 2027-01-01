@@ -1,5 +1,6 @@
 // Lieux de capture de PokéAPI : jeux Game Boy à 3DS, Let's Go et Épée / Bouclier (DLC compris), forme par forme.
 import { REGIONAL_FORMS } from '../../src/data/forms.js';
+import { radarPlaces } from '../../src/domain/options/radar.js';
 import { chancesOf, hasTable } from './chances.mjs';
 import { apiPath, fr, getJson, nameIn, pool } from './net.mjs';
 import { placeName } from './placeNames.mjs';
@@ -41,6 +42,9 @@ const modeOf = (method, key, game, place) => {
 // ombre dans le ciel ou sous l'eau). Une embuscade a un petit écart de niveaux, la pêche commence toujours au niveau 10.
 const withAmbush = row => (ALOLA_GAMES.has(row.game) && row.method === 'bubbling-spots' && row.max - row.min < 5 ? { ...row, method: 'ambush' } : row);
 
+// La source donne aussi une table du Poké Radar aux grottes et aux tours, où il ne marche pas.
+const radarWorks = row => !row.conditions.includes('radar-on') || radarPlaces(row.game, [{ name: row.place, mode: row.method }]).length > 0;
+
 /**
  * @param {ReturnType<import('./places.mjs').createPlaces>} places
  * @param {Array<{ key: string, pokeId: number }>} list Espèces et formes régionales.
@@ -75,7 +79,7 @@ export async function addPokeApiPlaces(places, list) {
       min: d.min_level, max: d.max_level, chance: d.chance,
       conditions: [...d.condition_values.map(c => c.name), ...(ALOLA_GAMES.has(game) && ALOLA_HOURS[key] ? [ALOLA_HOURS[key]] : [])]
     }));
-  })))).map(withAmbush);
+  })))).map(withAmbush).filter(radarWorks);
   const tableOf = r => `${r.area}|${r.edition}|${r.method}`;
   const chances = new Map(); // table → chance de chaque Pokémon et son moment
   for (const [table, slots] of Map.groupBy(rows, tableOf)) {
