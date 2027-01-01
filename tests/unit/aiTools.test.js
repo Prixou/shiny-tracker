@@ -397,6 +397,16 @@ describe('outils de l\'assistant', () => {
     expect(actions[0]).toMatchObject({ name: 'Préférés', emoji: expected });
   });
 
+  it('textes trop longs : coupés, jamais au milieu d\'un emoji (la synchro refuserait la fiche)', async () => {
+    const long = `${'a'.repeat(39)}🔥🔥`;
+    const list = await call('proposer_action', { action: 'creer_liste', liste: long, pokemon: ['Évoli'], resume: 'mot '.repeat(1250) });
+    expect(list.actions[0]).toMatchObject({ name: 'a'.repeat(39) });
+    expect(list.actions[0].label.length).toBeLessThanOrEqual(200);
+    expect((await call('proposer_capture', { pokemon: 'Évoli', surnom: long })).actions[0].extra.nickname).toBe('a'.repeat(39));
+    const hunt = await call('proposer_chasse', { pokemon: 'Évoli', jeu: 'sv', resume: `${'a'.repeat(199)}🔥` });
+    expect(hunt.actions[0].label).toBe('a'.repeat(199));
+  });
+
   describe('ce_soir', () => {
     const time = minutes => formatDuration(minutes * 60000, { short: true });
 

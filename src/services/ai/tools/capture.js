@@ -15,6 +15,7 @@ import { loadEncounters } from '../../encounters.js';
 import { resolveWithSex, splitSex } from './lookup.js';
 import { resolveMethodOptions } from './methodOptions.js';
 import { resolveBall, resolveGame, resolveMethod } from './resolve.js';
+import { clip } from './validate.js';
 
 /** Impossible ainsi dans ce jeu, même en faisant évoluer ensuite une de ses pré-évolutions ? */
 const cannotHunt = (p, cfg, data) => [p, ...ancestorsOf(p)].every(q => canHuntWith(q, cfg, data) === false);
@@ -83,7 +84,7 @@ export const proposerCapture = {
       ...readDate(args.date),
       ...(count ? { count } : {}),
       ...(args.ball ? { ball: resolveBall(args.ball, g).id } : {}),
-      ...(args.surnom?.trim() ? { nickname: args.surnom.trim().slice(0, 40) } : {})
+      ...(args.surnom?.trim() ? { nickname: clip(args.surnom.trim(), 40) } : {})
     };
 
     const hunts = s.hunts.filter(h => h.status === 'active' && h.targetId === p.key);

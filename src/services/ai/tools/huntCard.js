@@ -13,6 +13,7 @@ import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
 import { aboutForm, charmCounts, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
 import { methodsText, resolveGame, resolveMethod, resolveVersion } from './resolve.js';
+import { cardLabel } from './validate.js';
 
 /** @type {{ advised: HuntOption[], known: HuntOption[], elsewhere: HuntOption[] }} */
 const NO_OPTIONS = { advised: [], known: [], elsewhere: [] };
@@ -87,7 +88,7 @@ export const proposerChasse = {
     const from = preEvolution(option);
     const target = from || p;
     const versions = option?.versions || undefined;
-    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, versions, label: args.resume || null, confirmed });
+    onAction({ type: 'hunt', key: target.key, ...(from ? { evolveTo: species.key } : {}), cfg, versions, label: cardLabel(args.resume), confirmed });
     return {
       ok: true,
       carte: `Carte « Chasser ${target.name} en ${g.short} » affichée.`,

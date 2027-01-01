@@ -4,6 +4,7 @@
 import { normalize } from '../../../lib/text.js';
 import { resolveOne } from './lookup.js';
 import { pick } from './resolve.js';
+import { cardLabel, clip } from './validate.js';
 
 const MAX_POKEMON = 200;
 // Un emoji en entier : drapeau, ou symbole suivi de sa couleur ou d'autres symboles liés (❤️‍🔥, 👨‍👩‍👧). Coupé, il deviendrait
@@ -59,7 +60,7 @@ export const proposerAction = {
       }
       case 'creer_liste': {
         if (!listName) throw new Error('Indique le nom de la liste dans « liste ».');
-        const name = listName.slice(0, 40);
+        const name = clip(listName, 40);
         const twin = listNamed(name, s.lists);
         if (twin) throw new Error(`La liste « ${twin.name} » existe déjà : utilise ajouter_a_liste, ou un autre nom.`);
         action = { kind: 'creer_liste', keys, name, emoji: args.emoji?.match(EMOJI)?.[0] || '📌' };
@@ -85,7 +86,7 @@ export const proposerAction = {
       default:
         throw new Error('Action inconnue.');
     }
-    onAction({ type: 'change', ...action, label: args.resume || null });
+    onAction({ type: 'change', ...action, label: cardLabel(args.resume) });
     return {
       en_attente: true,
       nombre: keys.length,
