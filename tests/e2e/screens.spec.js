@@ -1,7 +1,7 @@
 import { test, expect, linked } from './fakeCloud.js';
 import { CLAUDE_KEY, fakeClaude } from './fakeClaude.js';
 import { sampleCatches, TODAY } from './fixtures.js';
-import { paleTexts, smallTargets, squashedIcons } from './measure.js';
+import { headingJumps, paleTexts, smallTargets, squashedIcons } from './measure.js';
 
 // Chaque écran, au pouce et en plein jour : zones à toucher d'au moins 44 px, contraste suffisant (et, comme partout,
 // ni erreur ni défilement horizontal). Un nouvel écran s'ajoute à la liste.
@@ -218,6 +218,7 @@ for (const [name, { tab = 'tools', tool, catches = collection.catches, ui, stora
     const small = async () => (await smallTargets(page)).filter(t => !/^\d\d × 1\d\d px : \p{L}+ \d{4}\s: \d+$/u.test(t));
     expect.soft(await small(), 'zones à toucher trop petites').toEqual([]);
     expect.soft(await paleTexts(page), 'textes trop pâles').toEqual([]);
+    expect.soft(await headingJumps(page), 'titres qui sautent un niveau').toEqual([]);
     expect.soft(await squashedIcons(page), 'icônes écrasées').toEqual([]);
     // Texte agrandi à 130 %, puis petit téléphone : tout se resserre.
     await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });

@@ -137,9 +137,9 @@ export default function JournalView() {
           <section key={g.key} className="space-y-2">
             {label && (
               <div className="flex items-center justify-between gap-2 pt-2">
-                <h3 className="label-caps flex-1 min-w-0 flex items-center justify-between gap-2">
+                <h2 className="label-caps flex-1 min-w-0 flex items-center justify-between gap-2">
                   <span className="truncate">{label}</span><span>{g.items.length}</span>
-                </h3>
+                </h2>
                 {sel.active && (
                   <button onClick={() => sel.setMany(ids, !all)} className="shrink-0 min-h-11 -my-2 px-3 text-xs font-bold text-amber-400"
                     aria-label={`${all ? 'Aucun, désélectionner' : 'Tout sélectionner'}\u00a0: ${label}`}>

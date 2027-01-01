@@ -76,7 +76,7 @@ test('Fiche d\'une forme ou d\'une femelle : sa propre illustration et sa propre
     // Son animation shiny est restée dans les couleurs normales : l'illustration, juste, reste affichée.
     ['Manglouton', 'other/official-artwork/shiny/734.png', 'other/official-artwork/shiny/734.png']
   ]) {
-    await page.getByRole('button', { name: `${name}, capturé` }).click();
+    await page.getByRole('button', { name: new RegExp(`^${name}, \\d+, capturé$`) }).click();
     const sheet = page.getByRole('dialog', { name });
     const img = sheet.getByRole('img', { name, exact: true }).first();
     await expect.poll(() => shown(img)).toBe(art);
@@ -96,7 +96,7 @@ test('Hors ligne : la fiche montre le petit sprite, puis l\'illustration au reto
   await page.getByRole('tab', { name: 'Capturés' }).click();
   await expect.poll(() => shown(page.getByRole('img', { name: 'Dracaufeu' }))).toBe('shiny/6.png');
   await expect(page.getByRole('img', { name: 'Luxe Ball' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Dracaufeu, capturé' }).click();
+  await page.getByRole('button', { name: 'Dracaufeu, 006, capturé' }).click();
   const art = page.getByRole('dialog', { name: 'Dracaufeu' }).getByRole('img', { name: 'Dracaufeu', exact: true }).first();
   await expect.poll(() => shown(art)).toBe('shiny/6.png');
 

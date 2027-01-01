@@ -69,7 +69,7 @@ export const Field = ({ label, children, hint, className = '', group = false }) 
 export const EmptyState = ({ icon, title, children, action }) => (
   <div className="flex flex-col items-center text-center py-14 px-6 gap-3">
     <div className="w-16 h-16 rounded-3xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">{icon}</div>
-    <h3 className="text-base font-black text-slate-200">{title}</h3>
+    <h2 className="text-base font-black text-slate-200">{title}</h2>
     {children && <p className="text-sm text-slate-400 max-w-xs">{children}</p>}
     {action}
   </div>

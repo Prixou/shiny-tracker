@@ -104,6 +104,21 @@ test('Le nom d\'une forme se lit en entier : « Méga-Dracaufeu X » ne se confo
   expect(await cutTexts(page.getByRole('button', { name: /Shifours/ }).getByText('Shifours')), 'Journal').toEqual([]);
 });
 
+test('Carte du Pokédex lue à voix haute : son nom contient tout ce qu\'elle affiche, numéro et exemplaires compris', async ({ page, seed }) => {
+  await seed({ catches: sampleCatches([{ key: '3' }, { key: '3' }, { key: 'v-venusaur-mega' }]), settings: { showVariants: true } });
+  await page.goto('/');
+  for (const name of ['Bulbizarre, 001, non capturé', 'Florizarre, 003, 2 exemplaires, capturé', 'Méga-Florizarre, 003, capturé']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  // « Toucher Florizarre 003 » à la commande vocale : les mots affichés se suivent, dans le même ordre, dans le nom.
+  const mismatch = () => page.getByRole('button', { name: /, (non )?capturé$/ }).evaluateAll(cards => {
+    const words = text => ` ${text.match(/[\p{L}\p{N}]+/gu).join(' ')} `;
+    return cards.filter(el => !words(el.getAttribute('aria-label')).includes(words(el.textContent))).map(el => `${el.getAttribute('aria-label')} ≠ ${el.textContent}`);
+  });
+  expect(await mismatch()).toEqual([]);
+  await page.getByLabel('Tri et affichage').click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Compacte' }).click();
+  expect(await mismatch(), 'affichage compact').toEqual([]);
+});
+
 test('Décocher demande confirmation dès qu\'un détail serait perdu', async ({ page, seed }) => {
   const quick = key => ({ id: `q${key}`, key, ball: 'pokeball', count: 0, method: 'sv_wild', game: 'sv', date: '', timestamp: 0, odds: 4096 });
   await seed({ catches: [{ ...quick('1'), nature: 'Timide' }, quick('4')] });

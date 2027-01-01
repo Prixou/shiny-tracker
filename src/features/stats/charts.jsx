@@ -15,7 +15,7 @@ export const Tile = ({ icon, label, value, sub }) => (
 
 export const Panel = ({ title, children }) => (
   <section className="card p-4 space-y-2.5">
-    <h3 className="label-caps">{title}</h3>
+    <h2 className="label-caps">{title}</h2>
     <div className="space-y-2">{children}</div>
   </section>
 );
@@ -50,7 +50,7 @@ export function MonthlyChart({ months }) {
   return (
     <section className="card p-4 space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="label-caps">Captures sur 12 mois</h3>
+        <h2 className="label-caps">Captures sur 12 mois</h2>
         <span className="text-xs text-slate-400 text-right">
           {shown ? <><strong className="text-slate-100 capitalize">{shown.label}</strong>&nbsp;: {shown.value} shiny</> : <>{total} au total</>}
         </span>
@@ -78,7 +78,7 @@ export function MonthlyChart({ months }) {
 export function Podium({ title, icon, items, onOpen }) {
   return (
     <section className="card p-4 space-y-2">
-      <h3 className="label-caps flex items-center gap-1.5">{icon}{title}</h3>
+      <h2 className="label-caps flex items-center gap-1.5">{icon}{title}</h2>
       {items.map(({ p, rec, ratio }) => (
         <button key={rec.id} onClick={() => onOpen(p.key)} className="w-full flex items-center gap-3 p-1.5 rounded-2xl active:bg-slate-800 text-left">
           <Sprite pokemon={p} className="w-11 h-11" />

@@ -138,11 +138,12 @@ function PokemonDetails({ p, titleRef, onClose }) {
               return (
                 <span key={g.id} title={locked ? 'Shiny Lock probable dans ce jeu' : g.name}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${locked ? 'bg-slate-950 border-rose-500/30 text-rose-300/80 line-through' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
-                  {g.icon} {g.short}{locked && <Lock className="w-3 h-3" />}
+                  {g.icon} {g.short}{locked && <Lock className="w-3 h-3" aria-label="Shiny Lock probable" />}
                 </span>
               );
             })}
           </div>
+          {available.some(g => isLockedIn(p, g.id)) && <p className="text-xs text-slate-400">Barré&nbsp;: Shiny Lock probable</p>}
         </section>
       )}
 

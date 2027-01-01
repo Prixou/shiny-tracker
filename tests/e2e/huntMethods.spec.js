@@ -19,7 +19,7 @@ test('Pokédex : choisir une méthode, voir tous ses Pokémon, tes shiny reconna
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect(counter(page)).toHaveText(new RegExp(`^1/${total} · `));
-  await expect(page.getByRole('button', { name: 'Magicarpe, capturé' })).toBeVisible(); // déjà obtenu : coché, en couleur
+  await expect(page.getByRole('button', { name: 'Magicarpe, 129, capturé' })).toBeVisible(); // déjà obtenu : coché, en couleur
   await expect(page.getByRole('button', { name: 'Retirer Magicarpe' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Pikachu, / })).toHaveCount(0); // ne se pêche pas
   await page.getByRole('tab', { name: 'Manquants' }).click();

@@ -86,6 +86,11 @@ export const cutNumbers = locator => locator.evaluate(root => {
   return found;
 });
 
+/** Titres qui sautent un niveau (h1 puis h3) : le lecteur d'écran, qui passe de titre en titre, croit en avoir manqué un. */
+export const headingJumps = page => page.evaluate(() => [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+  .filter(title => title.getClientRects().length).map(title => ({ level: Number(title.tagName[1]), text: title.textContent }))
+  .filter(({ level }, i, all) => level > (all[i - 1]?.level ?? 0) + 1).map(({ level, text }) => `h${level} : ${text}`));
+
 /** Textes dont une partie est cachée, en largeur ou en hauteur. */
 export const cutTexts = locator => locator.evaluateAll(els => els
   .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight).map(el => el.textContent));
