@@ -37,6 +37,10 @@ const modeOf = (method, key, game, place) => {
   return FOSSILS.has(key) && !(key === '142' && ALOLA_GAMES.has(game)) ? 'fossil' : method;
 };
 
+// Alola : la source range sous « bubbling-spots » la pêche dans les bulles et les embuscades (buisson ou terre qui bouge,
+// ombre dans le ciel ou sous l'eau). Une embuscade a un petit écart de niveaux, la pêche commence toujours au niveau 10.
+const withAmbush = row => (ALOLA_GAMES.has(row.game) && row.method === 'bubbling-spots' && row.max - row.min < 5 ? { ...row, method: 'ambush' } : row);
+
 /**
  * @param {ReturnType<import('./places.mjs').createPlaces>} places
  * @param {Array<{ key: string, pokeId: number }>} list Espèces et formes régionales.
@@ -71,7 +75,7 @@ export async function addPokeApiPlaces(places, list) {
       min: d.min_level, max: d.max_level, chance: d.chance,
       conditions: [...d.condition_values.map(c => c.name), ...(ALOLA_GAMES.has(game) && ALOLA_HOURS[key] ? [ALOLA_HOURS[key]] : [])]
     }));
-  }))));
+  })))).map(withAmbush);
   const tableOf = r => `${r.area}|${r.edition}|${r.method}`;
   const chances = new Map(); // table → chance de chaque Pokémon et son moment
   for (const [table, slots] of Map.groupBy(rows, tableOf)) {

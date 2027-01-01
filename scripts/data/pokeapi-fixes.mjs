@@ -1,7 +1,7 @@
 // Erreurs de PokéAPI, relevées en comparant ses tables à celles des jeux d'origine (projets pret) et de PKHeX.
 
 /**
- * @typedef {{ key: string, area: string, edition: string, place: string, method: string, min: number, chance: number, conditions: string[] }} Row
+ * @typedef {{ key: string, area: string, edition: string, place: string, method: string, min: number, max: number, chance: number, conditions: string[] }} Row
  *   Rencontre lue dans PokéAPI ; `edition` : sa version, au sens de PokéAPI.
  * @typedef {{ key?: string, method?: string, when?: string, level?: number, chance?: number[], twin?: boolean }} Match
  *   Lignes visées : hautes herbes par défaut, tous les modes avec « * ». `twin` : ligne en double dont seule la seconde est fausse.
@@ -16,6 +16,7 @@ const GS = 'gold silver';
 const HGSS = 'heartgold soulsilver';
 const SM = 'sun moon';
 const USUM = 'ultra-sun ultra-moon';
+const LETS_GO = 'lets-go-pikachu lets-go-eevee';
 const SWSH = 'sword shield';
 const ARMOR = 'the-isle-of-armor-sword the-isle-of-armor-shield';
 const TUNDRA = 'the-crown-tundra-sword the-crown-tundra-shield';
@@ -77,6 +78,9 @@ const FIXES = [
   [SWSH, 'galar-route-3-west', { method: 'overworld' }, { method: 'overworld-dirt' }],
   [SWSH, 'giants-mirror-main', { key: '420', method: 'overworld' }, { method: 'berry-trees' }],
   [SWSH, 'giants-mirror-main', { key: '820', method: 'overworld' }, { method: 'berry-trees' }],
+  // Niveau mal noté (Porygon offert, Électrode de la Centrale).
+  [LETS_GO, 'saffron-city-silph-co', { key: '137', method: 'gift' }, { min: 34, max: 34 }],
+  [LETS_GO, 'kanto-power-plant-area', { key: '101', method: 'static' }, { min: 42, max: 42 }],
 
   // Table recopiée d'une zone voisine (Village Toko, Route 14, Récif de Poni, mer de Mele-Mele, Bassin Désertique, Cavernes Gronde-Mer).
   [`${SM} ${USUM}`, 'alola-route-14-area', {}, null],

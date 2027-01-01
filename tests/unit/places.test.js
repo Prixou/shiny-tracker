@@ -35,6 +35,24 @@ describe('lieux de rencontre', () => {
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
+  it('Alola : une embuscade n\'est pas une pêche, et chacune a sa chance', () => {
+    const modes = (key, place) => at(key, 'usum').filter(x => x.name === place && !/^sos|^super-rod$/.test(x.mode)).map(x => [x.mode, x.chance]);
+    expect(modes('352', 'Tunnel Perce-Mont')).toEqual([['ambush', 100]]); // Kecleon
+    expect(modes('50-alola', 'Route 7')).toEqual([['ambush', 100]]); // Taupiqueur, dans la terre qui bouge
+    expect(modes('120', 'Route 7')).toEqual([['bubbling-spots', 35]]); // Stari, à la canne au même endroit
+    for (const key of ['21', '227', '296', '766']) expect(at(key, 'usum').filter(x => x.mode === 'bubbling-spots'), key).toEqual([]); // ni oiseaux ni Pokémon des bois
+    for (const key of ['118', '349', '746']) expect(at(key, 'sm').filter(x => x.mode === 'ambush'), key).toEqual([]);
+  });
+
+  it('Let\'s Go : le niveau des rencontres fixes et des cadeaux, comme dans les tables de PKHeX', () => {
+    const levels = { 1: 12, 4: 14, 7: 16, 101: 42, 106: 30, 107: 30, 131: 34, 137: 34, 138: 44, 140: 44, 142: 44, 143: 34, 144: 50, 145: 50, 146: 50, 150: 70 };
+    for (const [key, level] of Object.entries(levels)) {
+      const found = at(key, 'letsgo').filter(x => ['static', 'gift', 'fossil', 'pokeflute'].includes(x.mode)).map(x => [x.min, x.max]);
+      expect(found.length, key).toBeGreaterThan(0);
+      expect(found, key).toEqual(found.map(() => [level, level]));
+    }
+  });
+
   it('un seul nom français par lieu : ni identifiant, ni doublon à l\'orthographe près dans un jeu', () => {
     const plain = name => name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\b[dl]'|\b(?:d[eu]s?|l[ae]s?)\b|[^a-z0-9]/g, '');
     const games = new Map();
