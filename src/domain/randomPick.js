@@ -55,9 +55,11 @@ export function randomOptions(saved = {}) {
  */
 export function huntableKeys(index, game, hiddenMethods = []) {
   if (!index) return null;
+  // Masuda masquée : les mêmes œufs restent possibles sans elle, comme sur la fiche.
+  const hidden = hiddenMethods.includes('egg') ? hiddenMethods : hiddenMethods.filter(m => m !== 'masuda');
   const keys = new Set();
   for (const e of index.entries) {
-    if ((game && e.game !== game) || hiddenMethods.includes(e.method)) continue;
+    if ((game && e.game !== game) || hidden.includes(e.method)) continue;
     for (const key of e.keys) if (!needsLostItem(e.game, key)) keys.add(key);
   }
   return keys;
