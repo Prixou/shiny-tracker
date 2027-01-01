@@ -44,7 +44,7 @@ export function HuntCard({ action }) {
         <div className="flex gap-1.5 text-xs text-amber-300"><AlertTriangle className="w-4 h-4 shrink-0" /> <span className="min-w-0">Non confirmée par l'app&nbsp;: vérifie si {p.name} s'obtient bien ainsi.</span></div>
       )}
       <div className="flex flex-wrap gap-2 *:flex-1">
-        <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, cfg)}><Timer className="w-4 h-4" /> Chasser</button>
+        <button className="btn-primary min-h-11" onClick={() => openNewHunt(p.key, cfg, action.evolveTo)}><Timer className="w-4 h-4" /> Chasser</button>
         <button className="btn-secondary min-h-11" onClick={() => openPokemon(p.key)}><Info className="w-4 h-4" /> Fiche</button>
       </div>
     </div>

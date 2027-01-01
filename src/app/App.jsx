@@ -43,7 +43,7 @@ export default function App({ start }) {
     return {
       goTo,
       openPokemon: key => setPokemonKey(String(key)),
-      openNewHunt: (targetKey = null, preset = null) => setNewHunt({ targetKey, preset }),
+      openNewHunt: (targetKey = null, preset = null, wantedKey = null) => setNewHunt({ targetKey, preset, wantedKey }),
       openAssistant: () => show('assistant'),
       openBankPlan: () => show('bank'),
       openTonight: () => show('tonight')
@@ -93,7 +93,7 @@ export default function App({ start }) {
         <ErrorBoundary onClose={() => { setPokemonKey(null); setNewHunt(null); setImportCode(null); }}>
           <Suspense fallback={null}>{pokemonKey && <PokemonSheet pokemonKey={pokemonKey} onClose={() => setPokemonKey(null)} />}</Suspense>
           <Suspense fallback={null}>
-            {newHunt && <NewHuntSheet initialTarget={newHunt.targetKey} preset={newHunt.preset} onClose={() => setNewHunt(null)} />}
+            {newHunt && <NewHuntSheet initialTarget={newHunt.targetKey} preset={newHunt.preset} wantedKey={newHunt.wantedKey} onClose={() => setNewHunt(null)} />}
           </Suspense>
           <Suspense fallback={null}>{importCode && <ImportSheet code={importCode} onClose={() => setImportCode(null)} />}</Suspense>
         </ErrorBoundary>

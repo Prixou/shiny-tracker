@@ -4,7 +4,7 @@ import { oddsContext, isDynamic, oddsAt } from '../../data/odds.js';
 import { getPokemon } from '../../data/pokedex.js';
 import { huntChance, huntLeft, huntLuck, timedCount } from '../../domain/hunt.js';
 import { getLuckTier } from '../../domain/luck.js';
-import { shareNotes } from '../../domain/shares.js';
+import { huntNotes } from '../../domain/shares.js';
 import { fmtNumber, fmtOdds, fmtRatio, fmtPercent, formatDuration } from '../../lib/format.js';
 
 /** Sous le compteur : niveau de chance, progression vers le taux, chance cumulée, rythme et temps estimé. */
@@ -46,7 +46,7 @@ export default function HuntStats({ hunt, elapsed }) {
           <MiniStat icon={<Clock className="w-4 h-4" />} label="Temps estimé (90&nbsp;%)"
             value={rate && left ? formatDuration((left / rate) * 3600000, { short: true }) : '—'} />
         </div>
-        {shareNotes(getPokemon(hunt.targetId), hunt).map(note => <p key={note} className="text-xs text-slate-400">{note}</p>)}
+        {huntNotes(getPokemon(hunt.targetId), hunt).map(note => <p key={note} className="text-xs text-slate-400">{note}</p>)}
         {dynamic && (
           <p className="text-xs text-slate-400">
             Taux dynamique&nbsp;: {fmtOdds(oddsAt(hunt, 0))} au départ, {fmtOdds(oddsAt(hunt, method.chain))} à partir de {method.chain}. {method.note}

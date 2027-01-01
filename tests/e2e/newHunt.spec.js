@@ -110,6 +110,58 @@ test('Un shiny sur 100 seulement est le bon : dit sur la fiche, à la préparati
   await expect(page.locator('main').getByText(only)).toBeVisible();
 });
 
+test('Évolution à faire à un endroit précis : dite avant de chasser, même quand c\'est la pré-évolution qu\'on chasse', async ({ page, seed }) => {
+  await seed({ settings: { defaultGame: 'usum', myGames: ['usum'] } });
+  const where = sheet(page).getByText('Fais évoluer Pikachu dans l\'Ultra-Dimension : ailleurs dans ce jeu, il devient Raichu d\'Alola.');
+  await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
+  await pick(page, 'Raichu');
+  await expect(method(page)).toHaveValue('masuda');
+  await expect(where).toBeVisible();
+  // Par Pikachu : c'est toujours Raichu qu'on veut.
+  await options(page).filter({ hasText: 'Pikachu : Appels à l\'aide (chaîne 31+), puis évolution' }).click();
+  await expect(sheet(page).getByText('Pikachu', { exact: true })).toBeVisible();
+  await expect(method(page)).toHaveValue('sos');
+  await expect(where).toBeVisible();
+  // Pikachu choisi pour lui-même : rien à faire évoluer.
+  await sheet(page).getByRole('button', { name: 'Changer de Pokémon' }).click();
+  await pick(page, 'Pikachu');
+  await expect(method(page)).toHaveValue('sos');
+  await expect(where).toHaveCount(0);
+});
+
+/** Écrans qui font chasser Pikachu pour avoir Raichu. */
+const FOR_RAICHU = {
+  'sa fiche': async page => {
+    await page.goto('/');
+    await page.getByLabel('Rechercher un Pokémon').fill('Raichu');
+    await page.getByRole('button', { name: /^Raichu, / }).first().click();
+    await page.getByRole('dialog', { name: 'Raichu', exact: true }).getByRole('button', { name: 'Chasser Pikachu' }).click();
+  },
+  '« Que chasser ce soir ? »': async page => {
+    await page.goto('/?tab=hunts&ouvrir=ce-soir');
+    await page.getByRole('dialog').getByRole('button', { name: 'Chasser Pikachu pour avoir Raichu, objectif', exact: true }).click();
+  },
+  'l\'assistant': async page => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Assistant de chasse' }).click();
+    await page.getByRole('dialog', { name: 'Assistant' }).getByRole('button', { name: 'Chasser', exact: true }).click();
+  }
+};
+for (const [from, open] of Object.entries(FOR_RAICHU)) {
+  test(`Pikachu chassé pour avoir Raichu, depuis ${from} : l'endroit où le faire évoluer est dit`, async ({ page, seed }) => {
+    const card = { type: 'hunt', key: '25', evolveTo: '26', cfg: { game: 'usum', method: 'sos', opts: {}, charm: false } };
+    await seed({
+      wishlist: { 26: 1 }, settings: { defaultGame: 'usum', myGames: ['usum'] },
+      ai: { provider: 'gemini', keys: { gemini: 'AIza-test' }, models: {}, webSearch: true },
+      'ai-chat': { native: [], items: [{ role: 'user', text: 'Raichu ?' }, { role: 'assistant', text: 'Par Pikachu.', actions: [card] }] }
+    });
+    await page.clock.setFixedTime(TODAY);
+    await open(page);
+    await expect(sheet(page).getByText('Pikachu', { exact: true })).toBeVisible();
+    await expect(sheet(page).getByText('Fais évoluer Pikachu dans l\'Ultra-Dimension')).toBeVisible();
+  });
+}
+
 test('« Changer de Pokémon » puis Retour : le choix précédent est intact', async ({ page }) => {
   await page.goto('/?tab=hunts&ouvrir=nouvelle-chasse');
   await pick(page, 'Évoli');

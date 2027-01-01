@@ -41,7 +41,7 @@ function PriorityRow({ e, wish }) {
           </span>
         </button>
         <span className={`shrink-0 px-2 py-1 rounded-lg text-[11px] font-black ${Number.isFinite(e.gain) ? 'bg-sky-500/15 text-sky-300' : 'bg-amber-500/20 text-amber-300'}`}>{gainLabel(e)}</span>
-        <button onClick={() => openNewHunt(e.best.via || e.p.key, e.best.cfg)} className="icon-btn bg-slate-950 border border-slate-800" aria-label={`Chasser ${(target || e.p).name}`}>
+        <button onClick={() => openNewHunt(e.best.via || e.p.key, e.best.cfg, e.p.key)} className="icon-btn bg-slate-950 border border-slate-800" aria-label={`Chasser ${(target || e.p).name}`}>
           <Timer className="w-4 h-4" />
         </button>
       </div>

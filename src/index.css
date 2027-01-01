@@ -104,8 +104,9 @@ img { -webkit-user-drag: none; }
   select.input {
     @apply appearance-none pr-10 bg-no-repeat;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-position: right 0.9rem center;
-    background-size: 1.1rem;
+    /* La flèche grandit comme la marge qui lui est réservée (`pr-10`). */
+    background-position: right calc(var(--spacing) * 3.6) center;
+    background-size: calc(var(--spacing) * 4.4);
   }
   .chip {
     /* 44 px au moins, même là où un écran demande une puce plus basse ; un nom trop long est coupé au bord. */

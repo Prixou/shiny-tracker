@@ -28,8 +28,10 @@ export const EGGS_PER_BOX = 30;
  * Partage de l'écran entre le gros bouton et « Shiny trouvé ! ». `--room` : la place qui leur reste, sans les alertes (`--alerts`, App),
  * la rangée des chasses (`--chips`), la fiche (`--above`), la barre du bas ni le reste, de hauteur fixe (en-tête, espaces). `--row` : la
  * hauteur de « Shiny trouvé ! », un peu moindre quand le gros bouton manque de place. `--count` : ce qui revient au gros bouton.
+ * Sur un écran large, la barre du bas n'existe pas.
  */
 const SHARE = [
+  'md:[--nav-h:0px]',
   '[--room:calc(100dvh-var(--safe-top)-var(--safe-bottom)-var(--nav-h)-var(--alerts)-var(--chips)-var(--above)_-_--spacing(31))]',
   '[--row:clamp(--spacing(11),var(--room)-6.5rem,--spacing(16))]',
   '[--count:calc(var(--room)-var(--row))]'

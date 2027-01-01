@@ -308,6 +308,10 @@ test('Toutes les hauteurs d\'écran : la rangée du dessous ne mord jamais sur l
   await expect(page.getByRole('alert')).toContainText('Tes changements ne s\'enregistrent plus');
   await check('alerte');
   await chips(page).filter({ hasText: 'Griknot' }).click();
+  // Ordinateur : pas de barre du bas, sa place revient au compteur.
+  const wide = await layout(page, [1366, 768, 100]);
+  expect(768 - wide.buttonsEnd).toBeGreaterThanOrEqual(0);
+  expect(768 - wide.buttonsEnd).toBeLessThanOrEqual(24);
   const { buttonsEnd, bar } = await layout(page, [412, 915, 100]);
   expect(buttonsEnd).toBeLessThanOrEqual(bar);
 });

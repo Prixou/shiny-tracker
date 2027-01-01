@@ -46,6 +46,7 @@ test('Fiche au texte très agrandi : la croix ne couvre pas « Shiny », et aucu
       const box = await sheet.getByRole('button', { name, exact: true }).boundingBox();
       expect(box.x + box.width <= cross.x || box.y >= cross.y + cross.height, `${name}, ${size}`).toBe(true);
     }
+    await sheet.getByRole('button', { name: /^Méthode Masuda/ }).first().scrollIntoViewIfNeeded(); // seul ce qui se voit est mesuré
     expect(await overlappingTexts(sheet), size).toEqual([]);
   }
 });

@@ -19,13 +19,6 @@ import { fmtOdds } from '../../../lib/format.js';
 const NOTHING_HIDDEN = new Set();
 
 /**
- * Méga-Évolution et Gigamax : on chasse l'espèce, puis on la transforme.
- * @param {Pokemon} p
- * @returns {Pokemon}
- */
-export const huntedSpecies = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getPokemon(p.baseId) || p : p);
-
-/**
  * À savoir avant de chasser une variante : Méga et Gigamax passent par l'espèce, et l'app ne connaît pas les lieux de toutes les formes.
  * @param {Pokemon} p
  * @param {Pokemon} species
@@ -87,7 +80,8 @@ export function optionsIn(p, game, data, prefs) {
   const shown = ranked(prefs.hidden);
   /** @type {HuntOption[]} */
   const all = huntOptions(p, data, { ...prefs, hidden: NOTHING_HIDDEN }, { all: true });
-  const known = [...inGame(ranked(NOTHING_HIDDEN)), ...inGame(all).sort((a, b) => Number(!!a.aside) - Number(!!b.aside) || a.odds - b.odds)];
+  // D'abord celles que l'app conseille (à la place d'une méthode masquée, par exemple) : redemandée, une chasse conseillée est acceptée.
+  const known = [...inGame(shown), ...inGame(ranked(NOTHING_HIDDEN)), ...inGame(all).sort((a, b) => Number(!!a.aside) - Number(!!b.aside) || a.odds - b.odds)];
   return {
     advised: oncePerMethod([...inGame(shown), ...known.filter(o => !o.aside && !prefs.hidden.has(o.cfg.method))]),
     known,

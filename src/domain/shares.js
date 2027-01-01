@@ -1,11 +1,12 @@
-// Part des shiny qui conviennent, quand le genre, une évolution fixée d'avance ou une forme tirée au hasard en décide.
+// Ce qu'il faut savoir d'une chasse : part des shiny qui conviennent, quand le genre, une évolution fixée d'avance ou une forme tirée
+// au hasard en décide, et conditions de l'évolution.
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { femaleOdds, femaleShare } from '../data/females.js';
 import { drawOdds, formDraw } from '../data/formDraws.js';
 import { isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { frSpaces } from '../lib/format.js';
-import { eggOf, evolutionPath } from './family.js';
+import { eggOf, evolutionPath, huntedSpecies } from './family.js';
 
 /** Sept shiny sur huit : les espèces presque toutes femelles. */
 const MOSTLY_FEMALE = 8 / 7;
@@ -36,4 +37,22 @@ export function shareNotes(p, cfg) {
   return [
     ...((egg && evolutionPath(egg, p, cfg.game)?.rare) || []), ...(females > 1 ? [femaleOdds(females)] : []), ...(drawn > 1 ? [drawOdds(drawn)] : [])
   ].map(frSpaces);
+}
+
+/**
+ * Comment faire évoluer ce que donne la chasse (l'œuf, ou la pré-évolution chassée à la place de `wanted`), puis la part des shiny
+ * qui conviennent : une phrase par raison.
+ * @param {Pokemon | null | undefined} p Le Pokémon chassé.
+ * @param {{ game: string, method: string, opts?: Record<string, any> }} cfg
+ * @param {Pokemon | null} [wanted] Celui qu'on veut, quand on chasse sa pré-évolution.
+ * @returns {string[]}
+ */
+export function huntNotes(p, cfg, wanted) {
+  if (!p) return [];
+  const target = huntedSpecies(p);
+  const goal = wanted ? huntedSpecies(wanted) : target;
+  if (isLockedIn(goal, cfg.game)) return [];
+  const from = METHOD_BY_ID[cfg.method]?.eggs ? eggOf(goal, cfg.game) : target;
+  const steps = (from && evolutionPath(from, goal, cfg.game)?.notes) || [];
+  return [...new Set([...steps.map(frSpaces), ...shareNotes(goal, cfg)])];
 }

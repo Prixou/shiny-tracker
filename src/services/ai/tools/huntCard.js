@@ -8,13 +8,15 @@ import { isAvailableIn } from '../../../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../../../data/games.js';
 import { METHOD_BY_ID } from '../../../data/methods.js';
 import { oddsAt } from '../../../data/odds.js';
+import { huntedSpecies, whereItTransforms } from '../../../domain/family.js';
 import { canHuntWith, huntWarning, whyNoReset } from '../../../domain/newHunt.js';
 import { localForm } from '../../../domain/places.js';
 import { hasCharm, huntPrefs } from '../../../domain/settings.js';
+import { huntNotes } from '../../../domain/shares.js';
 import { capitalize, withPoint } from '../../../lib/format.js';
 import { loadEncounters } from '../../encounters.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, charmCounts, huntedSpecies, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, optionLabel, optionsIn, preEvolution, rateText, ratesOf } from './options.js';
 import { methodsText, resolveGame, resolveMethod, resolveVersion } from './resolve.js';
 import { cardLabel } from './validate.js';
 
@@ -71,7 +73,7 @@ export const proposerChasse = {
     const species = huntedSpecies(p);
     const { advised, known, elsewhere } = data ? optionsIn(species, g.id, data, prefs) : NO_OPTIONS;
 
-    const possible = advised.length ? advised : elsewhere;
+    const possible = [advised, elsewhere].map(list => whereItTransforms(p, list)).find(list => list.length) || [];
     const others = possible.length ? ` Possible : ${possible.slice(0, 6).map(optionText).join(' ; ')}.` : '';
     if (isLockedIn(species, g.id)) throw new Error(withPoint(`${p.name} est Shiny Lock dans ${g.short}`) + others);
     // Ce que l'app sait chasser y est forcément ; sinon, elle se fie aux Pokédex du jeu.
@@ -115,7 +117,8 @@ export const proposerChasse = {
       methode: shown.name,
       methode_id: cfg.method,
       reglages: option?.label,
-      remarque: option?.note || undefined,
+      // Méthode que l'app ne classe pas (œufs sans Masuda…) : les phrases de « Nouvelle chasse ».
+      remarque: (option ? option.note : huntNotes(species, cfg).join(' ')) || undefined,
       ...ratesOf(/** @type {HuntOption} */ ({ cfg, odds: oddsAt(cfg, shown.chain || 0) })),
       charme_chroma_compte: charmCounts(cfg),
       confirmee: confirmed,

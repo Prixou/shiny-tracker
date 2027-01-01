@@ -1,4 +1,4 @@
-// Lignées : pré-évolutions, œuf à faire éclore, évolution possible ou non dans un jeu.
+// Lignées : pré-évolutions, œuf à faire éclore, évolution possible ou non dans un jeu, espèce à chasser pour une transformation.
 /** @import { Pokemon } from '../data/pokedex.js' */
 import { SHINY_LOCKED_KEYS } from '../data/constants.js';
 import { evolutionNote, evolutionShare, evolvesAs, evolvesByTrade, evolvesIn, EVOLVING_FORM, wildEvolvesIn } from '../data/evolutions.js';
@@ -16,6 +16,22 @@ const MANAPHY = '490';
  * @returns {Pokemon[]}
  */
 export const otherForms = p => POKEDEX.filter(o => o.baseId === p.baseId && o.key !== p.key);
+
+/**
+ * Méga et Gigamax : on chasse l'espèce de base, puis on la transforme.
+ * @param {Pokemon} p
+ * @returns {Pokemon}
+ */
+export const huntedSpecies = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getPokemon(p.baseId) || p : p);
+
+/**
+ * Méga et Gigamax : parmi les options de l'espèce de base, celles des jeux où la transformation existe.
+ * @template {{ game: string }} T
+ * @param {Pokemon} p
+ * @param {T[]} options
+ * @returns {T[]}
+ */
+export const whereItTransforms = (p, options) => (huntedSpecies(p) === p ? options : options.filter(o => isAvailableIn(p, o.game)));
 
 /**
  * Forme que rien n'annonce avant l'évolution (motif de Prismillon, crème de Charmilly…) : elle vient de la pré-évolution de son espèce.

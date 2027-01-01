@@ -400,13 +400,29 @@ describe('outils de l\'assistant', () => {
     });
 
     it('les chasses qu\'un refus conseille sont toutes acceptées ensuite', async () => {
-      for (const [pokemon, jeu] of [['Rattata', 'usum'], ['Raichu', 'sm'], ['Lokhlass', 'pla'], ['Artikodin', 'sv'], ['Cosmog', 'sm'], ['Bargantua', 'pla'], ['Mewtwo', 'xy']]) {
-        const message = await call('proposer_chasse', { pokemon, jeu }).then(() => '', e => e.message);
+      const check = async (pokemon, jeu, s) => {
+        const message = await call('proposer_chasse', { pokemon, jeu }, s).then(() => '', e => e.message);
         const advised = [...(message.split(' Possible : ')[1] || '').matchAll(/(?:^| ; )(\w+) · (\w+) \(/g)];
         expect(message, `${pokemon} ${jeu}`).not.toBe('');
         expect(advised.length > 0, `${pokemon} ${jeu} : ${message}`).toBe(pokemon !== 'Cosmog');
-        for (const [, game, methode] of advised) expect((await call('proposer_chasse', { pokemon, jeu: game, methode })).actions, `${pokemon} ${game} ${methode}`).toHaveLength(1);
+        for (const [, game, methode] of advised) expect((await call('proposer_chasse', { pokemon, jeu: game, methode }, s)).actions, `${pokemon} ${game} ${methode}`).toHaveLength(1);
+      };
+      for (const [pokemon, jeu] of [['Rattata', 'usum'], ['Raichu', 'sm'], ['Lokhlass', 'pla'], ['Artikodin', 'sv'], ['Cosmog', 'sm'], ['Bargantua', 'pla'], ['Mewtwo', 'xy']]) await check(pokemon, jeu);
+      // Méga et Gigamax : jamais un jeu où la transformation n'existe pas.
+      for (const [pokemon, jeu] of [['Méga-Lucario', 'swsh'], ['Méga-Florizarre', 'sv'], ['Méga-Mewtwo X', 'xy'], ['Dracaufeu Gigamax', 'sv'], ['Pikachu Gigamax', 'za']]) await check(pokemon, jeu);
+      // Une méthode masquée laisse sa place à une autre, par la pré-évolution par exemple.
+      const noMasuda = store({ settings: { charm: true, myGames: [], charmGames: {}, hiddenMethods: ['masuda'] } });
+      for (const [pokemon, jeu] of [['Rafflesia', 'za'], ['Bargantua', 'pla']]) await check(pokemon, jeu, noMasuda);
+    });
+
+    it('œufs sans Masuda : dit aussi comment faire évoluer, et la part des œufs qui conviennent', async () => {
+      const remark = async (pokemon, jeu, methode = 'egg') => (await call('proposer_chasse', { pokemon, jeu, methode })).out.remarque;
+      for (const [pokemon, from] of [['Raichu', 'Pikachu'], ['Noadkoko', 'Noeunoeuf'], ['Ossatueur', 'Osselait']]) {
+        for (const methode of ['egg', 'masuda']) expect(await remark(pokemon, 'usum', methode), `${pokemon} ${methode}`).toContain(`Fais évoluer ${from} dans l'Ultra-Dimension`);
       }
+      expect(await remark('v-maushold-family-of-three', 'sv')).toMatch(/^Un Compagnol sur 100 seulement devient une Famille de Trois/);
+      expect(await remark('133-f', 'sv')).toBe('Un shiny sur 8 est une femelle.');
+      expect(await remark('Raichu', 'xy')).toBeUndefined();
     });
 
     it('nom de jeu qui finit par un point : un seul point', async () => {

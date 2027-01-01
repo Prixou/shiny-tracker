@@ -162,7 +162,7 @@ function PokemonDetails({ p, titleRef, onClose }) {
         </section>
       )}
 
-      <BestOptions pokemon={p} onHunt={(cfg, key) => { onClose(); openNewHunt(key, cfg); }}
+      <BestOptions pokemon={p} onHunt={(cfg, key) => { onClose(); openNewHunt(key, cfg, p.key); }}
         provisional={copies.length > 0 && copies.every(c => c.provisional)} />
 
       <EncountersSection pokemon={p} />

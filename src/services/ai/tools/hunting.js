@@ -9,8 +9,8 @@
 import { GAME_BY_ID } from '../../../data/games.js';
 import { gameMethods } from '../../../data/methods.js';
 import { charmAvailable, oddsAt } from '../../../data/odds.js';
-import { isAvailableIn } from '../../../data/pokedex.js';
 import { bestOptions } from '../../../domain/bestOptions.js';
+import { huntedSpecies, whereItTransforms } from '../../../domain/family.js';
 import { optionPlaces } from '../../../domain/options/places.js';
 import { bestOptionsPrefs, huntPrefs, myGamesSet } from '../../../domain/settings.js';
 import { BANK_DEADLINE_SHORT, EXCLUSIVE_NOTES, bankDaysLeft, bankOpen, bankSteps, homeTransfer } from '../../../domain/bank.js';
@@ -20,7 +20,7 @@ import { spreadSteps } from '../../../lib/steps.js';
 import { loadEncounters } from '../../encounters.js';
 import { clampInt } from './validate.js';
 import { resolveOne } from './lookup.js';
-import { aboutForm, charmCounts, huntedSpecies, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
+import { aboutForm, charmCounts, optionLabel, preEvolution, rateText, ratesOf } from './options.js';
 import { resolveGame } from './resolve.js';
 
 // Jeux, puis lieux de chaque jeu, détaillés au plus : la réponse dit toujours ce qu'elle laisse de côté.
@@ -81,10 +81,8 @@ export const meilleuresOptions = {
     const data = await loadEncounters();
     /** @type {{ main: HuntOption[], extra: HuntOption[], others: HuntOption[], sure?: HuntOption[] }} */
     const { main, extra, others: elsewhere, sure } = bestOptions(species, data, bestOptionsPrefs(s.settings));
-    // Méga-Évolution, Gigamax : seulement dans les jeux où la transformation existe.
-    const fits = o => species === p || isAvailableIn(p, o.game);
-    const mine = main.filter(fits);
-    const others = elsewhere.filter(fits);
+    const mine = whereItTransforms(p, main);
+    const others = whereItTransforms(p, elsewhere);
     const describe = o => describeOption(o, species, data);
     return {
       pokemon: p.name,

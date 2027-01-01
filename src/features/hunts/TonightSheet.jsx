@@ -68,7 +68,7 @@ export default function TonightSheet({ onClose }) {
         {!sessions && !data?.error && <div className="py-10 flex justify-center"><Sparkles className="w-7 h-7 text-amber-400 animate-spin" aria-label="Calcul des suggestions" /></div>}
         {sessions && !sessions.length && <p className="text-sm text-slate-400 py-6 text-center">Rien à chasser sur ces consoles dans tes jeux&nbsp;: coche d'autres consoles ou complète «&nbsp;Mes jeux&nbsp;».</p>}
         {sessions?.slice(0, shown).map(s => (
-          <TonightSession key={s.id} session={s} hours={hours} onHunt={o => openNewHunt(o.option.via || o.p.key, o.option.cfg)} />
+          <TonightSession key={s.id} session={s} hours={hours} onHunt={o => openNewHunt(o.option.via || o.p.key, o.option.cfg, o.p.key)} />
         ))}
         {sessions && sessions.length > shown && (
           <button onClick={() => setShown(n => n + 4)} className="btn-secondary w-full">Autres idées ({sessions.length - shown})</button>

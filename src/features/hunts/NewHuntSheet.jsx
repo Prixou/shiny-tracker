@@ -8,7 +8,7 @@ import { METHOD_BY_ID, unitOf } from '../../data/methods.js';
 import { encountersFor } from '../../data/odds.js';
 import { hasCharm } from '../../domain/settings.js';
 import { canHuntWith, huntMethodIn, huntWarning, newHuntConfig, quickOptions } from '../../domain/newHunt.js';
-import { shareNotes } from '../../domain/shares.js';
+import { huntNotes } from '../../domain/shares.js';
 import { capitalize, countOf } from '../../lib/format.js';
 import { useBackClose } from '../../lib/hooks.js';
 import { longestWord } from '../../lib/text.js';
@@ -21,15 +21,18 @@ const defaultStep = method => METHOD_BY_ID[method]?.step || 1;
 
 /**
  * Nouvelle chasse : le Pokémon, puis le jeu, la méthode et les réglages. `initialTarget` : Pokémon déjà choisi ;
- * `preset` : réglages venant d'une fiche, d'un tuto, de « Que chasser ce soir ? »…
+ * `preset` : réglages venant d'une fiche, d'un tuto, de « Que chasser ce soir ? »… ; `wantedKey` : le Pokémon voulu, quand on chasse
+ * sa pré-évolution.
  */
-export default function NewHuntSheet({ initialTarget, preset, onClose }) {
+export default function NewHuntSheet({ initialTarget, preset, wantedKey, onClose }) {
   const settings = useAppState(s => s.settings);
   const { createHunt } = useActions();
   const { goTo } = useNav();
   const places = useEncounters();
   const data = places?.error ? null : places;
   const [target, setTarget] = useState(() => (initialTarget ? getPokemon(initialTarget) : null));
+  // Chasser Pikachu pour avoir Raichu : on dit comment le faire évoluer.
+  const [wanted, setWanted] = useState(() => (wantedKey ? getPokemon(wantedKey) : null));
   const [picking, setPicking] = useState(!target);
   // Ce que l'utilisateur a choisi ; le reste suit la proposition, affinée quand les lieux sont chargés.
   const [edits, setEdits] = useState(/** @type {any} */ ({}));
@@ -52,11 +55,12 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
     // Réglages choisis pour le Pokémon précédent : gardés s'ils conviennent au nouveau.
     setEdits(e => (e.method && canHuntWith(p, e, data) === false ? { count: e.count || 0 } : e));
     setTarget(p);
+    setWanted(null);
     setPicking(false);
   };
   // Option d'une pré-évolution (« Draco : …, puis évolution ») : c'est elle qu'il faut chasser.
   const pickOption = o => {
-    if (o.via) setTarget(getPokemon(o.via));
+    if (o.via) { setWanted(w => w || target); setTarget(getPokemon(o.via)); }
     update({ customOdds: null, ...o.cfg, step: defaultStep(o.cfg.method) });
   };
   const start = () => {
@@ -122,7 +126,7 @@ export default function NewHuntSheet({ initialTarget, preset, onClose }) {
             50&nbsp;% de chances d'avoir le shiny après <strong className="text-slate-200">{countOf(encountersFor(form, 0.5), unit)}</strong>,
             90&nbsp;% après <strong className="text-slate-200">{countOf(encountersFor(form, 0.9), unit)}</strong>.
           </p>
-          {shareNotes(target, form).map(note => <p key={note} className="text-xs text-amber-200 leading-relaxed">{note}</p>)}
+          {huntNotes(target, form, wanted).map(note => <p key={note} className="text-xs text-amber-200 leading-relaxed">{note}</p>)}
         </div>
       )}
     </Sheet>

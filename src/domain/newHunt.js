@@ -7,10 +7,10 @@ import { isOthersGift, oldGift } from '../data/fixed.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { charmAvailable } from '../data/odds.js';
-import { getPokemon, isAvailableIn } from '../data/pokedex.js';
+import { isAvailableIn } from '../data/pokedex.js';
 import { ofUnit, withPoint } from '../lib/format.js';
 import { bestDirect, bestOptions, huntOptions } from './bestOptions.js';
-import { eggOf } from './family.js';
+import { eggOf, huntedSpecies, whereItTransforms } from './family.js';
 import { defaultMethodFor } from './hunt.js';
 import { canShine, localForm, placeKey, placesOf } from './places.js';
 import { hasCharm, huntPrefs } from './settings.js';
@@ -25,9 +25,6 @@ const placesUnknown = (game, method) => ['reset', 'event', 'other'].includes(met
 const PLAIN = ['sv_wild', 'wild', 'pla_wild', 'za_wild', 'go_standard', 'event', 'other'];
 const PLAIN_LEGENDARY = ['go_raid', 'reset', ...PLAIN];
 
-/** Méga et Gigamax : on chasse l'espèce de base, puis on la transforme. */
-const hunted = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getPokemon(p.baseId) || p : p);
-
 /**
  * Méthodes de ce jeu avec lesquelles on sait chasser ce Pokémon.
  * @param {Pokemon} p
@@ -36,7 +33,7 @@ const hunted = p => (p.variantKind === 'mega' || p.variantKind === 'gmax' ? getP
  * @returns {Set<string>}
  */
 function knownMethods(p, game, data) {
-  const species = hunted(p);
+  const species = huntedSpecies(p);
   if (isLockedIn(species, game) || (species !== p && !isAvailableIn(p, game))) return new Set();
   const placed = new Set(data ? huntOptions(species, data, {}, { all: true }).filter(o => o.game === game).map(o => o.cfg.method) : []);
   const hatches = isAvailableIn(species, game) && !!eggOf(species, game);
@@ -52,7 +49,7 @@ function knownMethods(p, game, data) {
  * @returns {string}
  */
 export function whyNoReset(p, game, data) {
-  const species = hunted(p);
+  const species = huntedSpecies(p);
   const key = placeKey(species);
   const fixed = (placesOf(data, species)[game] || []).filter(x => RESET_MODES.has(x.mode) || GIFT_MODES.has(x.mode));
   if (!fixed.length || fixed.some(x => canShine(game, x.mode, key))) return '';
@@ -73,7 +70,7 @@ export function whyNoReset(p, game, data) {
  */
 export function canHuntWith(p, { game, method }, data) {
   if (knownMethods(p, game, data).has(method)) return true;
-  if (METHOD_BY_ID[method]?.eggs || isLockedIn(hunted(p), game) || (method === 'reset' && whyNoReset(p, game, data))) return false;
+  if (METHOD_BY_ID[method]?.eggs || isLockedIn(huntedSpecies(p), game) || (method === 'reset' && whyNoReset(p, game, data))) return false;
   return !data || placesUnknown(game, method) ? null : false;
 }
 
@@ -97,7 +94,7 @@ export function huntWarning(p, cfg, data) {
   if (can === null) return '';
   const method = METHOD_BY_ID[cfg.method];
   if (!method?.eggs) return `«\u00a0${method?.name}\u00a0»\u00a0: aucun lieu connu pour ${p.name} dans ${game}, hors évènement.`;
-  return hunted(p).canBreed ? withPoint(`Aucun œuf ne donne ${p.name} dans ${game}`) : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
+  return huntedSpecies(p).canBreed ? withPoint(`Aucun œuf ne donne ${p.name} dans ${game}`) : `${p.name} ne se reproduit pas\u00a0: pas d'œufs possibles.`;
 }
 
 /**
@@ -120,17 +117,14 @@ export function huntMethodIn(p, game, { data, settings, current }) {
 }
 
 /**
- * Options de ce Pokémon dans les jeux de l'utilisateur, Pokémon GO à part (`go`), puis dans les autres. Méga et Gigamax :
- * seulement les jeux où la transformation existe.
+ * Options de ce Pokémon dans les jeux de l'utilisateur, Pokémon GO à part (`go`), puis dans les autres.
  * @param {Pokemon} p
  * @param {EncounterData} data
  * @param {Partial<Settings>} settings
  */
 function optionsOf(p, data, settings) {
-  const species = hunted(p);
-  const { main, extra, others } = bestOptions(species, data, huntPrefs(settings));
-  const fits = o => species === p || isAvailableIn(p, o.game);
-  return { main: main.filter(fits), go: extra.filter(fits), others: others.filter(fits) };
+  const { main, extra, others } = bestOptions(huntedSpecies(p), data, huntPrefs(settings));
+  return { main: whereItTransforms(p, main), go: whereItTransforms(p, extra), others: whereItTransforms(p, others) };
 }
 
 /**

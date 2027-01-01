@@ -78,6 +78,13 @@ test('Texte très agrandi sur un petit téléphone : rien ne dépasse en largeur
       await expect(nav.getByText(name, { exact: true }), `libellé ${name}, ${size}`).toBeInViewport({ ratio: 1 });
       expect(await overlappingTexts(page.getByRole('main')), `${name}, ${size}`).toEqual([]);
     }
+    // Onglet Outils : la flèche d'une liste tient dans la marge qui lui est réservée, elle ne passe pas sur le texte.
+    const [arrow, room] = await page.getByRole('main').locator('select').filter({ visible: true }).first().evaluate(el => {
+      const { backgroundPositionX, backgroundSize, paddingRight } = getComputedStyle(el);
+      const px = text => Number(text.match(/([\d.]+)px/)[1]);
+      return [px(backgroundPositionX) + px(backgroundSize), px(paddingRight)];
+    });
+    expect(arrow, `flèche d'une liste, ${size}`).toBeLessThanOrEqual(room);
   }
   // Un nom rapetisse, ou l'étiquette d'à côté passe à la ligne : il n'est pas coupé au milieu d'un mot.
   await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });

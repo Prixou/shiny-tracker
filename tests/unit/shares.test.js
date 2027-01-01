@@ -2,8 +2,9 @@
 import { describe, it, expect } from 'vitest';
 import data from '../../src/data/encounters.json';
 import { getPokemon, POKEDEX } from '../../src/data/pokedex.js';
-import { huntOptions } from '../../src/domain/bestOptions.js';
-import { shareNotes, shareText } from '../../src/domain/shares.js';
+import { bestOptions, huntOptions } from '../../src/domain/bestOptions.js';
+import { huntPrefs } from '../../src/domain/settings.js';
+import { huntNotes, shareNotes, shareText } from '../../src/domain/shares.js';
 
 const notes = (key, game, method) => shareNotes(getPokemon(key), { game, method });
 
@@ -31,6 +32,38 @@ describe('part des shiny qui conviennent', () => {
     expect(notes('25-f', 'gsc', 'wild')).toEqual(['Un shiny sur 2 est une femelle.']);
     // Genre imposé, condition sans effet sur la chance, Pokémon ordinaire, capture d'un Pokémon inconnu.
     for (const args of [['876-f', 'swsh', 'wild'], ['v-toxtricity-low-key', 'swsh', 'masuda'], ['925', 'sv', 'masuda'], ['rien', 'sv', 'masuda']]) expect(notes(...args), args.join()).toEqual([]);
+  });
+
+  it('avant et pendant une chasse : comment faire évoluer l\'œuf, ou la pré-évolution chassée à sa place', () => {
+    const all = (key, game, method, wanted) => huntNotes(getPokemon(key), { game, method }, wanted && getPokemon(wanted));
+    for (const [key, from, name] of [['26', '25', 'Pikachu'], ['103', '102', 'Noeunoeuf'], ['105', '104', 'Osselait']]) {
+      const space = [expect.stringMatching(new RegExp(`^Fais évoluer ${name} dans l'Ultra-Dimension\u00a0: ailleurs dans ce jeu, il devient .+ d'Alola\\.$`))];
+      expect(all(key, 'usum', 'masuda'), key).toEqual(space);
+      expect(all(from, 'usum', 'sos', key), key).toEqual(space);
+      // Chassé pour lui-même, ou dans un jeu sans cette condition : rien à dire.
+      expect([all(from, 'usum', 'sos'), all(from, 'usum', 'sos', from), all(key, 'xy', 'masuda'), all(from, 'xy', 'horde', key)], key).toEqual([[], [], [], []]);
+    }
+    expect(all('v-lycanroc-midnight', 'sv', 'masuda')).toEqual(['Rocabot ne devient Nocturne que la nuit\u00a0: le jour, il prend la Forme Diurne.']);
+    // Une évolution fixée d'avance se dit une seule fois, avec le genre s'il compte aussi.
+    expect(all('v-maushold-family-of-three', 'sv', 'masuda')).toHaveLength(1);
+    expect(all('267-f', 'bdsp', 'masuda')).toEqual(notes('267-f', 'bdsp', 'masuda'));
+    expect(all('265', 'oras', 'dexnav', '267')).toEqual([expect.stringMatching(/^Un Chenipotte sur 2 devient Armulys/)]);
+    // Méga-Évolution : c'est son espèce qu'on fait éclore.
+    for (const key of ['475', 'v-gallade-mega']) expect(all(key, 'oras', 'masuda'), key).toEqual(['Seul un mâle évolue ainsi (1 sur 2).']);
+    // Bulbizarre, pour avoir une Florizarre ♀ : son genre compte déjà.
+    expect([all('1', 'sv', 'sv_wild', '3-f'), all('1', 'sv', 'sv_wild', '3')]).toEqual([['Un shiny sur 8 est une femelle.'], []]);
+    expect([all('rien', 'sv', 'masuda'), all('133-f', 'gsc', 'egg')]).toEqual([[], []]);
+  });
+
+  it('pré-évolution chassée : la part annoncée sur la fiche se dit aussi dans « Nouvelle chasse », pour tous les Pokémon', () => {
+    const prefs = huntPrefs({});
+    const ways = POKEDEX.flatMap(p => {
+      const { main, others } = bestOptions(p, data, prefs);
+      return [...main, ...others].flatMap(o => [o, ...(o.more || [])]).filter(o => o.via).map(o => ({ o, p }));
+    });
+    expect(ways.length).toBeGreaterThan(1000);
+    const silent = ways.filter(({ o, p }) => (o.share || 1) > 1 && !huntNotes(getPokemon(o.via), o.cfg, p).length);
+    expect(silent.map(({ o, p }) => `${p.name} ${o.game}/${o.cfg.method}`)).toEqual([]);
   });
 
   it('chaque option qui compte une part a sa phrase, et aucune autre, pour tous les Pokémon', () => {
