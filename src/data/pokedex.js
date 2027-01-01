@@ -106,8 +106,8 @@ const ENGLISH_KINDS = { mega: 'Mega ', gmax: 'Gigantamax ' };
  */
 const englishVariant = (v, base) => {
   const words = v.e.split('-').slice(base.e.split(/[ -]/).length);
-  const kind = words.indexOf(v.c); // « mega » ou « gmax », suivi de X, Y ou Z s'il y en a plusieurs
-  const [look, letter] = kind < 0 ? [words, []] : [words.slice(0, kind), words.slice(kind + 1)];
+  const at = words.indexOf(v.c); // « mega » ou « gmax », suivi de X, Y ou Z s'il y en a plusieurs
+  const [look, letter] = at < 0 ? [words, []] : [words.slice(0, at), words.slice(at + 1)];
   const label = ENGLISH_LOOKS[look.join('-')] || look.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
   return [(ENGLISH_KINDS[v.c] || '') + base.e, ...letter.map(l => l.toUpperCase()), label.length > 1 ? `(${label})` : label].filter(Boolean).join(' ');
 };

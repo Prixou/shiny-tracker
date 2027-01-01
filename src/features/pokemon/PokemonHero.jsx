@@ -32,7 +32,8 @@ export default function PokemonHero({ p, startAnimated }) {
           </div>
         </div>
       </div>
-      <div className="flex justify-center pt-14 pb-4">
+      {/* Hauteur de l'illustration, même pour un sprite : la fiche ne bouge pas quand l'un remplace l'autre. */}
+      <div className="flex items-center justify-center h-70 sm:h-78 pt-14 pb-4">
         {animation ? (
           // Quelques Pokémon n'ont pas d'animation : leur illustration la remplace, à sa taille habituelle.
           <Sprite key={`a${shiny}`} src={animation} pixel alt={p.name} loading="eager" className={small => (small ? 'w-40 h-40 sm:w-48 sm:h-48' : illustration)} />

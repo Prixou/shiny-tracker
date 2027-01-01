@@ -14,7 +14,8 @@ const PokemonCard = memo(function PokemonCard({ p, rec, copies, locked, wished, 
     >
       <button onClick={() => onOpen(p.key)} className="w-full h-full flex flex-col items-center pt-1.5 pb-2 px-0.5 active:bg-slate-800/60"
         aria-label={[p.name, number, copies > 1 && `${copies} exemplaires`, caught ? 'capturé' : 'non capturé'].filter(Boolean).join(', ')}>
-        {/* Affiché en bas, mais écrit en premier, comme dans le nom lu à voix haute. Jamais coupé : « Méga-Dracaufeu X » et « Méga-Dracaufeu Y » se confondraient. */}
+        {/* Affiché en bas, mais écrit en premier, comme dans le nom lu à voix haute.
+            Jamais coupé : « Méga-Dracaufeu X » et « Méga-Dracaufeu Y » se confondraient. */}
         {!compact && <span className={`order-last w-full text-[11px] leading-tight font-bold break-words ${caught ? 'text-amber-200' : 'text-slate-300'}`}>{p.name}</span>}{' '}
         <div className="w-full flex items-center gap-0.5 pl-1.5 pr-7 text-[10px] font-mono font-bold text-slate-400 h-4">
           <span>{(p.isForm || p.isVariant) && <span aria-hidden="true">{p.isForm ? '◆' : '✦'}</span>}{number}</span>
