@@ -8,7 +8,7 @@ import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { METHOD_BY_ID } from '../data/methods.js';
 import { oddsAt } from '../data/odds.js';
 import { getPokemon } from '../data/pokedex.js';
-import { NBSP, daysUntil, formatTime, todayIso } from '../lib/format.js';
+import { NBSP, dateText, daysUntil, formatTime, todayIso } from '../lib/format.js';
 import { isProvisionalGift } from './provisional.js';
 import { hasCharm } from './settings.js';
 
@@ -69,9 +69,7 @@ export const eventPlace = e => (e.game !== 'other' ? GAME_BY_ID[e.game].short : 
 
 const isDay = iso => iso.length === 10;
 // Une date sans heure est la même partout ; un instant s'affiche à l'heure du téléphone.
-const dayText = (iso, options) => new Date(iso)
-  .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...options, ...(isDay(iso) ? { timeZone: 'UTC' } : {}) })
-  .replace(/^1(?=\s)/, '1er');
+const dayText = (iso, options) => dateText(iso, { day: 'numeric', month: 'short', ...options, ...(isDay(iso) ? { timeZone: 'UTC' } : {}) });
 const fullDay = iso => dayText(iso, { year: 'numeric' });
 
 /**

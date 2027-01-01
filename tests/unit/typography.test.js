@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EVENTS } from '../../src/data/events.js';
 import { METHODS, unitOf } from '../../src/data/methods.js';
-import { fmtPercent, formatTime, frSpaces, joinNames, ofUnit, plural } from '../../src/lib/format.js';
+import { dateText, fmtPercent, formatDate, formatTime, frSpaces, joinNames, ofUnit, plural } from '../../src/lib/format.js';
 
 // Espace ordinaire devant « : ; ! ? % » » ou après « « » : le signe pourrait passer seul à la ligne.
 const BREAKABLE = /( [:;!?%»](?=[\s.,)…]|$))|(« )/;
@@ -26,6 +26,12 @@ describe('typographie française', () => {
     expect(fmtPercent(0.0004)).toBe('<\u00a00,1\u00a0%');
     expect(fmtPercent(0.9995)).toBe('>\u00a099,9\u00a0%');
     expect(frSpaces('Bravo ! « Shiny » : 50 %, vraiment ? oui ; https://a.fr/?b=1')).toBe('Bravo\u00a0! «\u00a0Shiny\u00a0»\u00a0: 50\u00a0%, vraiment\u00a0? oui\u00a0; https://a.fr/?b=1');
+  });
+
+  it('date : « 1er » pour le premier du mois, et lui seul', () => {
+    expect(['2027-01-01', '2026-10-01', '2026-10-11', '2026-12-21', '2026-12-31'].map(formatDate)).toEqual(['1er janv. 2027', '1er oct. 2026', '11 oct. 2026', '21 déc. 2026', '31 déc. 2026']);
+    expect(dateText(new Date(2027, 0, 1), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })).toBe('vendredi 1er janvier 2027');
+    expect(dateText(new Date(2027, 0, 1), { month: 'long', year: 'numeric' })).toBe('janvier 2027');
   });
 
   it('heure : « 4 h », « 2 h 59 », « 16 h 41 »', () => {

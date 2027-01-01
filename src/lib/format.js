@@ -110,11 +110,20 @@ export const timestampFromIso = iso => new Date(`${iso}T12:00:00`).getTime();
 /** Jours du calendrier (heure locale) entre `now` et `target` : demain = 1, même à 23 h. */
 export const daysUntil = (target, now = Date.now()) => Math.round((timestampFromIso(isoFromTimestamp(target)) - timestampFromIso(isoFromTimestamp(now))) / 86400000);
 
+/**
+ * Date écrite en toutes lettres : « 12 mars 2027 », « vendredi 1er janvier » (le navigateur écrit « 1 janvier »).
+ * @param {number | string | Date} at
+ * @param {Intl.DateTimeFormatOptions} [options]
+ * @returns {string}
+ */
+export const dateText = (at, options) => new Date(at).toLocaleDateString('fr-FR', options)
+  .replace(/(^|\s)1(?=\s\p{L})/u, (_, before) => `${before}1er`);
+
 export const formatDate = iso => {
   if (!iso) return 'Date inconnue';
   const d = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  return dateText(d, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 export const monthLabel = key => {

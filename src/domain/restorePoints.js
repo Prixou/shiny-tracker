@@ -4,7 +4,7 @@
 import { dataOf, isEmptyData, normalizeData } from './appData.js';
 import { pauseHunt } from './hunt.js';
 import { knownSettings } from './importSettings.js';
-import { formatTime } from '../lib/format.js';
+import { dateText, formatTime } from '../lib/format.js';
 import { isObject } from '../lib/json.js';
 
 /** Nombre de points gardés : au-delà, le plus ancien laisse sa place. */
@@ -98,5 +98,5 @@ export function placePoint(points, next) {
  */
 export function pointDate(at, now = Date.now()) {
   const isThisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return `${new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric' })} à ${formatTime(at)}`;
+  return `${dateText(at, { day: 'numeric', month: 'long', year: isThisYear ? undefined : 'numeric' })} à ${formatTime(at)}`;
 }

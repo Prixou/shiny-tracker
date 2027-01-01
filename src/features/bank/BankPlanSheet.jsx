@@ -1,16 +1,19 @@
 import { Hourglass, Lightbulb } from 'lucide-react';
 import { BANK_DEADLINE, BANK_NAME, bankDaysLeft } from '../../domain/bank.js';
-import { formatTime, plural } from '../../lib/format.js';
+import { oddsAt } from '../../data/odds.js';
+import { dateText, fmtOdds, fmtPercent, formatTime, plural } from '../../lib/format.js';
 import { Sheet } from '../../ui/index.js';
 import BankChecklist from './BankChecklist.jsx';
 import BankPriorities from './BankPriorities.jsx';
 import BankTransfers from './BankTransfers.jsx';
 
-const DEADLINE = `${new Date(BANK_DEADLINE).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à ${formatTime(BANK_DEADLINE)}`;
+const DEADLINE = `${dateText(BANK_DEADLINE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à ${formatTime(BANK_DEADLINE)}`;
 
+const WORMHOLE = fmtPercent(1 / oddsAt({ game: 'usum', method: 'wormhole', opts: { ring: 4, distance: 5000 }, charm: false }), 0);
+const MASUDA = fmtOdds(oddsAt({ game: 'usum', method: 'masuda', opts: {}, charm: true }));
 const TIPS = [
-  'Ultra-Soleil / Ultra-Lune\u00a0: dans les Ultra-Brèches les plus rares, après 5\u00a0000 années-lumière, les Pokémon non légendaires ont jusqu\'à 36\u00a0% de chances d\'être shiny (tuto dans Outils → Tutos).',
-  'X / Y, Rubis Oméga / Saphir Alpha, Soleil / Lune\u00a0: la Masuda avec Charme Chroma donne 1/512, comme sur Switch, pour toutes les espèces qui pondent.',
+  `Ultra-Soleil / Ultra-Lune\u00a0: dans les Ultra-Brèches les plus rares, après 5\u00a0000 années-lumière, les Pokémon non légendaires ont jusqu'à ${WORMHOLE} de chances d'être shiny (tuto dans Outils → Tutos).`,
+  `X / Y, Rubis Oméga / Saphir Alpha, Soleil / Lune\u00a0: la Masuda avec Charme Chroma donne ${MASUDA}, comme sur Switch, pour toutes les espèces qui pondent.`,
   'Après la fermeture, tu pourras continuer à chasser sur 3DS pour le plaisir\u00a0: tes shiny resteront dans tes jeux et tes sauvegardes.'
 ];
 

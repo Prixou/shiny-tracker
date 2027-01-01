@@ -96,7 +96,7 @@ test('Réglages : la version construite est affichée, et une mise à jour se ch
   await page.goto('/?tab=tools');
   await page.getByRole('tab', { name: 'Réglages' }).click();
   // « v2.0.0 · 31 déc. 2026 · 3b89f97 »
-  await expect(page.getByText(/^v\d+\.\d+\.\d+ · \d{1,2}\s\p{L}+\.?\s\d{4} · [0-9a-f]{7}$/u)).toBeVisible();
+  await expect(page.getByText(/^v\d+\.\d+\.\d+ · (1er|\d{1,2})\s\p{L}+\.?\s\d{4} · [0-9a-f]{7}$/u)).toBeVisible();
   await page.getByRole('button', { name: 'Rechercher une mise à jour' }).click();
   await expect(page.getByRole('button', { name: 'À jour' })).toBeVisible();
 });

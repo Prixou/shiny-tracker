@@ -10,6 +10,7 @@ import { eventBadge, eventPeriod, eventPlace } from '../../domain/agenda.js';
 import { huntTotal } from '../../domain/hunt.js';
 import { hasCharm, myGamesSet } from '../../domain/settings.js';
 import { BANK_DEADLINE_TEXT, bankOpen } from '../../domain/bank.js';
+import { dateText } from '../../lib/format.js';
 import { fingerprint } from './fingerprint.js';
 
 const INSTRUCTIONS = `Tu es l'assistant de chasse de « Shiny Hunter Pro », une application mobile (PWA) de suivi de Pokémon chromatiques (shiny). Tu parles à son utilisateur, un chasseur de shiny francophone.
@@ -33,7 +34,7 @@ Règles :
 
 /** @typedef {{ id: string, text: string }} StateLine Une information sur l'app ou son utilisateur. */
 
-const longDate = date => date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const longDate = date => dateText(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Un évènement en une ligne : ce qu'on y gagne, où, jusqu'à quand, et ses codes. */
 const eventText = (e, status) => `${e.title} (${[

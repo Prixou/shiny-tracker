@@ -112,7 +112,7 @@ test('Fiche : « Date inconnue » se défait d\'un second appui', async ({ page,
   await sheet.getByRole('button', { name: 'Date inconnue', exact: true }).click();
   await expect(sheet.getByLabel('Date de capture')).toHaveCount(0);
   await expect.poll(async () => (await saved(page, 'q7')).date).toBe('');
-  await sheet.getByRole('button', { name: 'Remettre le 1 oct. 2026' }).click();
+  await sheet.getByRole('button', { name: 'Remettre le 1er oct. 2026' }).click();
   await expect(sheet.getByLabel('Date de capture')).toHaveValue('2026-10-01');
   await expect.poll(async () => (await saved(page, 'q7')).timestamp).toBe(1790848800000); // et son heure
 });
