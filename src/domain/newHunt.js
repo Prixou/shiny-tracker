@@ -90,8 +90,8 @@ export function huntMethodIn(p, game, { data, settings, current }) {
 }
 
 /**
- * Options de ce Pokémon dans les jeux de l'utilisateur, puis dans les autres. Méga et Gigamax : seulement les jeux où la
- * transformation existe.
+ * Options de ce Pokémon dans les jeux de l'utilisateur, Pokémon GO à part (`go`), puis dans les autres. Méga et Gigamax :
+ * seulement les jeux où la transformation existe.
  * @param {Pokemon} p
  * @param {EncounterData} data
  * @param {Partial<Settings>} settings
@@ -100,7 +100,7 @@ function optionsOf(p, data, settings) {
   const species = hunted(p);
   const { main, extra, others } = bestOptions(species, data, huntPrefs(settings));
   const fits = o => species === p || isAvailableIn(p, o.game);
-  return { mine: [...main, ...extra].filter(fits), others: others.filter(fits) };
+  return { main: main.filter(fits), go: extra.filter(fits), others: others.filter(fits) };
 }
 
 /**
@@ -112,7 +112,8 @@ function optionsOf(p, data, settings) {
  * @returns {{ options: BestOption[], mine: boolean }}
  */
 export function quickOptions(p, data, settings) {
-  const { mine, others } = optionsOf(p, data, settings);
+  const { main, go, others } = optionsOf(p, data, settings);
+  const mine = [...main, ...go];
   if (!mine.length) return { options: others.slice(0, QUICK), mine: !others.length };
   const options = mine.slice(0, QUICK);
   const home = mine.find(o => o.game === settings.defaultGame);
@@ -138,8 +139,9 @@ export function newHuntConfig(p, { data, settings, preset = null, exact = false 
   const method = huntMethodIn(p, game, { data, settings });
   const elsewhere = method === 'other' || !isAvailableIn(p, game) || isLockedIn(p, game);
   if (!data || !elsewhere) return config({ game, method });
-  const { mine, others } = optionsOf(p, data, settings);
-  return config((bestDirect(mine) || bestDirect(others))?.cfg || { game, method });
+  // Pokémon GO, à part comme sur la fiche : seulement à défaut d'un autre de ses jeux.
+  const { main, go, others } = optionsOf(p, data, settings);
+  return config((bestDirect(main) || go[0] || bestDirect(others))?.cfg || { game, method });
 }
 
 /**

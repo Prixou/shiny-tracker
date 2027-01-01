@@ -51,6 +51,13 @@ describe('nouvelle chasse : méthode proposée', () => {
     expect(newHuntConfig(ponchiot, context({ myGames: ['sv'] })).game).toBe(best.game);
   });
 
+  it('Pokémon GO n\'est préréglé qu\'à défaut d\'un autre de ses jeux, comme sur la fiche', () => {
+    expect(newHuntConfig(p('138'), context({}))).toMatchObject({ game: 'bdsp', method: 'masuda' }); // Amonita, absent d'ÉV
+    const elsewhere = mon => bestOptions(mon, data, {}).main.some(o => [o, ...o.more].some(x => !x.via));
+    expect(MAIN_DEX.filter(mon => newHuntConfig(mon, context({})).game === 'pogo' && elsewhere(mon)).map(mon => mon.name)).toEqual([]);
+    expect(newHuntConfig(p('138'), context({ myGames: ['sv', 'pogo'] })).game).toBe('pogo');
+  });
+
   it('laisse de côté les méthodes masquées dans les Réglages', () => {
     expect(newHuntConfig(p('133'), context({ defaultGame: 'xy', hiddenMethods: ['radar'] })).method).toBe('friend_safari');
     expect(quickOptions(p('133'), data, settings({ hiddenMethods: ['radar'] })).options.some(o => o.cfg.method === 'radar')).toBe(false);
