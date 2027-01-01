@@ -53,7 +53,7 @@ const updateReady = page => page.getByText('Nouvelle version prête');
  */
 async function publish(page) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => navigator.serviceWorker.register('/sw.js?v=2')).then(() => {}));
-  await expect(updateReady(page)).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith('v=2') && navigator.serviceWorker.controller.state === 'activated');
 }
 
 test('Premier lancement : les images déjà vues sont là hors ligne dès la deuxième ouverture', async ({ page, context, images }) => {
@@ -110,6 +110,7 @@ test('Nouvelle version prête, app quittée un instant : fichier à choisir, ima
   const chooseFile = () => Promise.all([page.waitForEvent('filechooser'), restore.getByRole('button', { name: 'Fichier' }).click()]);
   await page.goto('/');
   await publish(page);
+  await expect(updateReady(page)).toBeVisible();
 
   // Aucun fichier choisi : plus rien n'est en cours, l'app se recharge.
   await chooseFile();
@@ -150,6 +151,7 @@ test('Nouvelle version prête, app quittée un instant : question à l\'assistan
   await seed({ ...CLAUDE_KEY, catches: sampleCatches([{ key: '25' }, { key: '4' }]) });
   await page.goto('/');
   await publish(page);
+  await expect(updateReady(page)).toBeVisible();
   const tab = name => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name }).click();
   const tool = async name => { await tab('Outils'); await page.getByRole('tab', { name }).click(); };
 
@@ -209,4 +211,28 @@ test('Nouvelle version prête, app quittée un instant : question à l\'assistan
 
   await tool('Agenda');
   await leaveAndReload(page);
+});
+
+test('Nouvelle version prête pendant une chasse : le message ne couvre pas le compteur, il attend la pause', async ({ page, seed, images }) => {
+  images.down = true;
+  await seed({ hunts: [{ id: 'h1', targetId: '133', game: 'sv', method: 'sv_wild', opts: {}, charm: true, count: 40, step: 1, phases: [], elapsedMs: 0, startedAt: null, status: 'active', createdAt: 1, updatedAt: 1 }], ui: { tab: 'hunts', activeHuntId: 'h1' } });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Ajouter 1 / }).first().click(); // compter lance le chrono
+  await publish(page);
+  await page.waitForTimeout(500);
+  await expect(updateReady(page)).toBeHidden();
+  await page.clock.install();
+  await page.getByRole('button', { name: '+5', exact: true }).click();
+  await page.getByRole('button', { name: 'Mettre le chrono en pause' }).click();
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('status').getByRole('button', { name: 'Annuler' })).toBeVisible(); // lui d'abord
+  await page.clock.runFor(5000);
+  await expect(updateReady(page)).toBeVisible();
+  // Annoncée une seule fois : la chasse peut reprendre, et s'arrêter, sans revoir le message.
+  await page.clock.runFor(11_000);
+  await expect(updateReady(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Démarrer le chrono' }).click();
+  await page.getByRole('button', { name: 'Mettre le chrono en pause' }).click();
+  await page.clock.runFor(6000);
+  await expect(updateReady(page)).toBeHidden();
 });

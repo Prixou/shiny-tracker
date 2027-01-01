@@ -19,17 +19,6 @@ const isBusy = () => document.documentElement.classList.contains('sheet-open') |
 
 export const reloadApp = () => window.location.reload();
 
-/**
- * Prévient quand une nouvelle version est prête (tout de suite si elle l'est déjà).
- * @param {() => void} fn
- * @returns {() => void} Désabonnement.
- */
-export function onUpdateReady(fn) {
-  const tell = () => { if (appUpdate.getStatus() === 'ready') fn(); };
-  tell();
-  return appUpdate.subscribe(tell);
-}
-
 function updateInstalled() {
   if (appUpdate.getStatus() === 'ready') return;
   appUpdate.setReady();

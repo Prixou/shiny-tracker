@@ -3,8 +3,7 @@ import { Sparkles, MessageCircle } from 'lucide-react';
 import { NavContext } from '../state/nav.jsx';
 import { useTabs } from './useTabs.js';
 import { useUndo } from './useUndo.js';
-import { onUpdateReady, reloadApp } from './updates.js';
-import { useToast } from '../ui/index.js';
+import { useUpdateToast } from './useUpdateToast.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import Header from './Header.jsx';
 import SaveAlert from './SaveAlert.jsx';
@@ -27,7 +26,7 @@ const importIn = url => url.match(/#import=(.+)$/)?.[1] || null;
 /** `start` : onglet et panneau demandés par l'adresse d'ouverture (raccourcis de l'icône). */
 export default function App({ start }) {
   const { undo, redo } = useUndo();
-  const toast = useToast();
+  useUpdateToast();
   const { tab, opened, showTab, goTo } = useTabs(start.tab);
   const [pokemonKey, setPokemonKey] = useState(null);
   const [newHunt, setNewHunt] = useState(start.panel === 'nouvelle-chasse' ? {} : null);
@@ -43,10 +42,6 @@ export default function App({ start }) {
     window.addEventListener('hashchange', readLink);
     return () => window.removeEventListener('hashchange', readLink);
   }, []);
-
-  useEffect(() => onUpdateReady(() => {
-    toast('Nouvelle version prête', { type: 'info', duration: 10_000, action: { label: 'Recharger', onClick: reloadApp } });
-  }), [toast]);
 
   const nav = useMemo(() => {
     const show = id => { setMounted(m => ({ ...m, [id]: true })); setOpen(o => ({ ...o, [id]: true })); };
