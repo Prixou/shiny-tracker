@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadEncounters } from '../../src/services/encounters.js';
-import { gamesWithZones, huntConfigIn, zonesOf, zoneProgress, missingInGame, isMissingHere, canHuntIn } from '../../src/domain/zones.js';
+import { gamesWithZones, huntConfigIn, searchZones, zonesOf, zoneProgress, missingInGame, isMissingHere, canHuntIn } from '../../src/domain/zones.js';
 import { replaceableProvisionals, hasOwnCopy } from '../../src/domain/provisional.js';
 import { createCatch, latestByKey } from '../../src/domain/catch.js';
 import { bestOptionsPrefs, DEFAULT_SETTINGS } from '../../src/domain/settings.js';
@@ -26,6 +26,18 @@ describe('explorateur par zones', () => {
     const names = zonesOf(data, 'xy').map(z => z.name).filter(n => /^Route \d+$/.test(n));
     const nums = names.map(n => Number(n.slice(6)));
     expect(nums).toEqual([...nums].sort((a, b) => a - b));
+  });
+
+  it('recherche d\'une zone : ses mots suffisent, sans « nº » ni « de »', () => {
+    const found = (game, query) => searchZones(zonesOf(data, game), query).map(z => z.name);
+    expect(found('za', 'zone sauvage 5')).toEqual(['Zone sauvage nº 5']);
+    expect(found('sv', 'zone sud 1')).toEqual(['Zone Sud nº 1']);
+    expect(found('hgss', 'foret jade')).toEqual(['Forêt de Jade']);
+    // Le texte tapé tel quel passe d'abord, même au milieu d'un nom : rien d'autre ne s'y ajoute.
+    expect(found('hgss', 'Route 1').every(n => n.startsWith('Route 1'))).toBe(true);
+    expect(found('bdsp', '01')).toContain('Route 201');
+    expect(found('hgss', '')).toHaveLength(zonesOf(data, 'hgss').length);
+    expect(found('hgss', 'zzz')).toEqual([]);
   });
 
   it('liste les Pokémon d\'une zone, par numéro, avec mode et niveaux', () => {

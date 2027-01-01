@@ -5,7 +5,7 @@
 import { getPokemon } from '../data/pokedex.js';
 import { GAME_BY_ID, isLockedIn } from '../data/games.js';
 import { encounterMethodName } from '../data/encounterMethods.js';
-import { collator } from '../lib/text.js';
+import { collator, normalize } from '../lib/text.js';
 import { directOption } from './bestOptions.js';
 import { defaultMethodFor } from './hunt.js';
 import { canShine, versionsOf } from './places.js';
@@ -93,6 +93,19 @@ export function zonesOf(data, gameId) {
   })).sort((x, y) => collator.compare(x.name, y.name));
   byGame.set(gameId, zones);
   return zones;
+}
+
+/**
+ * Zones dont le nom contient le texte tapé ; sinon, celles qui ont un mot commençant par chacun des mots tapés
+ * (« zone sauvage 5 » pour « Zone sauvage nº 5 », « foret jade » pour « Forêt de Jade »).
+ * @param {Zone[]} zones
+ * @param {string} query
+ * @returns {Zone[]}
+ */
+export function searchZones(zones, query) {
+  const q = normalize(query);
+  const found = zones.filter(z => normalize(z.name).includes(q));
+  return found.length ? found : zones.filter(z => q.split(' ').every(w => ` ${normalize(z.name)}`.includes(` ${w}`)));
 }
 
 /**

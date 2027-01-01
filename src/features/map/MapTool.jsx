@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Map as MapIcon, MapPin, Search, ChevronRight, Check, Info } from 'lucide-react';
 import { useActions, useAppState, useShinies } from '../../state/StoreProvider.jsx';
 import { useEncounters } from '../../state/encounters.js';
-import { gamesWithZones, zonesOf, zoneProgress, missingInGame } from '../../domain/zones.js';
-import { normalize } from '../../lib/text.js';
+import { gamesWithZones, searchZones, zonesOf, zoneProgress, missingInGame } from '../../domain/zones.js';
 import { GameOptions, RetryNotice } from '../../ui/index.js';
 import ZoneSheet from './ZoneSheet.jsx';
 
@@ -28,10 +27,9 @@ export default function MapTool() {
   const game = ready ? defaultGame(available, { mapGame, defaultGame: main, myGames }) : null;
   const zones = useMemo(() => (game ? zonesOf(data, game) : []), [data, game]);
   const rows = useMemo(() => {
-    const q = normalize(query);
-    return zones
+    return searchZones(zones, query)
       .map(z => ({ z, progress: zoneProgress(z, shinies) }))
-      .filter(({ z, progress }) => (!q || normalize(z.name).includes(q)) && (!onlyMissing || progress.missing > 0));
+      .filter(({ progress }) => !onlyMissing || progress.missing > 0);
   }, [zones, shinies, query, onlyMissing]);
   const missingTotal = useMemo(() => missingInGame(zones, shinies), [zones, shinies]);
 
